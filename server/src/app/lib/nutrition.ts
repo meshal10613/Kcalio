@@ -1,5 +1,7 @@
 export type Role = "USER" | "ADMIN";
 
+export type UserStatus = "PENDING" | "ACTIVE" | "BLOCKED";
+
 export type Gender = "MAN" | "WOMAN";
 
 export type MealPeriod = "MORNING" | "MIDDAY" | "AFTERNOON" | "EVENING" | "SNACK";
@@ -51,6 +53,29 @@ export function calculateAge(dateOfBirth: Date | null | undefined, now = new Dat
   return Math.max(0, age);
 }
 
+export function calculateBmi(
+  weightKg: number | null | undefined,
+  heightCm: number | null | undefined
+): number | null {
+  if (!weightKg || !heightCm || weightKg <= 0 || heightCm <= 0) return null;
+  const heightM = heightCm / 100;
+  return Number((weightKg / (heightM * heightM)).toFixed(1));
+}
+
+export function calculateBmr(options: {
+  weightKg: number | null | undefined;
+  heightCm: number | null | undefined;
+  age: number | null | undefined;
+  gender: Gender | null | undefined;
+}): number | null {
+  const { weightKg, heightCm, age, gender } = options;
+  if (!weightKg || !heightCm || age == null || !gender || weightKg <= 0 || heightCm <= 0 || age < 0) {
+    return null;
+  }
+  const base = 10 * weightKg + 6.25 * heightCm - 5 * age;
+  return Math.round(gender === "MAN" ? base + 5 : base - 161);
+}
+
 export function calculateMealCalories(
   grams: number,
   kcalPer100g: number,
@@ -60,6 +85,31 @@ export function calculateMealCalories(
   const safeKcal = Math.max(0, Number(kcalPer100g) || 0);
   const multiplier = COOKING_STYLE_MULTIPLIER[cookingStyle] ?? 1.0;
   return Math.round((safeGrams / 100) * safeKcal * multiplier);
+}
+
+export function isValidCalendarDate(dateString: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateString.trim());
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const parsed = new Date(Date.UTC(year, month, day, 12, 0, 0));
+  return (
+    !Number.isNaN(parsed.getTime()) &&
+    parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month &&
+    parsed.getUTCDate() === day
+  );
+}
+
+export function isValidBirthDate(dateString: string, now = new Date()): boolean {
+  if (!isValidCalendarDate(dateString)) return false;
+  const parsed = parseCalendarDate(dateString);
+  const minDate = new Date(Date.UTC(1900, 0, 1, 0, 0, 0));
+  const todayUtcEnd = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 23, 59, 59)
+  );
+  return parsed >= minDate && parsed <= todayUtcEnd;
 }
 
 /**

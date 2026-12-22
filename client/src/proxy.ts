@@ -8,6 +8,8 @@ const REFRESHED_TOKEN_HEADER = "x-refreshed-access-token";
 
 const PUBLIC_AUTH_PAGES = new Set([
   "/login",
+  "/register",
+  "/verify-otp",
   "/forgot-password",
   "/reset-password",
 ]);
@@ -15,6 +17,7 @@ const PUBLIC_AUTH_PAGES = new Set([
 function isProtectedPagePath(pathname: string): boolean {
   return (
     pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/onboarding") ||
     pathname.startsWith("/change-password") ||
     pathname.startsWith("/admin-dashboard")
   );
@@ -98,6 +101,13 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Strip client-supplied internal trust headers on every incoming request
+  const sanitizedHeaders = new Headers(request.headers);
+  sanitizedHeaders.delete(REFRESHED_TOKEN_HEADER);
+  sanitizedHeaders.delete("x-user-id");
+  sanitizedHeaders.delete("x-user-email");
+  sanitizedHeaders.delete("x-user-role");
+
   const accessToken = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;
   const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value;
   const cookieHeader = request.headers.get("cookie") || "";
@@ -128,7 +138,9 @@ export async function proxy(request: NextRequest) {
       return response;
     }
 
-    const response = NextResponse.next();
+    const response = NextResponse.next({
+      request: { headers: sanitizedHeaders },
+    });
     if ((accessToken || refreshToken) && !user) {
       clearAuthCookies(response);
     }
@@ -146,7 +158,11 @@ export async function proxy(request: NextRequest) {
       return response;
     }
 
-    if (pathname.startsWith("/admin-dashboard") && user.role !== "ADMIN") {
+    if (
+      (pathname.startsWith("/admin-dashboard") ||
+        pathname.startsWith("/dashboard/admin")) &&
+      user.role !== "ADMIN"
+    ) {
       const response = NextResponse.redirect(new URL("/dashboard", request.url));
       applySetCookies(response, refreshedSetCookies);
       return response;
@@ -158,32 +174,39 @@ export async function proxy(request: NextRequest) {
       return response;
     }
 
-    const requestHeaders = new Headers(request.headers);
-    requestHeaders.set("x-user-id", user.id);
-    requestHeaders.set("x-user-email", user.email);
-    requestHeaders.set("x-user-role", user.role);
-
     const newAccessToken = extractAccessTokenFromSetCookies(refreshedSetCookies);
     if (newAccessToken) {
-      requestHeaders.set(REFRESHED_TOKEN_HEADER, newAccessToken);
+      sanitizedHeaders.set(REFRESHED_TOKEN_HEADER, newAccessToken);
     }
 
     const response = NextResponse.next({
-      request: { headers: requestHeaders },
+      request: { headers: sanitizedHeaders },
     });
     applySetCookies(response, refreshedSetCookies);
     return response;
   }
 
-  return NextResponse.next();
+  const newAccessToken = extractAccessTokenFromSetCookies(refreshedSetCookies);
+  if (newAccessToken) {
+    sanitizedHeaders.set(REFRESHED_TOKEN_HEADER, newAccessToken);
+  }
+  const response = NextResponse.next({
+    request: { headers: sanitizedHeaders },
+  });
+  applySetCookies(response, refreshedSetCookies);
+  return response;
 }
 
 export const config = {
   matcher: [
+    "/",
     "/login",
+    "/register",
+    "/verify-otp",
     "/forgot-password",
     "/reset-password",
     "/change-password",
+    "/onboarding",
     "/dashboard/:path*",
     "/admin-dashboard/:path*",
   ],

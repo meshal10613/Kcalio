@@ -6,11 +6,11 @@ Security updates are applied to the active `main` branch across both `client/` a
 
 ## Security Design Highlights
 
-- **HttpOnly Cookies**: `access_token` and `refresh_token` are issued as `HttpOnly`, `SameSite=Lax` cookies (and `Secure` in production HTTPS deployments).
-- **Typed JWT Claims**: Signed using `JWT_SECRET` (HS256 via `jose`) with explicit `type: "access"` and `type: "refresh"` claims to prevent cross-token misuse.
-- **Token Rotation & Reuse Detection**: Refresh tokens are stored hashed (`SHA-256`) in PostgreSQL and rotated on every refresh. Presenting a previously revoked refresh token revokes the user's active refresh token family and invalidates prior access tokens in Redis.
-- **Password & Email Reset Hygiene**: Passwords are hashed with `bcryptjs` (cost factor 12). Password reset tokens are 32 random bytes stored as `SHA-256` hashes with a 30-minute expiry.
-- **Transport & Rate Protection**: Fastify configures `@fastify/helmet`, strict origin-based `@fastify/cors`, and Redis-backed `@fastify/rate-limit` with tighter thresholds on auth endpoints.
+- **HttpOnly Cookies**: `access_token` and `refresh_token` are issued as `HttpOnly`, `SameSite=Lax` cookies (`Secure` enforced in HTTPS and `SameSite=None` modes).
+- **Typed JWT Claims & Secret Strength**: Signed using `JWT_SECRET` (HS256 via `jose`) with explicit `type: "access"` and `type: "refresh"` JWT claims, live database status/role verification on protected requests, and production enforcement rejecting secrets under 32 characters or placeholders.
+- **Session Token Rotation, Limit & Reuse Detection**: Users are capped at 3 active sessions in PostgreSQL (`Session`), hashed with SHA-256 and compared via `crypto.timingSafeEqual`. Refresh reuse or admin status changes delete/revoke sessions and invalidate active access tokens in Redis (`revokedBefore`).
+- **Isolated `Account` Secrets & OTP Lockout**: Authentication secrets (`password`, `mustChangePassword`, `otp`, `otpExpiresIn`, `resetToken`, `resetTokenExpiry`) live exclusively in the 1-to-1 `Account` model. OTP verification enforces a 5-attempt lockout before invalidating the active OTP, and `login()` executes constant-time dummy `bcryptjs` checks when an email is not found.
+- **Transport, Header & Log Protection**: Fastify enforces `@fastify/helmet`, strict origin-allowlist `@fastify/cors` (blocking `*` with credentials), a 256 KB JSON `bodyLimit`, Pino secret redaction (`cookie`, `authorization`, `set-cookie`), and production Swagger UI gating; Next.js sets strict CSP (`frame-ancestors 'none'`, `object-src 'none'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `poweredByHeader: false`, and strips spoofed proxy headers (`x-refreshed-access-token`, `x-user-*`).
 
 ## Reporting a Vulnerability
 

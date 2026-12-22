@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Flame } from "lucide-react";
+import Image from "next/image";
 import { AuthThemeToggler } from "@/components/AuthThemeToggler";
 import { APP_NAME } from "@/lib/env";
 
@@ -15,8 +15,15 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
 
       <header className="relative z-10 flex items-center justify-between px-6 py-5 sm:px-8">
         <div className="flex items-center gap-2.5">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-            <Flame className="size-5" aria-hidden="true" />
+          <div className="flex size-9 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-white shadow-sm">
+            <Image
+              src="/logo/l.webp"
+              alt={`${APP_NAME} logo`}
+              width={36}
+              height={36}
+              className="size-full object-contain p-0.5"
+              priority
+            />
           </div>
           <div>
             <span className="text-base font-semibold tracking-tight text-foreground">

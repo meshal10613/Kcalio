@@ -140,3 +140,65 @@
     cursor: pointer;
   }
 }
+
+.kcalio-phone-input.PhoneInput {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.25rem;
+  width: 100%;
+  border-radius: calc(var(--radius) - 2px);
+  border: 1px solid var(--input);
+  background-color: var(--background);
+  padding: 0 0.75rem;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.kcalio-phone-input.PhoneInput:focus-within {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 25%, transparent);
+}
+
+.kcalio-phone-input .PhoneInputCountry {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding-right: 0.5rem;
+  border-right: 1px solid var(--border);
+}
+
+.kcalio-phone-input .PhoneInputCountrySelect {
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+}
+
+.kcalio-phone-input .PhoneInputInput {
+  flex: 1 1 0%;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font-size: 0.875rem;
+  color: var(--foreground);
+  font-family: var(--font-mono);
+}
+
+@keyframes kcalioFloatPulse {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.kcalio-float-badge {
+  animation: kcalioFloatPulse 3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kcalio-float-badge {
+    animation: none;
+  }
+}

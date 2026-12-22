@@ -1,34 +1,66 @@
 import bcrypt from "bcryptjs";
 import { env } from "../../config/env";
 import { CACHE_TTL, cacheKeys, type CacheService } from "../../lib/cache";
+import { sendPasswordChangedEmail } from "../../lib/email";
 import { BadRequestError, NotFoundError } from "../../lib/errors";
-import { parseCalendarDate, type Role } from "../../lib/nutrition";
+import {
+  calculateAge,
+  parseCalendarDate,
+  toDateKey,
+  type Gender,
+  type Role,
+  type UserStatus,
+} from "../../lib/nutrition";
 import { parseExpiryToSeconds } from "../../lib/tokens";
 import type { PrismaClient } from "../../generated/prisma/client";
-import type { UserProfileDTO } from "../auth/auth.schemas";
-import { AuthService, toUserProfileDTO, type IssuedDualTokens } from "../auth/auth.service";
-import type { UpdateProfileBody } from "./users.schemas";
+import { AUTH_CONSTANTS } from "../auth/auth.constant";
+import type { UserProfileDTO } from "../auth/auth.interface";
+import { AuthService, toUserProfileDTO } from "../auth/auth.service";
+import { USER_PUBLIC_SELECT, USERS_MESSAGES } from "./users.constant";
+import type {
+  AdminUserSummaryDTO,
+  PasswordUpdateResult,
+  UpdateProfileBody,
+} from "./users.interface";
 
-const USER_PUBLIC_SELECT = {
-  id: true,
-  name: true,
-  email: true,
-  role: true,
-  avatarUrl: true,
-  phoneNumber: true,
-  dateOfBirth: true,
-  height: true,
-  weight: true,
-  gender: true,
-  dailyCalorieGoal: true,
-  createdAt: true,
-  updatedAt: true,
-  account: {
-    select: {
-      mustChangePassword: true,
-    },
+function toAdminUserSummaryDTO(
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+    status: string;
+    phoneNumber: string | null;
+    dateOfBirth: Date | null;
+    height: number | null;
+    weight: number | null;
+    gender: string | null;
+    dailyCalorieGoal: number;
+    createdAt?: Date;
+    updatedAt?: Date;
+    _count?: { sessions: number };
   },
-} as const;
+  activeSessionCountOverride?: number
+): AdminUserSummaryDTO {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role as Role,
+    status: user.status as UserStatus,
+    phoneNumber: user.phoneNumber ?? null,
+    dateOfBirth: user.dateOfBirth ? toDateKey(user.dateOfBirth) : null,
+    age: calculateAge(user.dateOfBirth),
+    height: user.height ?? null,
+    weight: user.weight ?? null,
+    gender: (user.gender as Gender | null) ?? null,
+    dailyCalorieGoal: user.dailyCalorieGoal,
+    activeSessionCount:
+      activeSessionCountOverride ?? user._count?.sessions ?? 0,
+    createdAt: user.createdAt?.toISOString(),
+    updatedAt: user.updatedAt?.toISOString(),
+  };
+}
 
 export class UsersService {
   constructor(
@@ -50,7 +82,7 @@ export class UsersService {
     });
 
     if (!user) {
-      throw new NotFoundError("User not found.");
+      throw new NotFoundError(USERS_MESSAGES.USER_NOT_FOUND);
     }
 
     const dto = toUserProfileDTO(user);
@@ -58,14 +90,15 @@ export class UsersService {
     return dto;
   }
 
-  async updateProfile(userId: string, input: UpdateProfileBody): Promise<UserProfileDTO> {
+  async updateProfile(
+    userId: string,
+    input: UpdateProfileBody
+  ): Promise<UserProfileDTO> {
     const updated = await this.prisma.user.update({
       where: { id: userId },
       data: {
         name: input.name,
         dailyCalorieGoal: input.dailyCalorieGoal,
-        avatarUrl:
-          input.avatarUrl !== undefined ? input.avatarUrl || null : undefined,
         phoneNumber:
           input.phoneNumber !== undefined ? input.phoneNumber || null : undefined,
         dateOfBirth:
@@ -84,19 +117,41 @@ export class UsersService {
     const dto = toUserProfileDTO(updated);
 
     await Promise.all([
-      this.cache.set(cacheKeys.userProfile(userId), dto, CACHE_TTL.USER_PROFILE_SECONDS),
+      this.cache.set(
+        cacheKeys.userProfile(userId),
+        dto,
+        CACHE_TTL.USER_PROFILE_SECONDS
+      ),
       this.cache.delByPrefix(cacheKeys.dashboardStatsPrefix(userId)),
     ]);
 
     return dto;
   }
 
-  async changePasswordForced(
+  private async applyPasswordChange(
     userId: string,
     newPassword: string,
+    profileSource: {
+      id: string;
+      name: string;
+      email: string;
+      role: string;
+      status: string;
+      phoneNumber: string | null;
+      dateOfBirth: Date | null;
+      height: number | null;
+      weight: number | null;
+      gender: string | null;
+      dailyCalorieGoal: number;
+      createdAt?: Date;
+      updatedAt?: Date;
+    },
     userAgent?: string | null
-  ): Promise<{ message: string; tokens: IssuedDualTokens }> {
-    const hashedPassword = await bcrypt.hash(newPassword, 12);
+  ) {
+    const hashedPassword = await bcrypt.hash(
+      newPassword,
+      AUTH_CONSTANTS.BCRYPT_SALT_ROUNDS
+    );
     const revokedAtMs = Date.now();
     const accessTtl = parseExpiryToSeconds(env.ACCESS_TOKEN_EXPIRES_IN, 3600);
 
@@ -114,38 +169,65 @@ export class UsersService {
       }),
     ]);
 
-    const updatedUser = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: USER_PUBLIC_SELECT,
+    const safeProfile = toUserProfileDTO({
+      ...profileSource,
+      account: { mustChangePassword: false },
     });
 
-    if (!updatedUser) {
-      throw new NotFoundError("User not found.");
-    }
-
     await Promise.all([
-      this.cache.setString(cacheKeys.revokedBefore(userId), String(revokedAtMs), accessTtl),
+      this.cache.setString(
+        cacheKeys.revokedBefore(userId),
+        String(revokedAtMs),
+        accessTtl
+      ),
       this.cache.set(
         cacheKeys.userProfile(userId),
-        toUserProfileDTO(updatedUser),
+        safeProfile,
         CACHE_TTL.USER_PROFILE_SECONDS
       ),
     ]);
 
-    const tokens = await this.authService.issueDualTokenSession(
+    void sendPasswordChangedEmail({
+      to: safeProfile.email,
+      name: safeProfile.name,
+    }).catch(() => undefined);
+
+    return this.authService.issueDualTokenSession(
       {
-        id: updatedUser.id,
-        email: updatedUser.email,
-        role: updatedUser.role as Role,
-        name: updatedUser.name,
+        id: safeProfile.id,
+        email: safeProfile.email,
+        role: safeProfile.role as Role,
+        name: safeProfile.name,
         mustChangePassword: false,
       },
       userAgent,
       revokedAtMs + 1
     );
+  }
+
+  async changePasswordForced(
+    userId: string,
+    newPassword: string,
+    userAgent?: string | null
+  ): Promise<PasswordUpdateResult> {
+    const existingUser = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: USER_PUBLIC_SELECT,
+    });
+
+    if (!existingUser) {
+      throw new NotFoundError(USERS_MESSAGES.USER_NOT_FOUND);
+    }
+
+    const tokens = await this.applyPasswordChange(
+      userId,
+      newPassword,
+      existingUser,
+      userAgent
+    );
 
     return {
-      message: "Password updated successfully.",
+      message: USERS_MESSAGES.PASSWORD_UPDATED,
       tokens,
     };
   }
@@ -155,7 +237,7 @@ export class UsersService {
     currentPassword: string,
     newPassword: string,
     userAgent?: string | null
-  ): Promise<{ message: string; tokens: IssuedDualTokens }> {
+  ): Promise<PasswordUpdateResult> {
     const userWithSecret = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -170,61 +252,127 @@ export class UsersService {
     });
 
     if (!userWithSecret || !userWithSecret.account) {
-      throw new NotFoundError("User not found.");
+      throw new NotFoundError(USERS_MESSAGES.USER_NOT_FOUND);
     }
 
-    const matches = await bcrypt.compare(currentPassword, userWithSecret.account.password);
+    const matches = await bcrypt.compare(
+      currentPassword,
+      userWithSecret.account.password
+    );
     if (!matches) {
-      throw new BadRequestError("Current password is incorrect.");
+      throw new BadRequestError(USERS_MESSAGES.CURRENT_PASSWORD_INCORRECT);
     }
 
-    const newHashedPassword = await bcrypt.hash(newPassword, 12);
-    const revokedAtMs = Date.now();
-    const accessTtl = parseExpiryToSeconds(env.ACCESS_TOKEN_EXPIRES_IN, 3600);
-
-    await this.prisma.$transaction([
-      this.prisma.account.update({
-        where: { userId },
-        data: {
-          password: newHashedPassword,
-          mustChangePassword: false,
-        },
-      }),
-      this.prisma.session.updateMany({
-        where: { userId, revokedAt: null },
-        data: { revokedAt: new Date(revokedAtMs) },
-      }),
-    ]);
-
-    const safeProfile = toUserProfileDTO({
-      ...userWithSecret,
-      account: { mustChangePassword: false },
-    });
-
-    await Promise.all([
-      this.cache.setString(cacheKeys.revokedBefore(userId), String(revokedAtMs), accessTtl),
-      this.cache.set(
-        cacheKeys.userProfile(userId),
-        safeProfile,
-        CACHE_TTL.USER_PROFILE_SECONDS
-      ),
-    ]);
-
-    const tokens = await this.authService.issueDualTokenSession(
-      {
-        id: safeProfile.id,
-        email: safeProfile.email,
-        role: safeProfile.role,
-        name: safeProfile.name,
-        mustChangePassword: false,
-      },
-      userAgent,
-      revokedAtMs + 1
+    const tokens = await this.applyPasswordChange(
+      userId,
+      newPassword,
+      userWithSecret,
+      userAgent
     );
 
     return {
-      message: "Password changed successfully.",
+      message: USERS_MESSAGES.PASSWORD_CHANGED,
       tokens,
+    };
+  }
+
+  async listUsersAdmin(): Promise<AdminUserSummaryDTO[]> {
+    const now = new Date();
+    const users = await this.prisma.user.findMany({
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        status: true,
+        phoneNumber: true,
+        dateOfBirth: true,
+        height: true,
+        weight: true,
+        gender: true,
+        dailyCalorieGoal: true,
+        createdAt: true,
+        updatedAt: true,
+        _count: {
+          select: {
+            sessions: {
+              where: {
+                revokedAt: null,
+                expiresAt: { gt: now },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return users.map((u) => toAdminUserSummaryDTO(u));
+  }
+
+  async updateUserStatusAdmin(
+    adminUserId: string,
+    targetUserId: string,
+    status: UserStatus
+  ): Promise<{
+    message: string;
+    deletedSessions: number;
+    user: AdminUserSummaryDTO;
+  }> {
+    if (adminUserId === targetUserId) {
+      throw new BadRequestError(USERS_MESSAGES.CANNOT_CHANGE_OWN_STATUS);
+    }
+
+    const existing = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      throw new NotFoundError(USERS_MESSAGES.USER_NOT_FOUND);
+    }
+
+    const revokedAtMs = Date.now();
+    const accessTtl = parseExpiryToSeconds(env.ACCESS_TOKEN_EXPIRES_IN, 3600);
+
+    const [updatedUser, deletedSessionsRes] = await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: targetUserId },
+        data: { status },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          status: true,
+          phoneNumber: true,
+          dateOfBirth: true,
+          height: true,
+          weight: true,
+          gender: true,
+          dailyCalorieGoal: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      }),
+      this.prisma.session.deleteMany({
+        where: { userId: targetUserId },
+      }),
+    ]);
+
+    await Promise.all([
+      this.cache.setString(
+        cacheKeys.revokedBefore(targetUserId),
+        String(revokedAtMs),
+        accessTtl
+      ),
+      this.cache.del(cacheKeys.userProfile(targetUserId)),
+    ]);
+
+    return {
+      message: USERS_MESSAGES.STATUS_UPDATED,
+      deletedSessions: deletedSessionsRes.count,
+      user: toAdminUserSummaryDTO(updatedUser, 0),
     };
   }
 }

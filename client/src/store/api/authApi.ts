@@ -1,10 +1,41 @@
 import { baseApi } from "@/store/api/baseApi";
 import { clearUser, setUser, updateUserFields } from "@/store/userSlice";
-import type { UserProfile } from "@/types/user";
+import type { UserStatus } from "@/types/enum";
+import type { AdminUserSummary, UserProfile } from "@/types/user";
+
+export interface RegisterRequest {
+  name: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+}
+
+export interface RegisterResponse {
+  message: string;
+  requiresOtp: true;
+  email: string;
+  devPreviewOtp?: string;
+}
+
+export interface VerifyOtpRequest {
+  email: string;
+  otp: string;
+  forceReplaceSessions?: boolean;
+}
+
+export interface SendOtpRequest {
+  email: string;
+}
+
+export interface SendOtpResponse {
+  message: string;
+  devPreviewOtp?: string;
+}
 
 export interface LoginRequest {
   email: string;
   password: string;
+  forceReplaceSessions?: boolean;
 }
 
 export interface ForgotPasswordRequest {
@@ -36,11 +67,73 @@ export interface ChangePasswordVoluntaryRequest {
 export interface UpdateProfileRequest {
   name: string;
   dailyCalorieGoal: number;
-  avatarUrl?: string | null;
+  phoneNumber?: string | null;
+  dateOfBirth?: string | null;
+  height?: number | null;
+  weight?: number | null;
+  gender?: "MAN" | "WOMAN" | null;
+}
+
+export interface AdminUpdateStatusRequest {
+  userId: string;
+  status: UserStatus;
+}
+
+export interface AdminUpdateStatusResponse {
+  message: string;
+  deletedSessions: number;
+  user: AdminUserSummary;
+}
+
+export interface ApiAuthErrorData {
+  error?: string;
+  code?: string;
+  requiresOtp?: boolean;
+  email?: string;
+  devPreviewOtp?: string;
+  sessionLimitReached?: boolean;
+  activeSessions?: number;
+  maxSessions?: number;
 }
 
 export const authApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    register: builder.mutation<RegisterResponse, RegisterRequest>({
+      query: (body) => ({
+        url: "/auth/register",
+        method: "POST",
+        body,
+      }),
+    }),
+
+    verifyOtp: builder.mutation<
+      { authenticated: boolean; user: UserProfile },
+      VerifyOtpRequest
+    >({
+      query: (body) => ({
+        url: "/auth/verify-otp",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["UserProfile", "DashboardStats", "Meals", "Foods"],
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(setUser(data.user));
+        } catch {
+          // Handled in UI
+        }
+      },
+    }),
+
+    sendOtp: builder.mutation<SendOtpResponse, SendOtpRequest>({
+      query: (body) => ({
+        url: "/auth/send-otp",
+        method: "POST",
+        body,
+      }),
+    }),
+
     login: builder.mutation<
       { authenticated: boolean; user: UserProfile },
       LoginRequest
@@ -143,7 +236,7 @@ export const authApi = baseApi.injectEndpoints({
         method: "PATCH",
         body,
       }),
-      invalidatesTags: ["UserProfile", "DashboardStats"],
+      invalidatesTags: ["UserProfile", "DashboardStats", "AdminUsers"],
       async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
         try {
           const { data } = await queryFulfilled;
@@ -153,10 +246,30 @@ export const authApi = baseApi.injectEndpoints({
         }
       },
     }),
+
+    getAdminUsers: builder.query<{ users: AdminUserSummary[] }, void>({
+      query: () => "/users",
+      providesTags: ["AdminUsers"],
+    }),
+
+    updateUserStatus: builder.mutation<
+      AdminUpdateStatusResponse,
+      AdminUpdateStatusRequest
+    >({
+      query: ({ userId, status }) => ({
+        url: `/users/${userId}/status`,
+        method: "PATCH",
+        body: { status },
+      }),
+      invalidatesTags: ["AdminUsers"],
+    }),
   }),
 });
 
 export const {
+  useRegisterMutation,
+  useVerifyOtpMutation,
+  useSendOtpMutation,
   useLoginMutation,
   useLogoutMutation,
   useForgotPasswordMutation,
@@ -165,4 +278,6 @@ export const {
   useChangePasswordVoluntaryMutation,
   useGetProfileQuery,
   useUpdateProfileMutation,
+  useGetAdminUsersQuery,
+  useUpdateUserStatusMutation,
 } = authApi;

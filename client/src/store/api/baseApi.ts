@@ -54,7 +54,13 @@ const baseQueryWithReauth: BaseQueryFn<
 
   const requestUrl = typeof args === "string" ? args : args.url;
   const isAuthBypass =
-    requestUrl.includes("/auth/refresh") || requestUrl.includes("/auth/login");
+    requestUrl.includes("/auth/refresh") ||
+    requestUrl.includes("/auth/login") ||
+    requestUrl.includes("/auth/register") ||
+    requestUrl.includes("/auth/verify-otp") ||
+    requestUrl.includes("/auth/send-otp") ||
+    requestUrl.includes("/auth/forgot-password") ||
+    requestUrl.includes("/auth/reset-password");
 
   if (result.error && result.error.status === 401 && !isAuthBypass) {
     const refreshed = await attemptTokenRefresh(api, extraOptions);
@@ -63,9 +69,12 @@ const baseQueryWithReauth: BaseQueryFn<
     } else {
       api.dispatch(clearUser());
       api.dispatch(baseApi.util.resetApiState());
+      const path = typeof window !== "undefined" ? window.location.pathname : "";
       if (
         typeof window !== "undefined" &&
-        !window.location.pathname.startsWith("/login")
+        !path.startsWith("/login") &&
+        !path.startsWith("/register") &&
+        !path.startsWith("/verify-otp")
       ) {
         window.location.replace("/login");
       }
@@ -78,6 +87,6 @@ const baseQueryWithReauth: BaseQueryFn<
 export const baseApi = createApi({
   reducerPath: "api",
   baseQuery: baseQueryWithReauth,
-  tagTypes: ["DashboardStats", "Meals", "Foods", "UserProfile"],
+  tagTypes: ["DashboardStats", "Meals", "Foods", "UserProfile", "AdminUsers"],
   endpoints: () => ({}),
 });

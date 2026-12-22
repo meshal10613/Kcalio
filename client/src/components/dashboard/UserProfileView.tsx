@@ -1,16 +1,23 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import {
   BookmarkPlus,
+  CalendarDays,
   KeyRound,
   Loader2,
+  Phone,
+  Ruler,
   Save,
+  Scale,
+  Sparkles,
   Target,
   User as UserIcon,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { PhoneNumberField } from "@/components/PhoneNumberField";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,7 +37,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { COOKING_STYLE_META } from "@/lib/utils";
+import {
+  COOKING_STYLE_META,
+  calculateAgeFromDateString,
+  calculateBmi,
+  calculateBmr,
+  cn,
+} from "@/lib/utils";
 import {
   changePasswordVoluntarySchema,
   createFoodItemSchema,
@@ -42,7 +55,7 @@ import {
   useUpdateProfileMutation,
 } from "@/store/api/authApi";
 import { useAddFoodMutation, useGetFoodsQuery } from "@/store/api/mealsApi";
-import type { CookingStyle } from "@/types/enum";
+import type { CookingStyle, Gender } from "@/types/enum";
 import type { UserProfile } from "@/types/user";
 
 const CALORIE_GOAL_PRESETS = [
@@ -55,9 +68,22 @@ const CALORIE_GOAL_PRESETS = [
 function ProfileEditorForm({ user }: { user: UserProfile }) {
   const [name, setName] = useState(user.name);
   const [dailyCalorieGoal, setDailyCalorieGoal] = useState(
-    user.dailyCalorieGoal
+    user.dailyCalorieGoal,
   );
-  const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl ?? "");
+  const [phoneNumber, setPhoneNumber] = useState(user.phoneNumber ?? "");
+  const [dateOfBirth, setDateOfBirth] = useState(user.dateOfBirth ?? "");
+  const [gender, setGender] = useState<Gender | "">(user.gender ?? "");
+  const [heightInput, setHeightInput] = useState(
+    user.height !== null && user.height !== undefined
+      ? String(user.height)
+      : "",
+  );
+  const [weightInput, setWeightInput] = useState(
+    user.weight !== null && user.weight !== undefined
+      ? String(user.weight)
+      : "",
+  );
+  const [formError, setFormError] = useState<string | null>(null);
 
   const [updateProfile, { isLoading }] = useUpdateProfileMutation();
 
@@ -68,26 +94,60 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
     .map((p) => p[0]?.toUpperCase())
     .join("");
 
+  const computedAge = calculateAgeFromDateString(dateOfBirth);
+
+  const parsedHeightNum = Number(heightInput);
+  const parsedWeightNum = Number(weightInput);
+  const bmi = calculateBmi(
+    weightInput.trim() !== "" && Number.isFinite(parsedWeightNum)
+      ? parsedWeightNum
+      : null,
+    heightInput.trim() !== "" && Number.isFinite(parsedHeightNum)
+      ? parsedHeightNum
+      : null,
+  );
+  const bmr = calculateBmr({
+    weightKg:
+      weightInput.trim() !== "" && Number.isFinite(parsedWeightNum)
+        ? parsedWeightNum
+        : null,
+    heightCm:
+      heightInput.trim() !== "" && Number.isFinite(parsedHeightNum)
+        ? parsedHeightNum
+        : null,
+    age: computedAge,
+    gender: gender || null,
+  });
+
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    setFormError(null);
+
     const parsed = updateProfileSchema.safeParse({
       name,
       dailyCalorieGoal,
-      avatarUrl,
+      phoneNumber,
+      dateOfBirth,
+      gender: gender === "" ? null : gender,
+      height: heightInput.trim() === "" ? null : heightInput.trim(),
+      weight: weightInput.trim() === "" ? null : weightInput.trim(),
     });
 
     if (!parsed.success) {
-      toast.error(parsed.error.issues[0]?.message || "Invalid profile details.");
+      const msg = parsed.error.issues[0]?.message || "Invalid profile details.";
+      setFormError(msg);
+      toast.error(msg);
       return;
     }
 
     try {
       await updateProfile(parsed.data).unwrap();
-      toast.success("Profile and daily calorie goal updated!");
+      toast.success("Profile and personal metrics updated!");
     } catch (err: unknown) {
       const msg =
         (err as { data?: { error?: string } })?.data?.error ||
         "Failed to update profile.";
+      setFormError(msg);
       toast.error(msg);
     }
   }
@@ -95,33 +155,81 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
   return (
     <Card className="border-border/70 bg-card shadow-xs">
       <CardHeader>
-        <div className="flex items-center gap-3">
-          <Avatar className="size-12 border border-border">
-            <AvatarImage src={avatarUrl || undefined} alt={name} />
-            <AvatarFallback className="bg-primary/10 font-semibold text-primary">
-              {initials || "CF"}
-            </AvatarFallback>
-          </Avatar>
-          <div>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              Profile &amp; Daily Calorie Target
-              <Badge variant="secondary" className="text-[10px]">
-                {user.role}
-              </Badge>
-            </CardTitle>
-            <CardDescription>{user.email}</CardDescription>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Avatar className="size-14 border border-border">
+              <AvatarFallback className="bg-primary/10 font-semibold text-primary">
+                {initials || "KC"}
+              </AvatarFallback>
+            </Avatar>
+            <div>
+              <CardTitle className="flex flex-wrap items-center gap-2 text-lg">
+                Profile &amp; Daily Calorie Target
+                <Badge variant="secondary" className="text-[10px]">
+                  {user.role}
+                </Badge>
+                <Badge variant="outline" className="text-[10px]">
+                  {user.status}
+                </Badge>
+                {computedAge !== null && (
+                  <Badge variant="outline" className="text-[11px] font-mono">
+                    {computedAge} yrs
+                  </Badge>
+                )}
+              </CardTitle>
+              <CardDescription>{user.email}</CardDescription>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {(bmi !== null || bmr !== null) && (
+              <div className="flex items-center gap-3 rounded-lg border border-border/70 bg-muted/40 px-3 py-1.5 text-right">
+                {bmi !== null && (
+                  <div>
+                    <p className="text-[11px] text-muted-foreground">BMI</p>
+                    <p className="font-mono text-sm font-bold text-foreground">
+                      {bmi}
+                    </p>
+                  </div>
+                )}
+                {bmr !== null && (
+                  <div>
+                    <p className="text-[11px] text-muted-foreground">BMR</p>
+                    <p className="font-mono text-sm font-bold text-foreground">
+                      {bmr.toLocaleString("en-US")} kcal
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+            <Button asChild type="button" size="sm" variant="outline">
+              <Link href="/onboarding" className="gap-1.5">
+                <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
+                Calorie &amp; BMI Wizard
+              </Link>
+            </Button>
           </div>
         </div>
       </CardHeader>
 
       <form onSubmit={handleSubmit}>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <CardContent className="space-y-5">
+          {formError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            >
+              {formError}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div className="space-y-1.5">
               <Label htmlFor="profile-name">Display Name</Label>
               <Input
                 id="profile-name"
                 required
+                autoComplete="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="h-9"
@@ -129,14 +237,124 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="profile-avatar">Avatar Image URL (optional)</Label>
+              <Label
+                htmlFor="profile-phone"
+                className="flex items-center gap-1.5"
+              >
+                <Phone className="size-3.5 text-primary" aria-hidden="true" />
+                Phone Number
+              </Label>
+              <PhoneNumberField
+                id="profile-phone"
+                value={phoneNumber}
+                onChange={setPhoneNumber}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label
+                  htmlFor="profile-dob"
+                  className="flex items-center gap-1.5"
+                >
+                  <CalendarDays
+                    className="size-3.5 text-primary"
+                    aria-hidden="true"
+                  />
+                  Date of Birth
+                </Label>
+                <span className="font-mono text-xs text-muted-foreground">
+                  {computedAge !== null
+                    ? `Age: ${computedAge}`
+                    : "Age auto-calculated"}
+                </span>
+              </div>
               <Input
-                id="profile-avatar"
-                type="url"
-                placeholder="https://..."
-                value={avatarUrl}
-                onChange={(e) => setAvatarUrl(e.target.value)}
-                className="h-9"
+                id="profile-dob"
+                type="date"
+                autoComplete="bday"
+                min="1900-01-01"
+                value={dateOfBirth}
+                onChange={(e) => setDateOfBirth(e.target.value)}
+                className="h-9 font-mono"
+              />
+            </div>
+
+            <fieldset className="space-y-1.5">
+              <legend className="text-sm leading-none font-medium">
+                Gender
+              </legend>
+              <div className="grid grid-cols-3 gap-2 pt-0.5">
+                {[
+                  { label: "Man", value: "MAN" as const },
+                  { label: "Woman", value: "WOMAN" as const },
+                  { label: "Unset", value: "" as const },
+                ].map((option) => {
+                  const selected = gender === option.value;
+                  return (
+                    <label
+                      key={option.label}
+                      className={cn(
+                        "flex h-9 cursor-pointer items-center justify-center rounded-md border text-xs font-medium transition-colors focus-within:ring-2 focus-within:ring-ring",
+                        selected
+                          ? "border-primary bg-primary text-primary-foreground shadow-xs"
+                          : "border-input bg-background text-foreground hover:bg-muted/60",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="profile-gender"
+                        value={option.value}
+                        checked={selected}
+                        onChange={() => setGender(option.value)}
+                        className="sr-only"
+                      />
+                      {option.label}
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            <div className="space-y-1.5">
+              <Label
+                htmlFor="profile-height"
+                className="flex items-center gap-1.5"
+              >
+                <Ruler className="size-3.5 text-primary" aria-hidden="true" />
+                Height (cm)
+              </Label>
+              <Input
+                id="profile-height"
+                type="number"
+                min={50}
+                max={260}
+                step="0.5"
+                placeholder="e.g. 172"
+                value={heightInput}
+                onChange={(e) => setHeightInput(e.target.value)}
+                className="h-9 font-mono"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label
+                htmlFor="profile-weight"
+                className="flex items-center gap-1.5"
+              >
+                <Scale className="size-3.5 text-primary" aria-hidden="true" />
+                Weight (kg)
+              </Label>
+              <Input
+                id="profile-weight"
+                type="number"
+                min={20}
+                max={400}
+                step="0.5"
+                placeholder="e.g. 68"
+                value={weightInput}
+                onChange={(e) => setWeightInput(e.target.value)}
+                className="h-9 font-mono"
               />
             </div>
           </div>
@@ -282,7 +500,12 @@ export function UserProfileView() {
         </h1>
       </div>
 
-      {user && <ProfileEditorForm key={user.updatedAt} user={user} />}
+      {user && (
+        <ProfileEditorForm
+          key={`${user.id}-${user.updatedAt ?? ""}`}
+          user={user}
+        />
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Custom Food Library Card */}
@@ -425,11 +648,15 @@ export function UserProfileView() {
                   autoComplete="new-password"
                   minLength={8}
                   required
-                  placeholder="At least 8 characters"
+                  placeholder="Min 8 chars, upper, lower, number, symbol"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   className="h-9"
                 />
+                <p className="text-[11px] text-muted-foreground">
+                  Minimum 8 characters with 1 uppercase, 1 lowercase, 1 number,
+                  and 1 special character.
+                </p>
               </div>
 
               <div className="space-y-1.5">

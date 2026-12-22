@@ -7,6 +7,14 @@ export async function registerRateLimitPlugin(
   app: FastifyInstance,
   redisClient?: Redis
 ): Promise<void> {
+  if (redisClient && redisClient.status === "wait") {
+    try {
+      await redisClient.connect();
+    } catch {
+      // Allow server startup to proceed; skipOnError bypasses Redis while reconnecting
+    }
+  }
+
   await app.register(rateLimit, {
     global: true,
     max: env.RATE_LIMIT_MAX,

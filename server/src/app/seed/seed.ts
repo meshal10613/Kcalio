@@ -8,6 +8,7 @@ import {
   MealPeriod,
   PrismaClient,
   Role,
+  UserStatus,
 } from "../generated/prisma/client";
 
 const connectionString = process.env.DATABASE_URL;
@@ -173,26 +174,34 @@ function startOfUtcDay(daysOffset = 0): Date {
 }
 
 async function main() {
-  const defaultPassword = process.env.SEED_USER_PASSWORD || "Kcalio@2026";
-  const hashedPassword = await bcrypt.hash(defaultPassword, 12);
+  const adminName = process.env.SEED_ADMIN_NAME?.trim() || "Kcalio Admin";
+  const adminEmail =
+    process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase() || "admin@kcalio.local";
+  const adminDefaultPassword =
+    process.env.SEED_ADMIN_PASSWORD || "KcalioAdmin@2026";
+  const adminHashedPassword = await bcrypt.hash(adminDefaultPassword, 12);
 
-  const user = await prisma.user.upsert({
-    where: { email: "user@kcalio.local" },
-    update: {},
+  const admin = await prisma.user.upsert({
+    where: { email: adminEmail },
+    update: {
+      name: adminName,
+      status: UserStatus.ACTIVE,
+      role: Role.ADMIN,
+    },
     create: {
-      name: "Personal Tracker",
-      email: "user@kcalio.local",
-      role: Role.USER,
-      avatarUrl: "/avatars/man-06.svg",
+      name: adminName,
+      email: adminEmail,
+      role: Role.ADMIN,
+      status: UserStatus.ACTIVE,
       phoneNumber: "+8801700000000",
       dateOfBirth: new Date(Date.UTC(1998, 4, 15, 12, 0, 0)),
       height: 172,
       weight: 68,
       gender: Gender.MAN,
-      dailyCalorieGoal: 2000,
+      dailyCalorieGoal: 2200,
       account: {
         create: {
-          password: hashedPassword,
+          password: adminHashedPassword,
           mustChangePassword: false,
         },
       },
@@ -200,11 +209,13 @@ async function main() {
   });
 
   await prisma.account.upsert({
-    where: { userId: user.id },
-    update: {},
+    where: { userId: admin.id },
+    update: process.env.SEED_ADMIN_PASSWORD
+      ? { password: adminHashedPassword, mustChangePassword: false }
+      : {},
     create: {
-      userId: user.id,
-      password: hashedPassword,
+      userId: admin.id,
+      password: adminHashedPassword,
       mustChangePassword: false,
     },
   });
@@ -213,7 +224,7 @@ async function main() {
     await prisma.foodItem.upsert({
       where: {
         userId_name: {
-          userId: user.id,
+          userId: admin.id,
           name: item.name,
         },
       },
@@ -226,14 +237,14 @@ async function main() {
         defaultCookingStyle: item.defaultCookingStyle,
       },
       create: {
-        userId: user.id,
+        userId: admin.id,
         ...item,
       },
     });
   }
 
   const existingMeals = await prisma.mealLog.count({
-    where: { userId: user.id },
+    where: { userId: admin.id },
   });
 
   if (existingMeals === 0) {
@@ -590,14 +601,14 @@ async function main() {
 
     await prisma.mealLog.createMany({
       data: sampleMeals.map((m) => ({
-        userId: user.id,
+        userId: admin.id,
         ...m,
       })),
     });
   }
 
   console.log(
-    `Seeded user (${user.email} / ${defaultPassword}) and ${BANGLADESHI_FOOD_PRESETS.length} Bangladeshi food presets.`
+    `Seeded admin (${admin.email}) and ${BANGLADESHI_FOOD_PRESETS.length} Bangladeshi food presets.`
   );
 }
 

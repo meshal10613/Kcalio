@@ -7,10 +7,12 @@ export class RedisCacheService implements CacheService {
 
   constructor(redisUrl = env.REDIS_URL) {
     this.client = new Redis(redisUrl, {
-      maxRetriesPerRequest: 2,
+      maxRetriesPerRequest: 1,
       enableReadyCheck: true,
       lazyConnect: true,
-      retryStrategy: (times) => Math.min(times * 200, 3000),
+      enableOfflineQueue: false,
+      connectTimeout: 1500,
+      retryStrategy: (times) => Math.min(times * 500, 3000),
     });
 
     this.client.on("error", (err) => {

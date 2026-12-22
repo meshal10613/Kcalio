@@ -17,10 +17,12 @@ export const cacheKeys = {
     `kcalio:dashboard:stats:${userId}:${dateKey}`,
   revokedAccessJti: (jti: string) => `kcalio:auth:revoked-jti:${jti}`,
   revokedBefore: (userId: string) => `kcalio:auth:revoked-before:${userId}`,
+  otpAttempts: (userId: string) => `kcalio:auth:otp-attempts:${userId}`,
 } as const;
 
 export const CACHE_TTL = {
   USER_PROFILE_SECONDS: 300,
   FOODS_LIST_SECONDS: 600,
   DASHBOARD_STATS_SECONDS: 300,
+  OTP_ATTEMPTS_SECONDS: 900,
 } as const;

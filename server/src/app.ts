@@ -17,16 +17,16 @@ import { createAuthGuards } from "./app/plugins/auth";
 import { registerRateLimitPlugin } from "./app/plugins/rate-limit";
 import { registerSecurityPlugins } from "./app/plugins/security";
 import { registerSwaggerPlugins } from "./app/plugins/swagger";
-import { createAuthRoutes } from "./app/modules/auth/auth.routes";
+import { createAuthRoutes } from "./app/modules/auth/auth.route";
 import { AuthService } from "./app/modules/auth/auth.service";
-import { createDashboardRoutes } from "./app/modules/dashboard/dashboard.routes";
+import { createDashboardRoutes } from "./app/modules/dashboard/dashboard.route";
 import { DashboardService } from "./app/modules/dashboard/dashboard.service";
-import { createFoodsRoutes } from "./app/modules/foods/foods.routes";
+import { createFoodsRoutes } from "./app/modules/foods/foods.route";
 import { FoodsService } from "./app/modules/foods/foods.service";
-import { createHealthRoutes } from "./app/modules/health/health.routes";
-import { createMealsRoutes } from "./app/modules/meals/meals.routes";
+import { createHealthRoutes } from "./app/modules/health/health.route";
+import { createMealsRoutes } from "./app/modules/meals/meals.route";
 import { MealsService } from "./app/modules/meals/meals.service";
-import { createUsersRoutes } from "./app/modules/users/users.routes";
+import { createUsersRoutes } from "./app/modules/users/users.route";
 import { UsersService } from "./app/modules/users/users.service";
 
 export interface BuildAppOptions {
@@ -49,14 +49,25 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
     options.redisClient ??
     (cache instanceof RedisCacheService ? cache.client : undefined);
 
+  const redactConfig = {
+    paths: [
+      "req.headers.cookie",
+      "req.headers.authorization",
+      'res.headers["set-cookie"]',
+    ],
+    censor: "[REDACTED]",
+  };
+
   const app = Fastify({
     trustProxy: true,
+    bodyLimit: 262_144,
     logger:
       options.logger === false
         ? false
         : env.NODE_ENV === "development"
           ? {
               level: env.LOG_LEVEL,
+              redact: redactConfig,
               transport: {
                 target: "pino-pretty",
                 options: {
@@ -68,6 +79,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
             }
           : {
               level: env.LOG_LEVEL,
+              redact: redactConfig,
             },
   }).withTypeProvider<ZodTypeProvider>();
 
@@ -105,6 +117,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
       return reply.code(error.statusCode).send({
         error: error.message,
         code: error.code,
+        ...(error.details ?? {}),
       });
     }
 
@@ -151,7 +164,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
     });
   });
 
-  const { authenticate } = createAuthGuards(cache);
+  const { authenticate, requireRole } = createAuthGuards(cache, prisma);
   const authService = new AuthService(prisma, cache);
   const usersService = new UsersService(prisma, cache, authService);
   const foodsService = new FoodsService(prisma, cache);
@@ -167,7 +180,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
         })
       );
       await api.register(createAuthRoutes(authService), { prefix: "/auth" });
-      await api.register(createUsersRoutes(usersService, authenticate), {
+      await api.register(createUsersRoutes(usersService, authenticate, requireRole), {
         prefix: "/users",
       });
       await api.register(createFoodsRoutes(foodsService, authenticate), {

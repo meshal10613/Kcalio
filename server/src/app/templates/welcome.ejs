@@ -1,0 +1,20 @@
+<%- include("_header", { title: `Welcome to ${appName}`, appName }) %>
+
+<h1 style="margin: 0 0 12px; font-size: 20px; font-weight: 700; color: #0f172a;">Welcome to <%= appName %>!</h1>
+<p style="margin: 0 0 16px; line-height: 1.6; color: #475569; font-size: 15px;">
+  Hi <%= name || "there" %>, your personal nutrition workspace is ready with a daily target of <strong><%= dailyCalorieGoal %> kcal</strong>.
+</p>
+
+<ul style="margin: 0 0 20px; padding-left: 20px; line-height: 1.7; color: #334155; font-size: 14px;">
+  <li>Log Bangladeshi &amp; home-cooked meals across 5 daily periods.</li>
+  <li>Adjust cooking-oil richness cleanly (<code>Light Jhol</code>, <code>Standard</code>, <code>Rich Bhuna</code>).</li>
+  <li>Pick your age-matched 3D profile avatar and update your body metrics anytime.</li>
+</ul>
+
+<p style="margin: 24px 0;">
+  <a href="<%= clientUrl %>/dashboard" style="display: inline-block; background-color: #15803d; color: #ffffff; text-decoration: none; padding: 12px 22px; border-radius: 10px; font-weight: 600; font-size: 15px;">
+    Open Your Dashboard
+  </a>
+</p>
+
+<%- include("_footer", { appName, year }) %>

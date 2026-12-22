@@ -46,7 +46,13 @@ const envSchema = z.object({
 
   RESEND_API_KEY: z.string().optional().default(""),
   EMAIL_FROM: z.string().trim().default("Kcalio <onboarding@resend.dev>"),
-  SEED_USER_PASSWORD: z.string().optional().default("Kcalio@2026"),
+  SEED_ADMIN_NAME: z.string().trim().optional().default("Kcalio Admin"),
+  SEED_ADMIN_EMAIL: z.string().trim().optional().default("admin@kcalio.local"),
+  SEED_ADMIN_PASSWORD: z.string().optional().default("KcalioAdmin@2026"),
+  SWAGGER_ENABLED: z.enum(["true", "false", ""]).optional().default(""),
+  CRON_ENABLED: z.enum(["true", "false", ""]).optional().default(""),
+  CRON_DAILY_SCHEDULE: z.string().trim().default("0 0 * * *"),
+  CRON_TIMEZONE: z.string().trim().default("UTC"),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -57,28 +63,53 @@ if (!parsed.success) {
 
 const raw = parsed.data;
 
+const INSECURE_PRODUCTION_SECRETS = new Set([
+  "replace-with-32-char-jwt-secret-dev",
+  "replace-with-production-32-char-jwt-secret",
+  "dev-fallback-JWT_SECRET-secret-32chars",
+]);
+
 function resolveJwtSecret(value?: string): string {
   const trimmed = value?.trim() ?? "";
+  if (raw.NODE_ENV === "production") {
+    if (trimmed.length < 32 || INSECURE_PRODUCTION_SECRETS.has(trimmed)) {
+      throw new Error(
+        "JWT_SECRET in production must be at least 32 characters and not a default placeholder."
+      );
+    }
+    return trimmed;
+  }
   if (trimmed.length > 0) {
     return trimmed;
   }
-  if (raw.NODE_ENV === "production") {
-    throw new Error("Missing required production environment variable: JWT_SECRET");
-  }
   return "dev-fallback-JWT_SECRET-secret-32chars";
 }
+
+const cookieSecureResolved =
+  raw.COOKIE_SAME_SITE === "none"
+    ? true
+    : raw.COOKIE_SECURE === "true"
+      ? true
+      : raw.COOKIE_SECURE === "false"
+        ? false
+        : raw.NODE_ENV === "production" && !raw.CLIENT_URL.startsWith("http://");
 
 export const env = {
   ...raw,
   JWT_SECRET: resolveJwtSecret(raw.JWT_SECRET),
   CORS_ORIGINS: raw.CORS_ORIGIN.split(",")
     .map((origin) => origin.trim())
-    .filter(Boolean),
+    .filter((origin) => Boolean(origin) && origin !== "*"),
   COOKIE_DOMAIN_NORMALIZED: raw.COOKIE_DOMAIN ? raw.COOKIE_DOMAIN : undefined,
-  COOKIE_SECURE_RESOLVED:
-    raw.COOKIE_SECURE === "true"
+  COOKIE_SECURE_RESOLVED: cookieSecureResolved,
+  SWAGGER_ENABLED_RESOLVED:
+    raw.SWAGGER_ENABLED === "true"
       ? true
-      : raw.COOKIE_SECURE === "false"
+      : raw.SWAGGER_ENABLED === "false"
         ? false
-        : raw.NODE_ENV === "production" && !raw.CLIENT_URL.startsWith("http://"),
+        : raw.NODE_ENV !== "production",
+  CRON_ENABLED_RESOLVED:
+    raw.CRON_ENABLED === "false"
+      ? false
+      : raw.NODE_ENV !== "test",
 } as const;

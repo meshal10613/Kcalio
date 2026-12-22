@@ -1,0 +1,277 @@
+"use client";
+
+import { useState } from "react";
+import {
+  CheckCircle2,
+  Clock,
+  Loader2,
+  ShieldAlert,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { useAppSelector } from "@/store";
+import {
+  useGetAdminUsersQuery,
+  useUpdateUserStatusMutation,
+} from "@/store/api/authApi";
+import type { UserStatus } from "@/types/enum";
+
+const STATUS_BADGE_MAP: Record<
+  UserStatus,
+  { label: string; className: string }
+> = {
+  ACTIVE: {
+    label: "Active",
+    className:
+      "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
+  },
+  PENDING: {
+    label: "Pending (OTP Required)",
+    className:
+      "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30",
+  },
+  BLOCKED: {
+    label: "Blocked",
+    className:
+      "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30",
+  },
+};
+
+export function AdminUsersView() {
+  const currentUser = useAppSelector((state) => state.user.user);
+  const { data, isLoading, isError, refetch } = useGetAdminUsersQuery();
+  const [updateStatus] = useUpdateUserStatusMutation();
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+
+  async function handleStatusChange(
+    userId: string,
+    nextStatus: UserStatus,
+    name: string,
+  ) {
+    setUpdatingId(userId);
+    try {
+      const res = await updateStatus({ userId, status: nextStatus }).unwrap();
+      toast.success(
+        `${name} is now ${nextStatus}. Deleted ${res.deletedSessions} session(s).`,
+      );
+    } catch (err: unknown) {
+      const msg =
+        (err as { data?: { error?: string } })?.data?.error ||
+        "Could not update user status.";
+      toast.error(msg);
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold tracking-wider text-primary uppercase">
+            Administrator Controls
+          </p>
+          <h1 className="mt-0.5 flex items-center gap-2 text-2xl font-bold tracking-tight text-foreground">
+            <ShieldCheck className="size-6 text-primary" aria-hidden="true" />
+            User Access &amp; Session Management
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Changing any user&apos;s status deletes all of their active sessions
+            immediately. Pending users must verify via OTP on next login; blocked
+            users cannot log in.
+          </p>
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => refetch()}
+        >
+          Refresh List
+        </Button>
+      </div>
+
+      <Card className="border-border/70 bg-card shadow-xs">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Users className="size-4 text-primary" aria-hidden="true" />
+            Registered Users ({data?.users.length ?? 0})
+          </CardTitle>
+          <CardDescription>
+            Manage account status across Pending, Active, and Blocked states
+          </CardDescription>
+        </CardHeader>
+
+        <CardContent>
+          {isLoading ? (
+            <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              Loading users...
+            </div>
+          ) : isError ? (
+            <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
+              Failed to load users. Make sure you are signed in as an
+              administrator.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>User</TableHead>
+                    <TableHead>Role</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Phone / Metrics</TableHead>
+                    <TableHead className="text-right">Sessions</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(data?.users ?? []).map((u) => {
+                    const isSelf = currentUser?.id === u.id;
+                    const busy = updatingId === u.id;
+                    const badgeMeta = STATUS_BADGE_MAP[u.status];
+
+                    return (
+                      <TableRow key={u.id}>
+                        <TableCell>
+                          <div>
+                            <p className="font-medium text-foreground">
+                              {u.name}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {u.email}
+                            </p>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              u.role === "ADMIN" ? "default" : "secondary"
+                            }
+                            className="text-[11px]"
+                          >
+                            {u.role}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant="outline"
+                            className={badgeMeta.className}
+                          >
+                            {badgeMeta.label}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          <div className="space-y-0.5">
+                            <p className="font-mono">
+                              {u.phoneNumber || "No phone"}
+                            </p>
+                            <p>
+                              {u.age !== null ? `${u.age} yrs` : "No age"} ·{" "}
+                              {u.dailyCalorieGoal.toLocaleString()} kcal
+                            </p>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-sm font-semibold">
+                          {u.activeSessionCount} / 3
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {isSelf ? (
+                            <span className="text-xs text-muted-foreground">
+                              Current Admin
+                            </span>
+                          ) : (
+                            <div className="flex flex-wrap justify-end gap-1.5">
+                              <Button
+                                type="button"
+                                size="xs"
+                                variant={
+                                  u.status === "ACTIVE" ? "default" : "outline"
+                                }
+                                disabled={busy || u.status === "ACTIVE"}
+                                onClick={() =>
+                                  handleStatusChange(u.id, "ACTIVE", u.name)
+                                }
+                                className="gap-1"
+                              >
+                                <CheckCircle2
+                                  className="size-3"
+                                  aria-hidden="true"
+                                />
+                                Active
+                              </Button>
+                              <Button
+                                type="button"
+                                size="xs"
+                                variant={
+                                  u.status === "PENDING"
+                                    ? "secondary"
+                                    : "outline"
+                                }
+                                disabled={busy || u.status === "PENDING"}
+                                onClick={() =>
+                                  handleStatusChange(u.id, "PENDING", u.name)
+                                }
+                                className="gap-1"
+                              >
+                                <Clock
+                                  className="size-3"
+                                  aria-hidden="true"
+                                />
+                                Pending
+                              </Button>
+                              <Button
+                                type="button"
+                                size="xs"
+                                variant={
+                                  u.status === "BLOCKED"
+                                    ? "destructive"
+                                    : "outline"
+                                }
+                                disabled={busy || u.status === "BLOCKED"}
+                                onClick={() =>
+                                  handleStatusChange(u.id, "BLOCKED", u.name)
+                                }
+                                className="gap-1"
+                              >
+                                <ShieldAlert
+                                  className="size-3"
+                                  aria-hidden="true"
+                                />
+                                Block
+                              </Button>
+                            </div>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

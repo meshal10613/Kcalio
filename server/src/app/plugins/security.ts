@@ -57,13 +57,26 @@ export async function registerSecurityPlugins(app: FastifyInstance): Promise<voi
   await app.register(sensible);
 
   await app.register(helmet, {
-    contentSecurityPolicy: env.NODE_ENV === "production" ? undefined : false,
-    crossOriginResourcePolicy: { policy: "cross-origin" },
+    contentSecurityPolicy:
+      env.NODE_ENV === "production"
+        ? {
+            directives: {
+              defaultSrc: ["'none'"],
+              frameAncestors: ["'none'"],
+              baseUri: ["'none'"],
+            },
+          }
+        : false,
+    crossOriginResourcePolicy: { policy: "same-site" },
+    hsts:
+      env.NODE_ENV === "production" && env.COOKIE_SECURE_RESOLVED
+        ? { maxAge: 31536000, includeSubDomains: true }
+        : false,
   });
 
   await app.register(cors, {
     origin: (origin, cb) => {
-      if (!origin || env.CORS_ORIGINS.includes("*")) {
+      if (!origin) {
         cb(null, true);
         return;
       }

@@ -122,7 +122,8 @@ export function ChangePasswordView() {
               </button>
             </div>
             <p id="change-password-hint" className="text-xs text-muted-foreground">
-              Choose a password at least 8 characters long.
+              Minimum 8 characters with 1 uppercase, 1 lowercase, 1 number, and
+              1 special character.
             </p>
           </div>
 

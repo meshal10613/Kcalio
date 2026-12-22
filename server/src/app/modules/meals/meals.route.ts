@@ -1,6 +1,8 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { errorResponseSchema } from "../auth/auth.schemas";
+import { errorResponseSchema } from "../auth/auth.validation";
+import { MealsController } from "./meals.controller";
+import type { MealsService } from "./meals.service";
 import {
   createMealBodySchema,
   deleteMealResponseSchema,
@@ -9,13 +11,14 @@ import {
   mealsListResponseSchema,
   mealsQuerySchema,
   updateMealBodySchema,
-} from "./meals.schemas";
-import type { MealsService } from "./meals.service";
+} from "./meals.validation";
 
 export function createMealsRoutes(
   mealsService: MealsService,
   authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>
 ): FastifyPluginAsyncZod {
+  const controller = new MealsController(mealsService);
+
   return async (app) => {
     app.addHook("preHandler", authenticate);
 
@@ -34,13 +37,7 @@ export function createMealsRoutes(
           },
         },
       },
-      async (request, reply) => {
-        const meals = await mealsService.listMeals(
-          request.authUser!.sub,
-          request.query
-        );
-        return reply.code(200).send({ meals });
-      }
+      controller.listMeals
     );
 
     app.post(
@@ -58,10 +55,7 @@ export function createMealsRoutes(
           },
         },
       },
-      async (request, reply) => {
-        const meal = await mealsService.createMeal(request.authUser!.sub, request.body);
-        return reply.code(201).send({ meal });
-      }
+      controller.createMeal
     );
 
     app.patch(
@@ -81,14 +75,7 @@ export function createMealsRoutes(
           },
         },
       },
-      async (request, reply) => {
-        const meal = await mealsService.updateMeal(
-          request.authUser!.sub,
-          request.params.id,
-          request.body
-        );
-        return reply.code(200).send({ meal });
-      }
+      controller.updateMeal
     );
 
     app.delete(
@@ -106,13 +93,7 @@ export function createMealsRoutes(
           },
         },
       },
-      async (request, reply) => {
-        const result = await mealsService.deleteMeal(
-          request.authUser!.sub,
-          request.params.id
-        );
-        return reply.code(200).send(result);
-      }
+      controller.deleteMeal
     );
   };
 }

@@ -1,5 +1,5 @@
 export { cn } from "cn";
-import type { CookingStyle, MealPeriod } from "@/types/enum";
+import type { CookingStyle, Gender, MealPeriod } from "@/types/enum";
 
 export const COOKING_STYLE_META: Record<
   CookingStyle,
@@ -180,4 +180,120 @@ export function inferFoodCategory(foodName: string): string {
     return "Fruits & Snacks";
   }
   return "Home-Cooked Meals";
+}
+
+export function calculateAgeFromDateString(
+  dateOfBirth: string | null | undefined,
+): number | null {
+  if (!dateOfBirth || !/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) {
+    return null;
+  }
+
+  const [yearStr, monthStr, dayStr] = dateOfBirth.split("-");
+  const birthYear = Number(yearStr);
+  const birthMonth = Number(monthStr) - 1;
+  const birthDay = Number(dayStr);
+
+  const dob = new Date(Date.UTC(birthYear, birthMonth, birthDay));
+  if (
+    Number.isNaN(dob.getTime()) ||
+    dob.getUTCFullYear() !== birthYear ||
+    dob.getUTCMonth() !== birthMonth ||
+    dob.getUTCDate() !== birthDay
+  ) {
+    return null;
+  }
+
+  const now = new Date();
+  let age = now.getUTCFullYear() - birthYear;
+  const monthDiff = now.getUTCMonth() - birthMonth;
+  if (
+    monthDiff < 0 ||
+    (monthDiff === 0 && now.getUTCDate() < birthDay)
+  ) {
+    age -= 1;
+  }
+
+  return age >= 0 ? age : null;
+}
+
+export function calculateBmi(
+  weightKg: number | null | undefined,
+  heightCm: number | null | undefined,
+): number | null {
+  if (!weightKg || !heightCm || weightKg <= 0 || heightCm <= 0) {
+    return null;
+  }
+  const heightM = heightCm / 100;
+  return Number((weightKg / (heightM * heightM)).toFixed(1));
+}
+
+export function getBmiInsight(bmi: number | null): {
+  category: string;
+  badgeClass: string;
+  message: string;
+} {
+  if (bmi === null) {
+    return {
+      category: "Ready to calculate",
+      badgeClass: "bg-muted text-muted-foreground border-border",
+      message: "Complete your height and weight to view your personalized insight.",
+    };
+  }
+  if (bmi < 18.5) {
+    return {
+      category: "Underweight",
+      badgeClass: "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30",
+      message:
+        "Fuel consistently with nourishing home-cooked proteins, rice, and healthy fats to build strength steadily.",
+    };
+  }
+  if (bmi < 25) {
+    return {
+      category: "Healthy Balance",
+      badgeClass:
+        "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
+      message:
+        "You are right in the balanced zone! Mindful daily portions and balanced home meals will keep your energy thriving.",
+    };
+  }
+  if (bmi < 30) {
+    return {
+      category: "Overweight",
+      badgeClass:
+        "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30",
+      message:
+        "Small daily swaps—like choosing Light Jhol over heavy bhuna oils—make sustainable fat loss feel effortless.",
+    };
+  }
+  return {
+    category: "High BMI",
+    badgeClass:
+      "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30",
+    message:
+      "Every single meal choice counts! Consistent awareness and realistic calorie steps build lasting momentum.",
+  };
+}
+
+export function calculateBmr(options: {
+  weightKg: number | null | undefined;
+  heightCm: number | null | undefined;
+  age: number | null | undefined;
+  gender: Gender | null | undefined;
+}): number | null {
+  const { weightKg, heightCm, age, gender } = options;
+  if (
+    !weightKg ||
+    !heightCm ||
+    age === null ||
+    age === undefined ||
+    !gender ||
+    weightKg <= 0 ||
+    heightCm <= 0 ||
+    age < 0
+  ) {
+    return null;
+  }
+  const base = 10 * weightKg + 6.25 * heightCm - 5 * age;
+  return Math.round(gender === "MAN" ? base + 5 : base - 161);
 }

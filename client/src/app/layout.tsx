@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Providers } from "@/components/Providers";
-import { APP_NAME } from "@/lib/env";
+import { APP_NAME, APP_URL } from "@/lib/env";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -15,13 +15,41 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const SITE_DESCRIPTION =
+  "Your Calories, Under Control — Personal interactive Calorie & Nutrition Dashboard tailored for daily Bangladeshi and home-cooked meals, portion adjustments, and cooking-oil richness tracking.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(APP_URL),
   title: {
-    default: `${APP_NAME} — Personal Calorie & Nutrition Dashboard`,
+    default: `${APP_NAME} — Your Calories, Under Control`,
     template: `%s | ${APP_NAME}`,
   },
-  description:
-    "Personal interactive Calorie & Nutrition Dashboard tailored for daily Bangladeshi and home-cooked meals, portion adjustments, and cooking-oil richness tracking.",
+  description: SITE_DESCRIPTION,
+  icons: {
+    icon: "/logo/l.webp",
+    shortcut: "/logo/l.webp",
+    apple: "/logo/l.webp",
+  },
+  openGraph: {
+    type: "website",
+    siteName: APP_NAME,
+    title: `${APP_NAME} — Your Calories, Under Control`,
+    description: SITE_DESCRIPTION,
+    images: [
+      {
+        url: "/logo/logo.webp",
+        width: 1200,
+        height: 630,
+        alt: `${APP_NAME} — Your Calories, Under Control`,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${APP_NAME} — Your Calories, Under Control`,
+    description: SITE_DESCRIPTION,
+    images: ["/logo/logo.webp"],
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

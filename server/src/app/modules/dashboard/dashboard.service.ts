@@ -10,11 +10,21 @@ import {
   type MealPeriod,
 } from "../../lib/nutrition";
 import type { PrismaClient } from "../../generated/prisma/client";
-import type { DashboardStatsResponse } from "./dashboard.schemas";
+import {
+  DASHBOARD_TREND_LOOKBACK_DAYS,
+  DEFAULT_DAILY_CALORIE_GOAL,
+  MACRO_FALLBACK_RATIOS,
+  MS_PER_DAY,
+} from "./dashboard.constant";
+import type {
+  DailyTrendPoint,
+  DashboardStatsResponse,
+  StackedMealPeriodRow,
+} from "./dashboard.interface";
 
 function shiftCalendarDate(baseDateKey: string, deltaDays: number): Date {
   const base = parseCalendarDate(baseDateKey);
-  return new Date(base.getTime() + deltaDays * 86400000);
+  return new Date(base.getTime() + deltaDays * MS_PER_DAY);
 }
 
 function buildUtcBounds(startDate: Date, endDate: Date) {
@@ -58,7 +68,7 @@ export class DashboardService {
       return cached;
     }
 
-    const windowStart = shiftCalendarDate(targetDateKey, -6);
+    const windowStart = shiftCalendarDate(targetDateKey, DASHBOARD_TREND_LOOKBACK_DAYS);
     const windowEnd = parseCalendarDate(targetDateKey);
     const { start, end } = buildUtcBounds(windowStart, windowEnd);
 
@@ -86,14 +96,11 @@ export class DashboardService {
       }),
     ]);
 
-    const dailyCalorieGoal = user?.dailyCalorieGoal ?? 2000;
+    const dailyCalorieGoal = user?.dailyCalorieGoal ?? DEFAULT_DAILY_CALORIE_GOAL;
     const foodMap = new Map(foodPresets.map((f) => [f.name.toLowerCase(), f]));
 
-    const dayTotalsMap = new Map<
-      string,
-      DashboardStatsResponse["weeklyTrend"][number]
-    >();
-    for (let offset = -6; offset <= 0; offset += 1) {
+    const dayTotalsMap = new Map<string, DailyTrendPoint>();
+    for (let offset = DASHBOARD_TREND_LOOKBACK_DAYS; offset <= 0; offset += 1) {
       const d = shiftCalendarDate(targetDateKey, offset);
       const key = toDateKey(d);
       const label = d.toLocaleDateString("en-US", {
@@ -182,9 +189,15 @@ export class DashboardService {
         carbsGrams += matchedFood.carbsPer100g * factor;
         fatGrams += matchedFood.fatPer100g * factor;
       } else {
-        proteinGrams += (kcal * 0.18) / 4;
-        carbsGrams += (kcal * 0.54) / 4;
-        fatGrams += (kcal * 0.28) / 9;
+        proteinGrams +=
+          (kcal * MACRO_FALLBACK_RATIOS.PROTEIN_KCAL_SHARE) /
+          MACRO_FALLBACK_RATIOS.KCAL_PER_GRAM_PROTEIN_CARBS;
+        carbsGrams +=
+          (kcal * MACRO_FALLBACK_RATIOS.CARBS_KCAL_SHARE) /
+          MACRO_FALLBACK_RATIOS.KCAL_PER_GRAM_PROTEIN_CARBS;
+        fatGrams +=
+          (kcal * MACRO_FALLBACK_RATIOS.FAT_KCAL_SHARE) /
+          MACRO_FALLBACK_RATIOS.KCAL_PER_GRAM_FAT;
       }
 
       if (!uniqueFoods.has(meal.foodName)) {
@@ -198,6 +211,7 @@ export class DashboardService {
     }
 
     subtotals.afternoonAndSnacks = subtotals.AFTERNOON + subtotals.SNACK;
+
     const totalKcal =
       subtotals.MORNING +
       subtotals.MIDDAY +
@@ -220,14 +234,9 @@ export class DashboardService {
         );
       }
 
-      const segments: Array<{
-        key: string;
-        foodName: string;
-        kcal: number;
-        color: string;
-      }> = [];
+      const segments: StackedMealPeriodRow["segments"] = [];
 
-      const row: DashboardStatsResponse["stackedPeriods"]["rows"][number] = {
+      const row: StackedMealPeriodRow = {
         period,
         label: MEAL_PERIOD_LABELS[period],
         totalKcal: subtotals[period],

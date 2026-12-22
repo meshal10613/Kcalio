@@ -2,7 +2,12 @@ import { CACHE_TTL, cacheKeys, type CacheService } from "../../lib/cache";
 import { NotFoundError } from "../../lib/errors";
 import { inferFoodCategory, type CookingStyle } from "../../lib/nutrition";
 import type { PrismaClient } from "../../generated/prisma/client";
-import type { CreateFoodItemBody, FoodItemDTO } from "./foods.schemas";
+import { FOOD_MESSAGES } from "./foods.constant";
+import type {
+  CreateFoodItemBody,
+  DeleteFoodResult,
+  FoodItemDTO,
+} from "./foods.interface";
 
 function toFoodItemDTO(food: {
   id: string;
@@ -91,14 +96,14 @@ export class FoodsService {
     return toFoodItemDTO(food);
   }
 
-  async deleteFood(userId: string, id: string): Promise<{ deleted: true; id: string }> {
+  async deleteFood(userId: string, id: string): Promise<DeleteFoodResult> {
     const existing = await this.prisma.foodItem.findFirst({
       where: { id, userId },
       select: { id: true },
     });
 
     if (!existing) {
-      throw new NotFoundError("Food preset not found.");
+      throw new NotFoundError(FOOD_MESSAGES.NOT_FOUND);
     }
 
     await this.prisma.foodItem.delete({ where: { id: existing.id } });

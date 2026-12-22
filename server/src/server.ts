@@ -1,9 +1,17 @@
 import { buildApp } from "./app";
 import { env } from "./app/config/env";
-import { disconnectPrisma } from "./app/lib/prisma";
+import { startDailyCronJob } from "./app/cron/daily.cron";
+import { disconnectPrisma, prisma } from "./app/lib/prisma";
 
 async function start() {
   const { app, cache } = await buildApp();
+  const dailyCron = startDailyCronJob({
+    prisma,
+    schedule: env.CRON_DAILY_SCHEDULE,
+    timezone: env.CRON_TIMEZONE,
+    enabled: env.CRON_ENABLED_RESOLVED,
+    logger: app.log,
+  });
 
   let shuttingDown = false;
   const shutdown = async (signal: string) => {
@@ -11,6 +19,7 @@ async function start() {
     shuttingDown = true;
     app.log.info({ signal }, "Shutting down Fastify server gracefully...");
     try {
+      dailyCron.task?.stop();
       await app.close();
       await cache.disconnect();
       await disconnectPrisma();
@@ -31,6 +40,7 @@ async function start() {
     );
   } catch (err) {
     app.log.error({ err }, "Failed to start Fastify server");
+    dailyCron.task?.stop();
     await cache.disconnect();
     await disconnectPrisma();
     process.exit(1);

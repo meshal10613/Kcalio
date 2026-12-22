@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
+import type { PrismaClient } from "../generated/prisma/client";
 import { cacheKeys, type CacheService } from "../lib/cache";
 import { ForbiddenError, UnauthorizedError } from "../lib/errors";
 import type { Role } from "../lib/nutrition";
@@ -29,7 +30,7 @@ export function extractAccessToken(request: FastifyRequest): string | undefined 
   return undefined;
 }
 
-export function createAuthGuards(cache: CacheService) {
+export function createAuthGuards(cache: CacheService, prisma: PrismaClient) {
   async function authenticate(request: FastifyRequest, _reply: FastifyReply): Promise<void> {
     const rawToken = extractAccessToken(request);
     if (!rawToken) {
@@ -41,9 +42,13 @@ export function createAuthGuards(cache: CacheService) {
       throw new UnauthorizedError("Unauthorized");
     }
 
-    const [revokedJti, revokedBeforeRaw] = await Promise.all([
+    const [revokedJti, revokedBeforeRaw, user] = await Promise.all([
       cache.getString(cacheKeys.revokedAccessJti(payload.jti)),
       cache.getString(cacheKeys.revokedBefore(payload.sub)),
+      prisma.user.findUnique({
+        where: { id: payload.sub },
+        select: { status: true, role: true },
+      }),
     ]);
 
     if (revokedJti) {
@@ -53,11 +58,30 @@ export function createAuthGuards(cache: CacheService) {
     if (revokedBeforeRaw) {
       const revokedBeforeMs = Number(revokedBeforeRaw);
       if (Number.isFinite(revokedBeforeMs) && payload.iatMs <= revokedBeforeMs) {
-        throw new UnauthorizedError("Session invalidated after password change.");
+        throw new UnauthorizedError("Session invalidated after credential or status change.");
       }
     }
 
-    request.authUser = payload;
+    if (!user) {
+      throw new UnauthorizedError("Unauthorized");
+    }
+
+    if (user.status === "BLOCKED") {
+      throw new ForbiddenError(
+        "Your account has been blocked by an administrator and cannot log in.",
+        "ACCOUNT_BLOCKED"
+      );
+    }
+
+    if (user.status !== "ACTIVE") {
+      throw new UnauthorizedError("Account verification required.");
+    }
+
+    // Use live database role so role mutations take effect without waiting for JWT expiry
+    request.authUser = {
+      ...payload,
+      role: user.role as Role,
+    };
   }
 
   function requireRole(...allowedRoles: Role[]) {

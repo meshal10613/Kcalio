@@ -22,19 +22,25 @@ Checks PostgreSQL (`SELECT 1`) and Redis (`PING`) readiness. Returns `200` when 
 
 | Method | Path | Auth | Rate Limit | Description |
 | --- | --- | --- | --- | --- |
-| `POST` | `/api/auth/login` | Public | 20 / min | Authenticate with `{ email, password }`; sets `access_token` and `refresh_token` HttpOnly cookies and returns `{ authenticated: true, user }`. |
-| `POST` | `/api/auth/refresh` | Cookie (`refresh_token`) | 40 / min | Rotates refresh token, detects token reuse, and sets fresh dual cookies. |
+| `POST` | `/api/auth/register` | Public | 15 / min | Creates a `PENDING` user + `Account`, sends 6-digit activation OTP via `otp-verification.ejs`. |
+| `POST` | `/api/auth/verify-otp` | Public | 10 / min | Verifies `{ email, otp, forceReplaceSessions? }`, activates user (`ACTIVE`), sends `welcome.ejs`, enforces max 3 sessions, and sets cookies. |
+| `POST` | `/api/auth/login` | Public | 20 / min | Authenticate with `{ email, password, forceReplaceSessions? }`; checks `BLOCKED`/`PENDING` status and max 3 active sessions (`409 SESSION_LIMIT_REACHED`). |
+| `POST` | `/api/auth/refresh` | Cookie (`refresh_token`) | 40 / min | Rotates `Session` refresh token, detects token reuse, and sets fresh dual cookies. |
 | `GET` | `/api/auth/refresh?redirect=/dashboard` | Cookie (`refresh_token`) | Global | Silent browser redirect refresh to `CLIENT_URL` target path. |
-| `POST` | `/api/auth/logout` | Optional cookies | Global | Revokes DB refresh token, blacklists active `access_token` `jti` in Redis, and clears auth cookies. |
-| `POST` | `/api/auth/forgot-password` | Public | 10 / min | Generates 30-minute reset token and sends email via Resend (returns `devPreviewUrl` in non-production when Resend key is a placeholder). |
-| `POST` | `/api/auth/reset-password` | Public | 10 / min | Validates `{ token, password, confirmPassword }`, updates password hash, and revokes existing sessions. |
+| `POST` | `/api/auth/logout` | Optional cookies | Global | Revokes `Session` token, blacklists active `access_token` `jti` in Redis, and clears auth cookies. |
+| `POST` | `/api/auth/forgot-password` | Public | 10 / min | Generates 30-minute reset token + 6-digit backup OTP on `Account` and renders `password-reset.ejs` via Resend (returns `devPreviewUrl` in non-production when Resend key is a placeholder). |
+| `POST` | `/api/auth/send-otp` | Public | 10 / min | Generates a 6-digit 15-minute OTP on `Account` and renders `otp-verification.ejs` (returns `devPreviewOtp` in non-production when Resend key is a placeholder). |
+| `POST` | `/api/auth/reset-password` | Public | 10 / min | Validates `{ token, password, confirmPassword }`, updates `Account.password`, revokes active `Session` records, and dispatches `password-changed.ejs`. |
+| `POST` | `/api/auth/reset-password-otp` | Public | 10 / min | Validates `{ email, otp, password, confirmPassword }`, updates `Account.password`, revokes active `Session` records, and dispatches `password-changed.ejs`. |
 
 ## Users (`/api/users`)
 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
-| `GET` | `/api/users/profile` | Required | Returns `{ user }` (`UserProfile`). Cached in Redis. |
-| `PATCH` | `/api/users/profile` | Required | Updates `{ name, dailyCalorieGoal, avatarUrl? }`; invalidates profile and dashboard caches. |
+| `GET` | `/api/users` | Admin (`ADMIN`) | Lists all users with status (`PENDING`/`ACTIVE`/`BLOCKED`) and active session counts (no `Account` secrets). |
+| `PATCH` | `/api/users/:id/status` | Admin (`ADMIN`) | Updates user status (`PENDING`, `ACTIVE`, `BLOCKED`) and deletes all active `Session` records + revokes cached access tokens. |
+| `GET` | `/api/users/profile` | Required | Returns `{ user }` (`UserProfile`, with computed `age`, `status`, `needsOnboarding`, `phoneNumber`, `dateOfBirth`, `height`, `weight`, `gender`) without exposing `Account` fields. Cached in Redis. |
+| `PATCH` | `/api/users/profile` | Required | Updates `{ name, dailyCalorieGoal, phoneNumber?, dateOfBirth?, height?, weight?, gender? }`; invalidates profile and dashboard caches. |
 | `POST` | `/api/users/change-password` | Required | Completes forced password update (`mustChangePassword`) and rotates tokens. |
 | `POST` | `/api/users/change-password-voluntary` | Required | Verifies `currentPassword`, updates password, revokes prior sessions, and issues fresh cookies. |
 

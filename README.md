@@ -1,6 +1,6 @@
-# CalorieFlow (Kcalio)
+# Kcalio — Your Calories, Under Control
 
-Open-source personal Calorie & Nutrition Dashboard tailored for daily Bangladeshi and home-cooked meals, portion gram adjustments, and cooking-oil richness tracking (`Light Jhol`, `Standard Home-Cooked`, `Rich Bhuna / Fatty Fish`).
+Open-source personal Calorie & Nutrition Dashboard tailored for daily Bangladeshi and home-cooked meals, portion gram adjustments, body & calorie targets, and cooking-oil richness tracking (`Light Jhol`, `Standard Home-Cooked`, `Rich Bhuna / Fatty Fish`).
 
 ## Project Structure
 
@@ -11,10 +11,12 @@ Kcalio/
 │   ├── .env.example                # Client env template
 │   ├── .env.production             # Production client env
 │   ├── Dockerfile                  # Multi-stage standalone Next.js runtime
+│   ├── public/
+│   │   └── logo/                   # App icon (l.webp) and social share banner (logo.webp)
 │   └── src/
-│       ├── app/                    # App Router pages & health endpoint
-│       ├── components/             # Auth, Dashboard, Charts, Simulator, shadcn/ui
-│       ├── lib/                    # Env helpers, SSR API client, validation, utils
+│       ├── app/                    # App Router pages (auth, verify-otp, onboarding, dashboard, admin)
+│       ├── components/             # Auth, Onboarding wizard, Admin, Dashboard, Charts, Simulator, shadcn/ui
+│       ├── lib/                    # Env helpers, SSR API client, validation, BMI/BMR/nutrition utils
 │       ├── store/                  # Redux Toolkit & RTK Query API slices
 │       ├── types/                  # Domain-split TypeScript interfaces (enum, user, food, meal, dashboard)
 │       └── proxy.ts                # Next.js 16 request proxy for SSR auth & token refresh
@@ -26,17 +28,19 @@ Kcalio/
 │   ├── Dockerfile                  # Multi-stage Prisma migrator & bundled Fastify runtime
 │   ├── prisma.config.ts            # Prisma 7 multi-file schema & seed config
 │   ├── prisma/
-│   │   └── schema/                 # Multi-file Prisma schema (schema, enum, user, refresh-token, food-item, meal-log)
+│   │   └── schema/                 # Multi-file Prisma schema (schema, enum, user, account, session, food-item, meal-log)
 │   ├── src/
 │   │   ├── app.ts                  # Fastify app factory (buildApp)
 │   │   ├── server.ts               # Server entrypoint & graceful shutdown
 │   │   └── app/
 │   │       ├── config/             # Zod-validated environment configuration
+│   │       ├── cron/               # Daily cron maintenance scheduler (daily.cron.ts)
 │   │       ├── generated/          # Prisma Client generated output
-│   │       ├── lib/                # Prisma, Redis cache, JWT tokens, email, nutrition math, errors
-│   │       ├── modules/            # Feature modules (auth, dashboard, foods, health, meals, users)
+│   │       ├── lib/                # Prisma, Redis cache, JWT tokens, EJS emailer, nutrition math, errors
+│   │       ├── modules/            # 6-file MVC modules (*.route, *.controller, *.service, *.validation, *.interface, *.constant)
 │   │       ├── plugins/            # Security (Helmet/CORS/Cookie), Redis rate limiter, Swagger, Auth guards
-│   │       └── seed/               # Database seed entrypoint (seed.ts)
+│   │       ├── seed/               # Database seed entrypoint (seed.ts)
+│   │       └── templates/          # EJS email templates (_header, _footer, otp-verification, password-reset, password-changed, welcome, daily-digest)
 │   └── test/                       # Vitest unit & Fastify injection integration tests
 │
 ├── docker-compose.yml              # Redis, Prisma migrator, Fastify server, and Next.js client
@@ -73,6 +77,7 @@ Key server variables (`server/.env`):
 - `DATABASE_URL` — PostgreSQL connection string
 - `REDIS_URL` — Redis connection string (e.g., `redis://localhost:6379`)
 - `JWT_SECRET` — shared secret signing `access_token` (`type: "access"`) and `refresh_token` (`type: "refresh"`)
+- `SEED_ADMIN_NAME`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` — administrator account credentials used by `seed.ts`
 
 ## Local Development
 
@@ -106,10 +111,7 @@ pnpm install
 pnpm dev
 ```
 
-Open `http://localhost:3000` and sign in with the seeded account:
-
-- **Email**: `user@calorieflow.local`
-- **Password**: `CalorieFlow@2026`
+Open `http://localhost:3000` to register and verify via OTP, or sign in with the seeded administrator account configured in `server/.env` (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`, default `admin@kcalio.local` / `KcalioAdmin@2026`).
 
 ## Docker Compose (External PostgreSQL)
 

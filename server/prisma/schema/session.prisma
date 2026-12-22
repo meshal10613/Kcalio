@@ -1,5 +1,5 @@
 model Session {
-  id        String    @id @default(cuid())
+  id        String    @id @default(uuid())
   tokenHash String    @unique
   userId    String
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)

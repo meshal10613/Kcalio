@@ -32,7 +32,7 @@ export async function registerSwaggerPlugins(app: FastifyInstance): Promise<void
     transform: jsonSchemaTransform,
   });
 
-  if (env.NODE_ENV !== "test") {
+  if (env.NODE_ENV !== "test" && env.SWAGGER_ENABLED_RESOLVED) {
     await app.register(swaggerUi, {
       routePrefix: "/docs",
       uiConfig: {

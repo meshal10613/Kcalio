@@ -1,19 +1,22 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { errorResponseSchema } from "../auth/auth.schemas";
+import { errorResponseSchema } from "../auth/auth.validation";
+import { FoodsController } from "./foods.controller";
+import type { FoodsService } from "./foods.service";
 import {
   createFoodItemBodySchema,
   deleteFoodResponseSchema,
   foodIdParamsSchema,
   foodResponseSchema,
   foodsListResponseSchema,
-} from "./foods.schemas";
-import type { FoodsService } from "./foods.service";
+} from "./foods.validation";
 
 export function createFoodsRoutes(
   foodsService: FoodsService,
   authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>
 ): FastifyPluginAsyncZod {
+  const controller = new FoodsController(foodsService);
+
   return async (app) => {
     app.addHook("preHandler", authenticate);
 
@@ -30,10 +33,7 @@ export function createFoodsRoutes(
           },
         },
       },
-      async (request, reply) => {
-        const foods = await foodsService.listFoods(request.authUser!.sub);
-        return reply.code(200).send({ foods });
-      }
+      controller.listFoods
     );
 
     app.post(
@@ -51,10 +51,7 @@ export function createFoodsRoutes(
           },
         },
       },
-      async (request, reply) => {
-        const food = await foodsService.upsertFood(request.authUser!.sub, request.body);
-        return reply.code(201).send({ food });
-      }
+      controller.upsertFood
     );
 
     app.delete(
@@ -72,13 +69,7 @@ export function createFoodsRoutes(
           },
         },
       },
-      async (request, reply) => {
-        const result = await foodsService.deleteFood(
-          request.authUser!.sub,
-          request.params.id
-        );
-        return reply.code(200).send(result);
-      }
+      controller.deleteFood
     );
   };
 }

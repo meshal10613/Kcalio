@@ -25,7 +25,9 @@ services:
       - "host.docker.internal:host-gateway"
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:postgres@host.docker.internal:5432/calorie_dashboard_dev?schema=public}
-      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-CalorieFlow@2026}
+      SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:-Kcalio Admin}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@kcalio.local}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-KcalioAdmin@2026}
     restart: "no"
 
   server:
@@ -48,7 +50,7 @@ services:
       NODE_ENV: production
       HOST: 0.0.0.0
       PORT: 4000
-      APP_NAME: ${APP_NAME:-CalorieFlow}
+      APP_NAME: ${APP_NAME:-Kcalio}
       CLIENT_URL: ${CLIENT_URL:-http://localhost:3000}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000,http://127.0.0.1:3000}
       LOG_LEVEL: ${LOG_LEVEL:-info}
@@ -63,7 +65,10 @@ services:
       RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-120}
       RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-60000}
       RESEND_API_KEY: ${RESEND_API_KEY:-re_xxxxxxxxx}
-      EMAIL_FROM: ${EMAIL_FROM:-CalorieFlow <onboarding@resend.dev>}
+      EMAIL_FROM: ${EMAIL_FROM:-Kcalio <onboarding@resend.dev>}
+      CRON_ENABLED: ${CRON_ENABLED:-true}
+      CRON_DAILY_SCHEDULE: ${CRON_DAILY_SCHEDULE:-0 0 * * *}
+      CRON_TIMEZONE: ${CRON_TIMEZONE:-UTC}
     healthcheck:
       test:
         [
@@ -84,7 +89,7 @@ services:
       target: runner
       args:
         NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
-        NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-CalorieFlow}
+        NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-Kcalio}
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
     container_name: kcalio-client
     restart: unless-stopped
@@ -96,7 +101,7 @@ services:
     environment:
       NODE_ENV: production
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
-      NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-CalorieFlow}
+      NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-Kcalio}
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
       API_INTERNAL_URL: http://server:4000
     healthcheck:

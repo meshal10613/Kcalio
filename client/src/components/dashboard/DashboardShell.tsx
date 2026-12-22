@@ -1,19 +1,20 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Flame,
   LayoutDashboard,
   LogOut,
   Menu,
+  ShieldCheck,
   UserCircle,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AuthThemeToggler } from "@/components/AuthThemeToggler";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -49,8 +50,19 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
   const [logout, { isLoading: isLoggingOut }] = useLogoutMutation();
   const appName = APP_NAME;
+  const navItems =
+    user?.role === "ADMIN"
+      ? [
+          ...NAV_ITEMS,
+          {
+            href: "/dashboard/admin",
+            label: "User Management",
+            icon: ShieldCheck,
+          },
+        ]
+      : NAV_ITEMS;
 
-  const initials = (user?.name || "CF")
+  const initials = (user?.name || "KC")
     .split(" ")
     .filter(Boolean)
     .slice(0, 2)
@@ -79,21 +91,28 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       {/* Desktop Sidebar */}
       <aside className="hidden w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar lg:flex">
         <div className="flex h-16 items-center gap-2.5 border-b border-sidebar-border px-5">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
-            <Flame className="size-5" aria-hidden="true" />
+          <div className="flex size-9 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-white shadow-xs">
+            <Image
+              src="/logo/l.webp"
+              alt={`${appName} logo`}
+              width={36}
+              height={36}
+              className="size-full object-contain p-0.5"
+              priority
+            />
           </div>
           <div>
             <p className="text-sm font-bold tracking-tight text-sidebar-foreground">
               {appName}
             </p>
             <p className="text-[11px] text-muted-foreground">
-              Bangladeshi &amp; Home Meals
+              Your Calories, Under Control
             </p>
           </div>
         </div>
 
         <nav aria-label="Primary" className="flex-1 space-y-1 p-3">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             const active =
               item.href === "/dashboard"
@@ -141,8 +160,14 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col border-r border-border bg-sidebar p-4 shadow-xl">
             <div className="flex items-center justify-between pb-4">
               <div className="flex items-center gap-2">
-                <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <Flame className="size-4" aria-hidden="true" />
+                <div className="flex size-8 items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-white">
+                  <Image
+                    src="/logo/l.webp"
+                    alt={`${appName} logo`}
+                    width={32}
+                    height={32}
+                    className="size-full object-contain p-0.5"
+                  />
                 </div>
                 <span className="font-bold text-foreground">{appName}</span>
               </div>
@@ -158,7 +183,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             </div>
 
             <nav aria-label="Mobile" className="space-y-1">
-              {NAV_ITEMS.map((item) => {
+              {navItems.map((item) => {
                 const Icon = item.icon;
                 const active =
                   item.href === "/dashboard"
@@ -202,7 +227,15 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               <Menu className="size-4" aria-hidden="true" />
             </Button>
             <div className="flex items-center gap-2 lg:hidden">
-              <Flame className="size-4 text-primary" aria-hidden="true" />
+              <div className="flex size-6 items-center justify-center overflow-hidden rounded-md border border-border/60 bg-white">
+                <Image
+                  src="/logo/l.webp"
+                  alt={`${appName} logo`}
+                  width={24}
+                  height={24}
+                  className="size-full object-contain p-0.5"
+                />
+              </div>
               <span className="text-sm font-bold text-foreground">{appName}</span>
             </div>
             <span className="hidden text-xs font-medium text-muted-foreground lg:inline">
@@ -221,10 +254,6 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                   className="h-9 gap-2 rounded-lg border-border/70 px-2.5"
                 >
                   <Avatar className="size-6">
-                    <AvatarImage
-                      src={user?.avatarUrl ?? undefined}
-                      alt={user?.name ?? "User"}
-                    />
                     <AvatarFallback className="bg-primary/15 text-[11px] font-semibold text-primary">
                       {initials}
                     </AvatarFallback>

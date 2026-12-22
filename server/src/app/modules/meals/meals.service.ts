@@ -1,5 +1,5 @@
 import { cacheKeys, type CacheService } from "../../lib/cache";
-import { NotFoundError } from "../../lib/errors";
+import { BadRequestError, NotFoundError } from "../../lib/errors";
 import {
   calculateMealCalories,
   dayRangeFromKey,
@@ -11,12 +11,14 @@ import {
   type MealPeriod,
 } from "../../lib/nutrition";
 import type { PrismaClient } from "../../generated/prisma/client";
+import { MEAL_MESSAGES } from "./meals.constant";
 import type {
   CreateMealBody,
+  DeleteMealResult,
   MealLogDTO,
   MealsQuery,
   UpdateMealBody,
-} from "./meals.schemas";
+} from "./meals.interface";
 
 function toMealLogDTO(meal: {
   id: string;
@@ -63,6 +65,13 @@ export class MealsService {
     if (query.from && query.to) {
       start = dayRangeFromKey(query.from).start;
       end = dayRangeFromKey(query.to).end;
+      if (start > end) {
+        throw new BadRequestError("Start date cannot be after end date.");
+      }
+      const spanDays = (end.getTime() - start.getTime()) / 86_400_000;
+      if (spanDays > 366) {
+        throw new BadRequestError("Date range cannot exceed 366 days.");
+      }
     } else {
       const target = query.date || getTodayDateKey();
       const range = dayRangeFromKey(target);
@@ -131,7 +140,7 @@ export class MealsService {
     });
 
     if (!existing) {
-      throw new NotFoundError("Meal log entry not found.");
+      throw new NotFoundError(MEAL_MESSAGES.NOT_FOUND);
     }
 
     const nextGrams = updates.grams ?? existing.grams;
@@ -167,14 +176,14 @@ export class MealsService {
     return toMealLogDTO(updated);
   }
 
-  async deleteMeal(userId: string, id: string): Promise<{ deleted: true; id: string }> {
+  async deleteMeal(userId: string, id: string): Promise<DeleteMealResult> {
     const existing = await this.prisma.mealLog.findFirst({
       where: { id, userId },
       select: { id: true },
     });
 
     if (!existing) {
-      throw new NotFoundError("Meal log entry not found.");
+      throw new NotFoundError(MEAL_MESSAGES.NOT_FOUND);
     }
 
     await this.prisma.mealLog.delete({ where: { id: existing.id } });

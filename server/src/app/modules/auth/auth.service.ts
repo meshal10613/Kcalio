@@ -2,55 +2,63 @@ import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { env } from "../../config/env";
 import { CACHE_TTL, cacheKeys, type CacheService } from "../../lib/cache";
-import { sendPasswordResetEmail } from "../../lib/email";
-import { BadRequestError, UnauthorizedError } from "../../lib/errors";
+import {
+  sendOtpEmail,
+  sendPasswordChangedEmail,
+  sendPasswordResetEmail,
+  sendWelcomeEmail,
+} from "../../lib/email";
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  UnauthorizedError,
+} from "../../lib/errors";
 import {
   calculateAge,
   toDateKey,
   type Gender,
   type Role,
+  type UserStatus,
 } from "../../lib/nutrition";
 import {
   generateSecureHexToken,
   hashToken,
   parseExpiryToSeconds,
+  safeDigestEqual,
   signAccessToken,
   signRefreshToken,
   verifyRefreshToken,
   type AccessTokenPayload,
 } from "../../lib/tokens";
 import type { PrismaClient } from "../../generated/prisma/client";
-import type { UserProfileDTO } from "./auth.schemas";
+import { AUTH_CODES, AUTH_CONSTANTS, AUTH_MESSAGES } from "./auth.constant";
+import type {
+  AuthSessionResult,
+  IssuedDualTokens,
+  IssueTokenUserPayload,
+  RegisterBody,
+  RegisterResult,
+  UserDtoSource,
+  UserProfileDTO,
+} from "./auth.interface";
 
-export interface IssuedDualTokens {
-  accessToken: string;
-  refreshToken: string;
-  accessMaxAge: number;
-  refreshMaxAge: number;
-}
+export function toUserProfileDTO(user: UserDtoSource): UserProfileDTO {
+  const needsOnboarding =
+    !user.phoneNumber ||
+    !user.dateOfBirth ||
+    user.height === null ||
+    user.height === undefined ||
+    user.weight === null ||
+    user.weight === undefined ||
+    !user.gender;
 
-export function toUserProfileDTO(user: {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-  avatarUrl: string | null;
-  phoneNumber: string | null;
-  dateOfBirth: Date | null;
-  height: number | null;
-  weight: number | null;
-  gender: string | null;
-  dailyCalorieGoal: number;
-  createdAt?: Date;
-  updatedAt?: Date;
-  account?: { mustChangePassword: boolean } | null;
-}): UserProfileDTO {
   return {
     id: user.id,
     name: user.name,
     email: user.email,
     role: user.role as Role,
-    avatarUrl: user.avatarUrl,
+    status: (user.status as UserStatus) ?? "PENDING",
     phoneNumber: user.phoneNumber ?? null,
     dateOfBirth: user.dateOfBirth ? toDateKey(user.dateOfBirth) : null,
     age: calculateAge(user.dateOfBirth),
@@ -59,6 +67,7 @@ export function toUserProfileDTO(user: {
     gender: (user.gender as Gender | null) ?? null,
     dailyCalorieGoal: user.dailyCalorieGoal,
     mustChangePassword: Boolean(user.account?.mustChangePassword ?? false),
+    needsOnboarding,
     createdAt: user.createdAt?.toISOString(),
     updatedAt: user.updatedAt?.toISOString(),
   };
@@ -71,13 +80,7 @@ export class AuthService {
   ) {}
 
   async issueDualTokenSession(
-    user: {
-      id: string;
-      email: string;
-      role: Role;
-      name?: string;
-      mustChangePassword?: boolean;
-    },
+    user: IssueTokenUserPayload,
     userAgent?: string | null,
     issuedAtMs = Date.now()
   ): Promise<IssuedDualTokens> {
@@ -107,7 +110,7 @@ export class AuthService {
         tokenHash,
         userId: user.id,
         expiresAt,
-        userAgent: userAgent?.slice(0, 500) ?? null,
+        userAgent: userAgent?.slice(0, AUTH_CONSTANTS.USER_AGENT_MAX_LENGTH) ?? null,
       },
     });
 
@@ -119,11 +122,148 @@ export class AuthService {
     };
   }
 
+  private async issueSessionRespectingLimit(
+    user: IssueTokenUserPayload,
+    userAgent?: string | null,
+    forceReplaceSessions = false
+  ): Promise<IssuedDualTokens> {
+    const now = new Date();
+    const activeSessions = await this.prisma.session.count({
+      where: {
+        userId: user.id,
+        revokedAt: null,
+        expiresAt: { gt: now },
+      },
+    });
+
+    let issuedAtMs = Date.now();
+    if (activeSessions >= AUTH_CONSTANTS.MAX_ACTIVE_SESSIONS) {
+      if (!forceReplaceSessions) {
+        throw new ConflictError(
+          AUTH_MESSAGES.SESSION_LIMIT_REACHED,
+          AUTH_CODES.SESSION_LIMIT_REACHED,
+          {
+            sessionLimitReached: true,
+            activeSessions,
+            maxSessions: AUTH_CONSTANTS.MAX_ACTIVE_SESSIONS,
+          }
+        );
+      }
+
+      const revokedAtMs = Date.now();
+      const accessTtl = parseExpiryToSeconds(env.ACCESS_TOKEN_EXPIRES_IN, 3600);
+      await Promise.all([
+        this.prisma.session.deleteMany({
+          where: { userId: user.id },
+        }),
+        this.cache.setString(
+          cacheKeys.revokedBefore(user.id),
+          String(revokedAtMs),
+          accessTtl
+        ),
+      ]);
+      issuedAtMs = revokedAtMs + 1;
+    }
+
+    return this.issueDualTokenSession(user, userAgent, issuedAtMs);
+  }
+
+  private async createAndSendAccountOtp(
+    userId: string,
+    email: string,
+    name: string,
+    purpose: string
+  ): Promise<{ devPreview?: string }> {
+    const rawOtp = String(crypto.randomInt(100000, 1000000));
+    const hashedOtp = hashToken(rawOtp);
+    const otpExpiry = new Date(Date.now() + AUTH_CONSTANTS.OTP_EXPIRES_MS);
+
+    await this.prisma.account.update({
+      where: { userId },
+      data: {
+        otp: hashedOtp,
+        otpExpiresIn: otpExpiry,
+      },
+    });
+
+    return sendOtpEmail({
+      to: email,
+      name,
+      otp: rawOtp,
+      purpose,
+      expiresMinutes: 15,
+    });
+  }
+
+  async register(input: RegisterBody): Promise<RegisterResult> {
+    const email = input.email.trim().toLowerCase();
+    const existing = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true },
+    });
+
+    if (existing) {
+      throw new ConflictError(
+        AUTH_MESSAGES.EMAIL_ALREADY_EXISTS,
+        AUTH_CODES.EMAIL_ALREADY_EXISTS
+      );
+    }
+
+    const hashedPassword = await bcrypt.hash(
+      input.password,
+      AUTH_CONSTANTS.BCRYPT_SALT_ROUNDS
+    );
+    const rawOtp = String(crypto.randomInt(100000, 1000000));
+    const hashedOtp = hashToken(rawOtp);
+    const otpExpiry = new Date(Date.now() + AUTH_CONSTANTS.OTP_EXPIRES_MS);
+
+    const createdUser = await this.prisma.user.create({
+      data: {
+        name: input.name.trim(),
+        email,
+        role: "USER",
+        status: "PENDING",
+        dailyCalorieGoal: 2000,
+        account: {
+          create: {
+            password: hashedPassword,
+            mustChangePassword: false,
+            otp: hashedOtp,
+            otpExpiresIn: otpExpiry,
+          },
+        },
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+      },
+    });
+
+    const mailResult = await sendOtpEmail({
+      to: createdUser.email,
+      name: createdUser.name,
+      otp: rawOtp,
+      purpose: "activate your Kcalio account",
+      expiresMinutes: 15,
+    });
+
+    return {
+      message: AUTH_MESSAGES.REGISTER_SUCCESS,
+      requiresOtp: true,
+      email: createdUser.email,
+      ...(env.NODE_ENV !== "production" && mailResult.devPreview
+        ? { devPreviewOtp: mailResult.devPreview }
+        : {}),
+    };
+  }
+
   async login(
     emailInput: string,
     password: string,
-    userAgent?: string | null
-  ): Promise<{ user: UserProfileDTO; tokens: IssuedDualTokens }> {
+    userAgent?: string | null,
+    forceReplaceSessions = false
+  ): Promise<AuthSessionResult> {
     const email = emailInput.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({
       where: { email },
@@ -138,16 +278,44 @@ export class AuthService {
     });
 
     if (!user || !user.account) {
-      throw new UnauthorizedError("Invalid email or password.");
+      // Execute a dummy hash compare so response timing does not leak account existence
+      await bcrypt.compare(password, AUTH_CONSTANTS.DUMMY_BCRYPT_HASH);
+      throw new UnauthorizedError(AUTH_MESSAGES.INVALID_CREDENTIALS);
     }
 
     const validPassword = await bcrypt.compare(password, user.account.password);
     if (!validPassword) {
-      throw new UnauthorizedError("Invalid email or password.");
+      throw new UnauthorizedError(AUTH_MESSAGES.INVALID_CREDENTIALS);
     }
 
-    const profile = toUserProfileDTO(user);
-    const tokens = await this.issueDualTokenSession(
+    if (user.status === "BLOCKED") {
+      throw new ForbiddenError(
+        AUTH_MESSAGES.ACCOUNT_BLOCKED,
+        AUTH_CODES.ACCOUNT_BLOCKED
+      );
+    }
+
+    if (user.status === "PENDING") {
+      const otpMail = await this.createAndSendAccountOtp(
+        user.id,
+        user.email,
+        user.name,
+        "verify and activate your Kcalio account"
+      );
+      throw new ForbiddenError(
+        AUTH_MESSAGES.OTP_REQUIRED,
+        AUTH_CODES.OTP_REQUIRED,
+        {
+          requiresOtp: true,
+          email: user.email,
+          ...(env.NODE_ENV !== "production" && otpMail.devPreview
+            ? { devPreviewOtp: otpMail.devPreview }
+            : {}),
+        }
+      );
+    }
+
+    const tokens = await this.issueSessionRespectingLimit(
       {
         id: user.id,
         email: user.email,
@@ -155,9 +323,11 @@ export class AuthService {
         name: user.name,
         mustChangePassword: user.account.mustChangePassword,
       },
-      userAgent
+      userAgent,
+      forceReplaceSessions
     );
 
+    const profile = toUserProfileDTO(user);
     await this.cache.set(
       cacheKeys.userProfile(user.id),
       profile,
@@ -167,17 +337,174 @@ export class AuthService {
     return { user: profile, tokens };
   }
 
+  private async verifyAccountOtpWithLockout(
+    userId: string,
+    accountId: string,
+    storedOtp: string | null,
+    storedExpiry: Date | null,
+    rawOtp: string
+  ): Promise<void> {
+    if (!storedOtp || !storedExpiry || storedExpiry <= new Date()) {
+      throw new BadRequestError(
+        AUTH_MESSAGES.INVALID_OTP,
+        AUTH_CODES.INVALID_OTP
+      );
+    }
+
+    const attemptsKey = cacheKeys.otpAttempts(userId);
+    const currentAttempts = Number(
+      (await this.cache.getString(attemptsKey)) ?? "0"
+    );
+
+    if (currentAttempts >= AUTH_CONSTANTS.MAX_OTP_ATTEMPTS) {
+      await Promise.all([
+        this.prisma.account.update({
+          where: { id: accountId },
+          data: { otp: null, otpExpiresIn: null },
+        }),
+        this.cache.del(attemptsKey),
+      ]);
+      throw new BadRequestError(
+        AUTH_MESSAGES.TOO_MANY_OTP_ATTEMPTS,
+        AUTH_CODES.INVALID_OTP
+      );
+    }
+
+    const hashedOtp = hashToken(rawOtp);
+    if (!safeDigestEqual(storedOtp, hashedOtp)) {
+      const nextAttempts = currentAttempts + 1;
+      if (nextAttempts >= AUTH_CONSTANTS.MAX_OTP_ATTEMPTS) {
+        await Promise.all([
+          this.prisma.account.update({
+            where: { id: accountId },
+            data: { otp: null, otpExpiresIn: null },
+          }),
+          this.cache.del(attemptsKey),
+        ]);
+        throw new BadRequestError(
+          AUTH_MESSAGES.TOO_MANY_OTP_ATTEMPTS,
+          AUTH_CODES.INVALID_OTP
+        );
+      }
+
+      await this.cache.setString(
+        attemptsKey,
+        String(nextAttempts),
+        CACHE_TTL.OTP_ATTEMPTS_SECONDS
+      );
+      throw new BadRequestError(
+        AUTH_MESSAGES.INVALID_OTP,
+        AUTH_CODES.INVALID_OTP
+      );
+    }
+
+    await this.cache.del(attemptsKey);
+  }
+
+  async verifyOtp(
+    emailInput: string,
+    otp: string,
+    userAgent?: string | null,
+    forceReplaceSessions = false
+  ): Promise<AuthSessionResult> {
+    const email = emailInput.trim().toLowerCase();
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      include: {
+        account: {
+          select: {
+            id: true,
+            otp: true,
+            otpExpiresIn: true,
+            mustChangePassword: true,
+          },
+        },
+      },
+    });
+
+    if (!user || !user.account) {
+      throw new BadRequestError(
+        AUTH_MESSAGES.INVALID_OTP,
+        AUTH_CODES.INVALID_OTP
+      );
+    }
+
+    if (user.status === "BLOCKED") {
+      throw new ForbiddenError(
+        AUTH_MESSAGES.ACCOUNT_BLOCKED,
+        AUTH_CODES.ACCOUNT_BLOCKED
+      );
+    }
+
+    await this.verifyAccountOtpWithLockout(
+      user.id,
+      user.account.id,
+      user.account.otp,
+      user.account.otpExpiresIn,
+      otp
+    );
+
+    const tokens = await this.issueSessionRespectingLimit(
+      {
+        id: user.id,
+        email: user.email,
+        role: user.role as Role,
+        name: user.name,
+        mustChangePassword: user.account.mustChangePassword,
+      },
+      userAgent,
+      forceReplaceSessions
+    );
+
+    const wasPending = user.status === "PENDING";
+    const [updatedUser] = await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: { status: "ACTIVE" },
+        include: {
+          account: {
+            select: { mustChangePassword: true },
+          },
+        },
+      }),
+      this.prisma.account.update({
+        where: { id: user.account.id },
+        data: {
+          otp: null,
+          otpExpiresIn: null,
+        },
+      }),
+    ]);
+
+    const profile = toUserProfileDTO(updatedUser);
+    await this.cache.set(
+      cacheKeys.userProfile(profile.id),
+      profile,
+      CACHE_TTL.USER_PROFILE_SECONDS
+    );
+
+    if (wasPending) {
+      void sendWelcomeEmail({
+        to: profile.email,
+        name: profile.name,
+        dailyCalorieGoal: profile.dailyCalorieGoal,
+      }).catch(() => undefined);
+    }
+
+    return { user: profile, tokens };
+  }
+
   async refresh(
     rawRefreshToken: string | undefined,
     userAgent?: string | null
-  ): Promise<{ user: UserProfileDTO; tokens: IssuedDualTokens }> {
+  ): Promise<AuthSessionResult> {
     if (!rawRefreshToken) {
-      throw new UnauthorizedError("Refresh token is missing.");
+      throw new UnauthorizedError(AUTH_MESSAGES.MISSING_REFRESH_TOKEN);
     }
 
     const payload = await verifyRefreshToken(rawRefreshToken);
     if (!payload) {
-      throw new UnauthorizedError("Refresh token invalid or expired.");
+      throw new UnauthorizedError(AUTH_MESSAGES.INVALID_REFRESH_TOKEN);
     }
 
     const tokenHash = hashToken(rawRefreshToken);
@@ -200,11 +527,13 @@ export class AuthService {
       },
     });
 
-    if (!existingSession) {
-      throw new UnauthorizedError("Refresh token invalid or expired.");
+    if (
+      !existingSession ||
+      !safeDigestEqual(existingSession.tokenHash, tokenHash)
+    ) {
+      throw new UnauthorizedError(AUTH_MESSAGES.INVALID_REFRESH_TOKEN);
     }
 
-    // Reuse detection: if an already-revoked session token is replayed, revoke all user sessions
     if (existingSession.revokedAt !== null) {
       const revokedAtMs = Date.now();
       const accessTtl = parseExpiryToSeconds(env.ACCESS_TOKEN_EXPIRES_IN, 3600);
@@ -219,11 +548,28 @@ export class AuthService {
           accessTtl
         ),
       ]);
-      throw new UnauthorizedError("Refresh token has been revoked.");
+      throw new UnauthorizedError(AUTH_MESSAGES.REVOKED_REFRESH_TOKEN);
     }
 
     if (existingSession.expiresAt <= new Date()) {
-      throw new UnauthorizedError("Refresh token invalid or expired.");
+      throw new UnauthorizedError(AUTH_MESSAGES.INVALID_REFRESH_TOKEN);
+    }
+
+    if (existingSession.user.status === "BLOCKED") {
+      await this.prisma.session.deleteMany({
+        where: { userId: existingSession.userId },
+      });
+      throw new ForbiddenError(
+        AUTH_MESSAGES.ACCOUNT_BLOCKED,
+        AUTH_CODES.ACCOUNT_BLOCKED
+      );
+    }
+
+    if (existingSession.user.status !== "ACTIVE") {
+      await this.prisma.session.deleteMany({
+        where: { userId: existingSession.userId },
+      });
+      throw new UnauthorizedError(AUTH_MESSAGES.OTP_REQUIRED);
     }
 
     await this.prisma.session.update({
@@ -296,24 +642,22 @@ export class AuthService {
         id: true,
         email: true,
         name: true,
+        status: true,
         account: { select: { id: true } },
       },
     });
 
-    const message =
-      "If an account exists for this email, password reset instructions have been sent.";
-
-    if (!user || !user.account) {
-      return { message };
+    if (!user || !user.account || user.status === "BLOCKED") {
+      return { message: AUTH_MESSAGES.FORGOT_PASSWORD_SENT };
     }
 
     const rawToken = generateSecureHexToken(32);
     const hashedToken = hashToken(rawToken);
-    const expiry = new Date(Date.now() + 30 * 60 * 1000);
+    const expiry = new Date(Date.now() + AUTH_CONSTANTS.RESET_TOKEN_EXPIRES_MS);
 
     const rawOtp = String(crypto.randomInt(100000, 1000000));
     const hashedOtp = hashToken(rawOtp);
-    const otpExpiry = new Date(Date.now() + 15 * 60 * 1000);
+    const otpExpiry = new Date(Date.now() + AUTH_CONSTANTS.OTP_EXPIRES_MS);
 
     await this.prisma.account.update({
       where: { userId: user.id },
@@ -332,39 +676,77 @@ export class AuthService {
       to: user.email,
       name: user.name,
       resetUrl,
+      otp: rawOtp,
     });
 
     if (env.NODE_ENV !== "production" && mailResult.devPreview) {
       return {
-        message,
+        message: AUTH_MESSAGES.FORGOT_PASSWORD_SENT,
         devPreviewUrl: mailResult.devPreview,
       };
     }
 
-    return { message };
+    return { message: AUTH_MESSAGES.FORGOT_PASSWORD_SENT };
   }
 
-  async resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
-    const hashedToken = hashToken(token);
-    const account = await this.prisma.account.findFirst({
-      where: {
-        resetToken: hashedToken,
-        resetTokenExpiry: { gt: new Date() },
+  async requestOtp(emailInput: string): Promise<{
+    message: string;
+    devPreviewOtp?: string;
+  }> {
+    const email = emailInput.trim().toLowerCase();
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        status: true,
+        account: { select: { id: true } },
       },
-      select: { id: true, userId: true },
     });
 
-    if (!account) {
-      throw new BadRequestError("Reset token is invalid or has expired.");
+    if (!user || !user.account || user.status === "BLOCKED") {
+      return { message: AUTH_MESSAGES.OTP_SENT };
     }
 
-    const hashedPassword = await bcrypt.hash(newPassword, 12);
+    await this.cache.del(cacheKeys.otpAttempts(user.id));
+
+    const mailResult = await this.createAndSendAccountOtp(
+      user.id,
+      user.email,
+      user.name,
+      user.status === "PENDING"
+        ? "activate your Kcalio account"
+        : "verify your identity"
+    );
+
+    if (env.NODE_ENV !== "production" && mailResult.devPreview) {
+      return {
+        message: AUTH_MESSAGES.OTP_SENT,
+        devPreviewOtp: mailResult.devPreview,
+      };
+    }
+
+    return { message: AUTH_MESSAGES.OTP_SENT };
+  }
+
+  private async commitPasswordUpdate(
+    accountId: string,
+    userId: string,
+    newPassword: string,
+    userEmail?: string,
+    userName?: string
+  ): Promise<void> {
+    const hashedPassword = await bcrypt.hash(
+      newPassword,
+      AUTH_CONSTANTS.BCRYPT_SALT_ROUNDS
+    );
     const revokedAtMs = Date.now();
     const accessTtl = parseExpiryToSeconds(env.ACCESS_TOKEN_EXPIRES_IN, 3600);
 
     await this.prisma.$transaction([
       this.prisma.account.update({
-        where: { id: account.id },
+        where: { id: accountId },
         data: {
           password: hashedPassword,
           resetToken: null,
@@ -375,22 +757,104 @@ export class AuthService {
         },
       }),
       this.prisma.session.updateMany({
-        where: { userId: account.userId, revokedAt: null },
+        where: { userId, revokedAt: null },
         data: { revokedAt: new Date(revokedAtMs) },
       }),
     ]);
 
     await Promise.all([
       this.cache.setString(
-        cacheKeys.revokedBefore(account.userId),
+        cacheKeys.revokedBefore(userId),
         String(revokedAtMs),
         accessTtl
       ),
-      this.cache.del(cacheKeys.userProfile(account.userId)),
+      this.cache.del(cacheKeys.userProfile(userId)),
     ]);
 
+    if (userEmail) {
+      void sendPasswordChangedEmail({
+        to: userEmail,
+        name: userName ?? "",
+      }).catch(() => undefined);
+    }
+  }
+
+  async resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
+    const hashedToken = hashToken(token);
+    const account = await this.prisma.account.findFirst({
+      where: {
+        resetToken: hashedToken,
+        resetTokenExpiry: { gt: new Date() },
+      },
+      select: {
+        id: true,
+        userId: true,
+        user: { select: { email: true, name: true, status: true } },
+      },
+    });
+
+    if (!account || account.user?.status === "BLOCKED") {
+      throw new BadRequestError(AUTH_MESSAGES.INVALID_RESET_TOKEN);
+    }
+
+    await this.commitPasswordUpdate(
+      account.id,
+      account.userId,
+      newPassword,
+      account.user?.email,
+      account.user?.name
+    );
+
     return {
-      message: "Your password has been reset. You can now sign in.",
+      message: AUTH_MESSAGES.PASSWORD_RESET_SUCCESS,
+    };
+  }
+
+  async resetPasswordWithOtp(
+    emailInput: string,
+    otp: string,
+    newPassword: string
+  ): Promise<{ message: string }> {
+    const email = emailInput.trim().toLowerCase();
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        status: true,
+        account: {
+          select: {
+            id: true,
+            otp: true,
+            otpExpiresIn: true,
+          },
+        },
+      },
+    });
+
+    if (!user || !user.account || user.status === "BLOCKED") {
+      throw new BadRequestError(AUTH_MESSAGES.INVALID_OTP);
+    }
+
+    await this.verifyAccountOtpWithLockout(
+      user.id,
+      user.account.id,
+      user.account.otp,
+      user.account.otpExpiresIn,
+      otp
+    );
+
+    await this.commitPasswordUpdate(
+      user.account.id,
+      user.id,
+      newPassword,
+      user.email,
+      user.name
+    );
+
+    return {
+      message: AUTH_MESSAGES.PASSWORD_RESET_SUCCESS,
     };
   }
 }

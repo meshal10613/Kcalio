@@ -1,16 +1,19 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { errorResponseSchema } from "../auth/auth.schemas";
+import { errorResponseSchema } from "../auth/auth.validation";
+import { DashboardController } from "./dashboard.controller";
+import type { DashboardService } from "./dashboard.service";
 import {
   dashboardStatsQuerySchema,
   dashboardStatsResponseSchema,
-} from "./dashboard.schemas";
-import type { DashboardService } from "./dashboard.service";
+} from "./dashboard.validation";
 
 export function createDashboardRoutes(
   dashboardService: DashboardService,
   authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>
 ): FastifyPluginAsyncZod {
+  const controller = new DashboardController(dashboardService);
+
   return async (app) => {
     app.addHook("preHandler", authenticate);
 
@@ -29,13 +32,7 @@ export function createDashboardRoutes(
           },
         },
       },
-      async (request, reply) => {
-        const stats = await dashboardService.getStats(
-          request.authUser!.sub,
-          request.query.date
-        );
-        return reply.code(200).send(stats);
-      }
+      controller.getStats
     );
   };
 }

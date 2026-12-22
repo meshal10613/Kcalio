@@ -1,24 +1,75 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { applyDualAuthCookies } from "../../plugins/security";
+import type { Role } from "../../lib/nutrition";
 import {
   errorResponseSchema,
   messageResponseSchema,
-} from "../auth/auth.schemas";
+} from "../auth/auth.validation";
+import { UsersController } from "./users.controller";
+import type { UsersService } from "./users.service";
 import {
+  adminUpdateStatusBodySchema,
+  adminUpdateStatusResponseSchema,
+  adminUserIdParamsSchema,
+  adminUsersListResponseSchema,
   changePasswordBodySchema,
   changePasswordVoluntaryBodySchema,
   updateProfileBodySchema,
   userProfileResponseSchema,
-} from "./users.schemas";
-import type { UsersService } from "./users.service";
+} from "./users.validation";
 
 export function createUsersRoutes(
   usersService: UsersService,
-  authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>
+  authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>,
+  requireRole: (
+    ...allowedRoles: Role[]
+  ) => (request: FastifyRequest, reply: FastifyReply) => Promise<void>
 ): FastifyPluginAsyncZod {
+  const controller = new UsersController(usersService);
+  const requireAdmin = requireRole("ADMIN");
+
   return async (app) => {
     app.addHook("preHandler", authenticate);
+
+    app.get(
+      "/",
+      {
+        preHandler: requireAdmin,
+        schema: {
+          tags: ["Users"],
+          summary: "Admin: list all registered users and active session counts",
+          security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+          response: {
+            200: adminUsersListResponseSchema,
+            401: errorResponseSchema,
+            403: errorResponseSchema,
+          },
+        },
+      },
+      controller.listUsersAdmin
+    );
+
+    app.patch(
+      "/:id/status",
+      {
+        preHandler: requireAdmin,
+        schema: {
+          tags: ["Users"],
+          summary: "Admin: update user status (PENDING, ACTIVE, BLOCKED) and delete all user sessions",
+          security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+          params: adminUserIdParamsSchema,
+          body: adminUpdateStatusBodySchema,
+          response: {
+            200: adminUpdateStatusResponseSchema,
+            400: errorResponseSchema,
+            401: errorResponseSchema,
+            403: errorResponseSchema,
+            404: errorResponseSchema,
+          },
+        },
+      },
+      controller.updateUserStatusAdmin
+    );
 
     app.get(
       "/profile",
@@ -34,10 +85,7 @@ export function createUsersRoutes(
           },
         },
       },
-      async (request, reply) => {
-        const user = await usersService.getProfile(request.authUser!.sub);
-        return reply.code(200).send({ user });
-      }
+      controller.getProfile
     );
 
     app.patch(
@@ -45,7 +93,7 @@ export function createUsersRoutes(
       {
         schema: {
           tags: ["Users"],
-          summary: "Update user display name, avatar URL, and daily calorie goal",
+          summary: "Update user profile, body metrics, and daily calorie goal",
           security: [{ cookieAuth: [] }, { bearerAuth: [] }],
           body: updateProfileBodySchema,
           response: {
@@ -55,13 +103,7 @@ export function createUsersRoutes(
           },
         },
       },
-      async (request, reply) => {
-        const user = await usersService.updateProfile(
-          request.authUser!.sub,
-          request.body
-        );
-        return reply.code(200).send({ user });
-      }
+      controller.updateProfile
     );
 
     app.post(
@@ -79,15 +121,7 @@ export function createUsersRoutes(
           },
         },
       },
-      async (request, reply) => {
-        const result = await usersService.changePasswordForced(
-          request.authUser!.sub,
-          request.body.newPassword,
-          request.headers["user-agent"]
-        );
-        applyDualAuthCookies(reply, result.tokens);
-        return reply.code(200).send({ message: result.message });
-      }
+      controller.changePasswordForced
     );
 
     app.post(
@@ -105,16 +139,7 @@ export function createUsersRoutes(
           },
         },
       },
-      async (request, reply) => {
-        const result = await usersService.changePasswordVoluntary(
-          request.authUser!.sub,
-          request.body.currentPassword,
-          request.body.newPassword,
-          request.headers["user-agent"]
-        );
-        applyDualAuthCookies(reply, result.tokens);
-        return reply.code(200).send({ message: result.message });
-      }
+      controller.changePasswordVoluntary
     );
   };
 }

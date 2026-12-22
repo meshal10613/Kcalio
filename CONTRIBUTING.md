@@ -1,6 +1,6 @@
-# Contributing to CalorieFlow
+# Contributing to Kcalio
 
-Thank you for helping improve CalorieFlow! We welcome bug reports, feature proposals, documentation improvements, and pull requests.
+Thank you for helping improve Kcalio! We welcome bug reports, feature proposals, documentation improvements, and pull requests.
 
 ## Code of Conduct
 

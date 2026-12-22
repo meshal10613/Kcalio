@@ -129,7 +129,8 @@ export function ResetPasswordView() {
               </button>
             </div>
             <p id="reset-password-hint" className="text-xs text-muted-foreground">
-              Use at least 8 characters combining letters and numbers.
+              Minimum 8 characters with 1 uppercase, 1 lowercase, 1 number, and
+              1 special character.
             </p>
           </div>
 

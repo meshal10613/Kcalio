@@ -3,6 +3,12 @@ enum Role {
   ADMIN
 }
 
+enum UserStatus {
+  PENDING
+  ACTIVE
+  BLOCKED
+}
+
 enum Gender {
   MAN
   WOMAN

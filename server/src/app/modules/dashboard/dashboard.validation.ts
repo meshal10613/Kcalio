@@ -1,10 +1,12 @@
 import { z } from "zod";
-import { mealPeriodSchema } from "../meals/meals.schemas";
+import { isValidCalendarDate } from "../../lib/nutrition";
+import { mealPeriodSchema } from "../meals/meals.validation";
 
 export const dashboardStatsQuerySchema = z.object({
   date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must use YYYY-MM-DD format.")
+    .refine((val) => isValidCalendarDate(val), "Invalid calendar date.")
     .optional(),
 });
 
@@ -78,6 +80,3 @@ export const dashboardStatsResponseSchema = z.object({
   weeklyTrend: z.array(dailyTrendPointSchema),
   mealCount: z.number(),
 });
-
-export type DashboardStatsQuery = z.infer<typeof dashboardStatsQuerySchema>;
-export type DashboardStatsResponse = z.infer<typeof dashboardStatsResponseSchema>;

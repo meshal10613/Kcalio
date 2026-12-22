@@ -18,6 +18,16 @@ import { Label } from "@/components/ui/label";
 import { forgotPasswordSchema } from "@/lib/validations";
 import { useForgotPasswordMutation } from "@/store/api/authApi";
 
+function isSafePreviewHref(value: string): boolean {
+  if (value.startsWith("/") && !value.startsWith("//")) return true;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 export function ForgotPasswordView() {
   const [email, setEmail] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -73,7 +83,7 @@ export function ForgotPasswordView() {
             <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <div className="space-y-1.5">
               <p>{sentMessage}</p>
-              {devPreviewUrl && (
+              {devPreviewUrl && isSafePreviewHref(devPreviewUrl) && (
                 <p className="text-xs break-all">
                   Dev preview link:{" "}
                   <Link href={devPreviewUrl} className="font-semibold underline">

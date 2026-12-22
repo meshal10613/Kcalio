@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   calculateAge,
+  calculateBmi,
+  calculateBmr,
   calculateMealCalories,
   dayRangeFromKey,
   inferFoodCategory,
@@ -16,11 +18,14 @@ describe("nutrition utilities", () => {
     expect(calculateMealCalories(-50, 100, "STANDARD")).toBe(0);
   });
 
-  it("calculates age accurately from dateOfBirth", () => {
+  it("calculates age, BMI, and Mifflin-St Jeor BMR accurately", () => {
     const refNow = new Date("2026-12-22T12:00:00.000Z");
     expect(calculateAge(new Date("1998-05-15T12:00:00.000Z"), refNow)).toBe(28);
     expect(calculateAge(new Date("1998-12-25T12:00:00.000Z"), refNow)).toBe(27);
     expect(calculateAge(null, refNow)).toBeNull();
+    expect(calculateBmi(68, 172)).toBe(23);
+    expect(calculateBmr({ weightKg: 68, heightCm: 172, age: 28, gender: "MAN" })).toBe(1620);
+    expect(calculateBmr({ weightKg: 58, heightCm: 162, age: 26, gender: "WOMAN" })).toBe(1302);
   });
 
   it("parses calendar dates to UTC noon and formats keys reliably", () => {

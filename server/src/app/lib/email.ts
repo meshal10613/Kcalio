@@ -1,23 +1,83 @@
+import fs from "node:fs";
+import path from "node:path";
+import ejs from "ejs";
 import { Resend } from "resend";
 import { env } from "../config/env";
 
-export async function sendPasswordResetEmail({
+const PLACEHOLDER_RESEND_KEYS = new Set([
+  "",
+  "re_xxxxxxxxx",
+  "re_live_xxxxxxxxx",
+]);
+
+function resolveTemplatesDir(): string {
+  const candidates =
+    env.NODE_ENV === "production"
+      ? [
+          path.resolve(process.cwd(), "dist/templates"),
+          path.resolve(process.cwd(), "src/app/templates"),
+        ]
+      : [
+          path.resolve(process.cwd(), "src/app/templates"),
+          path.resolve(process.cwd(), "dist/templates"),
+        ];
+
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+
+  throw new Error(
+    `EJS email templates directory not found. Checked: ${candidates.join(", ")}`
+  );
+}
+
+export async function renderEmailTemplate(
+  templateName:
+    | "otp-verification"
+    | "password-reset"
+    | "password-changed"
+    | "welcome"
+    | "daily-digest",
+  data: Record<string, unknown>
+): Promise<string> {
+  const templatesDir = resolveTemplatesDir();
+  const templatePath = path.join(templatesDir, `${templateName}.ejs`);
+  return ejs.renderFile(
+    templatePath,
+    {
+      appName: env.APP_NAME,
+      clientUrl: env.CLIENT_URL.replace(/\/+$/, ""),
+      year: new Date().getUTCFullYear(),
+      ...data,
+    },
+    {
+      views: [templatesDir],
+    }
+  );
+}
+
+async function sendRenderedEmail({
   to,
-  name,
-  resetUrl,
+  subject,
+  html,
+  text,
+  devPreview,
 }: {
   to: string;
-  name: string;
-  resetUrl: string;
+  subject: string;
+  html: string;
+  text: string;
+  devPreview?: string;
 }): Promise<{ sent: boolean; devPreview?: string }> {
   const apiKey = env.RESEND_API_KEY;
-  const isPlaceholderKey =
-    !apiKey || apiKey === "re_xxxxxxxxx" || apiKey === "re_live_xxxxxxxxx";
-
-  if (isPlaceholderKey) {
+  if (PLACEHOLDER_RESEND_KEYS.has(apiKey)) {
     if (env.NODE_ENV !== "production") {
-      console.info(`[${env.APP_NAME}] Password reset link for ${to}: ${resetUrl}`);
-      return { sent: true, devPreview: resetUrl };
+      console.info(
+        `[${env.APP_NAME}] Email "${subject}" for ${to}${devPreview ? ` -> ${devPreview}` : ""}`
+      );
+      return { sent: true, ...(devPreview ? { devPreview } : {}) };
     }
     throw new Error("RESEND_API_KEY is not configured.");
   }
@@ -26,29 +86,147 @@ export async function sendPasswordResetEmail({
   const { error } = await resend.emails.send({
     from: env.EMAIL_FROM,
     to,
-    subject: `Reset your ${env.APP_NAME} password`,
-    html: `
-      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 32px 24px; color: #0f172a;">
-        <h2 style="margin: 0 0 12px; font-size: 20px;">Reset your ${env.APP_NAME} password</h2>
-        <p style="margin: 0 0 16px; line-height: 1.6; color: #475569;">
-          Hi ${name || "there"}, we received a request to reset the password for your personal nutrition dashboard account.
-        </p>
-        <p style="margin: 24px 0;">
-          <a href="${resetUrl}" style="display: inline-block; background: #0f172a; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 600;">
-            Reset Password
-          </a>
-        </p>
-        <p style="margin: 0 0 8px; font-size: 13px; color: #64748b;">
-          This link expires in 30 minutes. If you didn't request this, you can safely ignore this email.
-        </p>
-      </div>
-    `,
-    text: `Hi ${name || "there"}, reset your ${env.APP_NAME} password using this link (valid for 30 minutes): ${resetUrl}`,
+    subject,
+    html,
+    text,
   });
 
   if (error) {
-    throw new Error(error.message || "Failed to send password reset email.");
+    throw new Error(error.message || "Failed to send email.");
   }
 
   return { sent: true };
+}
+
+export async function sendPasswordResetEmail({
+  to,
+  name,
+  resetUrl,
+  otp,
+  expiresMinutes = 30,
+}: {
+  to: string;
+  name: string;
+  resetUrl: string;
+  otp?: string;
+  expiresMinutes?: number;
+}): Promise<{ sent: boolean; devPreview?: string }> {
+  const html = await renderEmailTemplate("password-reset", {
+    name,
+    resetUrl,
+    otp: otp ?? "",
+    expiresMinutes,
+  });
+
+  return sendRenderedEmail({
+    to,
+    subject: `Reset your ${env.APP_NAME} password`,
+    html,
+    text: `Hi ${name || "there"}, reset your ${env.APP_NAME} password using this link (valid for ${expiresMinutes} minutes): ${resetUrl}`,
+    devPreview: resetUrl,
+  });
+}
+
+export async function sendOtpEmail({
+  to,
+  name,
+  otp,
+  purpose = "verify your account action",
+  expiresMinutes = 15,
+}: {
+  to: string;
+  name: string;
+  otp: string;
+  purpose?: string;
+  expiresMinutes?: number;
+}): Promise<{ sent: boolean; devPreview?: string }> {
+  const html = await renderEmailTemplate("otp-verification", {
+    name,
+    otp,
+    purpose,
+    expiresMinutes,
+  });
+
+  return sendRenderedEmail({
+    to,
+    subject: `Your ${env.APP_NAME} verification code: ${otp}`,
+    html,
+    text: `Hi ${name || "there"}, your ${env.APP_NAME} OTP code is ${otp} (valid for ${expiresMinutes} minutes).`,
+    devPreview: otp,
+  });
+}
+
+export async function sendPasswordChangedEmail({
+  to,
+  name,
+  changedAt = new Date().toUTCString(),
+}: {
+  to: string;
+  name: string;
+  changedAt?: string;
+}): Promise<{ sent: boolean }> {
+  const html = await renderEmailTemplate("password-changed", {
+    name,
+    changedAt,
+  });
+
+  return sendRenderedEmail({
+    to,
+    subject: `Your ${env.APP_NAME} password was updated`,
+    html,
+    text: `Hi ${name || "there"}, your ${env.APP_NAME} password was updated on ${changedAt}.`,
+  });
+}
+
+export async function sendWelcomeEmail({
+  to,
+  name,
+  dailyCalorieGoal,
+}: {
+  to: string;
+  name: string;
+  dailyCalorieGoal: number;
+}): Promise<{ sent: boolean }> {
+  const html = await renderEmailTemplate("welcome", {
+    name,
+    dailyCalorieGoal,
+  });
+
+  return sendRenderedEmail({
+    to,
+    subject: `Welcome to ${env.APP_NAME}`,
+    html,
+    text: `Hi ${name || "there"}, welcome to ${env.APP_NAME}! Your daily calorie target is ${dailyCalorieGoal} kcal.`,
+  });
+}
+
+export async function sendDailyDigestEmail({
+  to,
+  name,
+  dateLabel,
+  totalKcal,
+  dailyCalorieGoal,
+  mealCount,
+}: {
+  to: string;
+  name: string;
+  dateLabel: string;
+  totalKcal: number;
+  dailyCalorieGoal: number;
+  mealCount: number;
+}): Promise<{ sent: boolean }> {
+  const html = await renderEmailTemplate("daily-digest", {
+    name,
+    dateLabel,
+    totalKcal,
+    dailyCalorieGoal,
+    mealCount,
+  });
+
+  return sendRenderedEmail({
+    to,
+    subject: `${env.APP_NAME} Daily Nutrition Summary — ${dateLabel}`,
+    html,
+    text: `Hi ${name || "there"}, on ${dateLabel} you logged ${totalKcal} kcal across ${mealCount} meal(s) (Goal: ${dailyCalorieGoal} kcal).`,
+  });
 }
