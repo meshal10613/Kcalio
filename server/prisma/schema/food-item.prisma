@@ -1,0 +1,16 @@
+model FoodItem {
+  id                  String       @id @default(cuid())
+  userId              String
+  user                User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name                String
+  category            String       @default("Meals")
+  kcalPer100g         Float
+  proteinPer100g      Float        @default(0)
+  carbsPer100g        Float        @default(0)
+  fatPer100g          Float        @default(0)
+  defaultCookingStyle CookingStyle @default(STANDARD)
+  createdAt           DateTime     @default(now())
+
+  @@unique([userId, name])
+  @@index([userId])
+}

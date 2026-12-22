@@ -1,0 +1,42 @@
+import type { ReactNode } from "react";
+import { Flame } from "lucide-react";
+import { AuthThemeToggler } from "@/components/AuthThemeToggler";
+import { APP_NAME } from "@/lib/env";
+
+export default function AuthLayout({ children }: { children: ReactNode }) {
+  return (
+    <div className="relative flex min-h-screen flex-col justify-between bg-background">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+      >
+        <div className="absolute -top-40 left-1/2 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
+      </div>
+
+      <header className="relative z-10 flex items-center justify-between px-6 py-5 sm:px-8">
+        <div className="flex items-center gap-2.5">
+          <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+            <Flame className="size-5" aria-hidden="true" />
+          </div>
+          <div>
+            <span className="text-base font-semibold tracking-tight text-foreground">
+              {APP_NAME}
+            </span>
+            <p className="text-[11px] leading-none text-muted-foreground">
+              Personal Nutrition Studio
+            </p>
+          </div>
+        </div>
+        <AuthThemeToggler />
+      </header>
+
+      <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-8">
+        <div className="w-full max-w-md">{children}</div>
+      </main>
+
+      <footer className="relative z-10 px-6 py-4 text-center text-xs text-muted-foreground">
+        Bangladeshi &amp; home-cooked meal calorie tracking with portion precision.
+      </footer>
+    </div>
+  );
+}

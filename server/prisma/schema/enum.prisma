@@ -1,0 +1,23 @@
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Gender {
+  MAN
+  WOMAN
+}
+
+enum MealPeriod {
+  MORNING
+  MIDDAY
+  AFTERNOON
+  EVENING
+  SNACK
+}
+
+enum CookingStyle {
+  LIGHT_JHOL
+  STANDARD
+  RICH_BHUNA
+}

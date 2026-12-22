@@ -1,0 +1,20 @@
+model User {
+  id               String    @id @default(cuid())
+  name             String
+  email            String    @unique
+  role             Role      @default(USER)
+  avatarUrl        String?
+  phoneNumber      String?
+  dateOfBirth      DateTime?
+  height           Float?
+  weight           Float?
+  gender           Gender?
+  dailyCalorieGoal Int       @default(2000)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  account   Account?
+  sessions  Session[]
+  foodItems FoodItem[]
+  mealLogs  MealLog[]
+}

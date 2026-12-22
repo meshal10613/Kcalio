@@ -1,0 +1,83 @@
+import {
+  createApi,
+  fetchBaseQuery,
+  type BaseQueryFn,
+  type FetchArgs,
+  type FetchBaseQueryError,
+} from "@reduxjs/toolkit/query/react";
+import { getClientApiBaseUrl } from "@/lib/env";
+import { clearUser } from "@/store/userSlice";
+
+const dynamicBaseQuery: BaseQueryFn<
+  string | FetchArgs,
+  unknown,
+  FetchBaseQueryError
+> = async (args, api, extraOptions) => {
+  const rawBaseQuery = fetchBaseQuery({
+    baseUrl: getClientApiBaseUrl(),
+    credentials: "include",
+  });
+  return rawBaseQuery(args, api, extraOptions);
+};
+
+let refreshPromise: Promise<boolean> | null = null;
+
+async function attemptTokenRefresh(
+  api: Parameters<BaseQueryFn>[1],
+  extraOptions: Parameters<BaseQueryFn>[2]
+): Promise<boolean> {
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      try {
+        const refreshResult = await dynamicBaseQuery(
+          { url: "/auth/refresh", method: "POST" },
+          api,
+          extraOptions
+        );
+        return !refreshResult.error;
+      } catch {
+        return false;
+      } finally {
+        refreshPromise = null;
+      }
+    })();
+  }
+  return refreshPromise;
+}
+
+const baseQueryWithReauth: BaseQueryFn<
+  string | FetchArgs,
+  unknown,
+  FetchBaseQueryError
+> = async (args, api, extraOptions) => {
+  let result = await dynamicBaseQuery(args, api, extraOptions);
+
+  const requestUrl = typeof args === "string" ? args : args.url;
+  const isAuthBypass =
+    requestUrl.includes("/auth/refresh") || requestUrl.includes("/auth/login");
+
+  if (result.error && result.error.status === 401 && !isAuthBypass) {
+    const refreshed = await attemptTokenRefresh(api, extraOptions);
+    if (refreshed) {
+      result = await dynamicBaseQuery(args, api, extraOptions);
+    } else {
+      api.dispatch(clearUser());
+      api.dispatch(baseApi.util.resetApiState());
+      if (
+        typeof window !== "undefined" &&
+        !window.location.pathname.startsWith("/login")
+      ) {
+        window.location.replace("/login");
+      }
+    }
+  }
+
+  return result;
+};
+
+export const baseApi = createApi({
+  reducerPath: "api",
+  baseQuery: baseQueryWithReauth,
+  tagTypes: ["DashboardStats", "Meals", "Foods", "UserProfile"],
+  endpoints: () => ({}),
+});
