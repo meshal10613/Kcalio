@@ -258,7 +258,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                       {initials}
                     </AvatarFallback>
                   </Avatar>
-                  <span className="hidden max-w-[140px] truncate text-xs font-medium sm:inline">
+                  <span className="hidden max-w-35 truncate text-xs font-medium sm:inline">
                     {user?.name || "Account"}
                   </span>
                 </Button>

@@ -10,7 +10,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
       >
-        <div className="absolute -top-40 left-1/2 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
+        <div className="absolute -top-40 left-1/2 h-105 w-180 -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
       </div>
 
       <header className="relative z-10 flex items-center justify-between px-6 py-5 sm:px-8">
