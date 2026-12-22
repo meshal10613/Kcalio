@@ -1,5 +1,11 @@
 export { cn } from "cn";
-import type { CookingStyle, Gender, MealPeriod } from "@/types/enum";
+import type {
+  CookingStyle,
+  Gender,
+  MealPeriod,
+  WorkoutAnimationKey,
+  WorkoutSplit,
+} from "@/types/enum";
 
 export const COOKING_STYLE_META: Record<
   CookingStyle,
@@ -296,4 +302,128 @@ export function calculateBmr(options: {
   }
   const base = 10 * weightKg + 6.25 * heightCm - 5 * age;
   return Math.round(gender === "MAN" ? base + 5 : base - 161);
+}
+
+export const WORKOUT_SPLIT_META: Record<
+  WorkoutSplit,
+  {
+    label: string;
+    shortLabel: string;
+    description: string;
+    badgeClass: string;
+  }
+> = {
+  CHEST_DAY: {
+    label: "Chest Day",
+    shortLabel: "Chest",
+    description: "Pecs, upper chest & front delts",
+    badgeClass: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30",
+  },
+  BACK_DAY: {
+    label: "Back Day",
+    shortLabel: "Back",
+    description: "Lats, rhomboids & posture",
+    badgeClass: "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30",
+  },
+  LEG_DAY: {
+    label: "Leg Day",
+    shortLabel: "Legs",
+    description: "Quads, glutes, hamstrings & calves",
+    badgeClass:
+      "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
+  },
+  SHOULDER_DAY: {
+    label: "Shoulder Day",
+    shortLabel: "Shoulders",
+    description: "Deltoids & overhead stability",
+    badgeClass:
+      "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30",
+  },
+  ARM_DAY: {
+    label: "Arm Day",
+    shortLabel: "Arms",
+    description: "Biceps, triceps & forearms",
+    badgeClass:
+      "bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30",
+  },
+  CORE_ABS: {
+    label: "Core & Abs",
+    shortLabel: "Core",
+    description: "Deep core stability & planks",
+    badgeClass: "bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/30",
+  },
+  FULL_BODY: {
+    label: "Full Body",
+    shortLabel: "Full Body",
+    description: "Total-body strength & endurance",
+    badgeClass:
+      "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30",
+  },
+  CARDIO_HIIT: {
+    label: "Cardio / HIIT",
+    shortLabel: "Cardio",
+    description: "High-heart-rate fat burn intervals",
+    badgeClass:
+      "bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30",
+  },
+  PUSH: {
+    label: "Push Day",
+    shortLabel: "Push",
+    description: "Chest, shoulders & triceps",
+    badgeClass: "bg-pink-500/15 text-pink-700 dark:text-pink-300 border-pink-500/30",
+  },
+  PULL: {
+    label: "Pull Day",
+    shortLabel: "Pull",
+    description: "Back, rear delts & biceps",
+    badgeClass: "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/30",
+  },
+  CUSTOM: {
+    label: "Custom Split",
+    shortLabel: "Custom",
+    description: "Personalized split routine",
+    badgeClass:
+      "bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300 border-fuchsia-500/30",
+  },
+};
+
+export const WORKOUT_SPLIT_ORDER: WorkoutSplit[] = [
+  "CHEST_DAY",
+  "BACK_DAY",
+  "LEG_DAY",
+  "SHOULDER_DAY",
+  "ARM_DAY",
+  "CORE_ABS",
+  "FULL_BODY",
+  "CARDIO_HIIT",
+  "PUSH",
+  "PULL",
+  "CUSTOM",
+];
+
+export const WORKOUT_ANIMATION_OPTIONS: Array<{
+  key: WorkoutAnimationKey;
+  label: string;
+}> = [
+  { key: "pushup", label: "Push-Up Motion" },
+  { key: "press", label: "Incline / Overhead Press" },
+  { key: "squat", label: "Squat Drive" },
+  { key: "lunge", label: "Alternating Lunge" },
+  { key: "pull", label: "Row / Pull Motion" },
+  { key: "curl", label: "Arm Curl" },
+  { key: "plank", label: "Core Plank Hold" },
+  { key: "cardio", label: "Jumping Jack / HIIT" },
+  { key: "full_body", label: "Full-Body Burpee Flow" },
+];
+
+export function calculateWorkoutCalories(
+  sets: number,
+  reps: number,
+  kcalPerSet: number
+): number {
+  const safeSets = Math.max(0, Number(sets) || 0);
+  const safeReps = Math.max(1, Number(reps) || 12);
+  const safeKcalPerSet = Math.max(0, Number(kcalPerSet) || 0);
+  const repVolumeMultiplier = Math.max(0.5, Math.min(2.5, safeReps / 12));
+  return Math.round(safeSets * safeKcalPerSet * repVolumeMultiplier);
 }

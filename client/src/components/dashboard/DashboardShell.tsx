@@ -5,6 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Activity,
+  Dumbbell,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -34,6 +36,16 @@ const NAV_ITEMS = [
     href: "/dashboard",
     label: "Nutrition Overview",
     icon: LayoutDashboard,
+  },
+  {
+    href: "/dashboard/body",
+    label: "Body & Architecture",
+    icon: Activity,
+  },
+  {
+    href: "/dashboard/workouts",
+    label: "Workouts & Burn",
+    icon: Dumbbell,
   },
   {
     href: "/dashboard/profile",
@@ -275,6 +287,18 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link href="/dashboard/body" className="cursor-pointer">
+                    <Activity className="mr-2 size-4" aria-hidden="true" />
+                    Body &amp; Architecture
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/dashboard/workouts" className="cursor-pointer">
+                    <Dumbbell className="mr-2 size-4" aria-hidden="true" />
+                    Workouts &amp; Burn
+                  </Link>
+                </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link href="/dashboard/profile" className="cursor-pointer">
                     <UserCircle className="mr-2 size-4" aria-hidden="true" />

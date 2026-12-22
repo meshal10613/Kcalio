@@ -11,7 +11,7 @@ Browser (:3000)
   │                              ▼
   └── API / RTK Query ──────▶ Fastify server (:4000 /api/*)
                                  ├── Redis (rate limiting, cache, JWT revocation)
-                                 └── PostgreSQL via Prisma 7 (users, accounts, sessions, foods, meals)
+                                 └── PostgreSQL via Prisma 7 (users, accounts, sessions, foods, meals, metrics, workouts)
 ```
 
 ## Backend Architecture (`server/`)
@@ -28,7 +28,7 @@ Browser (:3000)
   - `rate-limit.ts`: Registers `@fastify/rate-limit` backed by `ioredis` (`enableOfflineQueue: false`) with `skipOnError: true` so temporary Redis outages degrade gracefully.
   - `swagger.ts`: Registers `@fastify/swagger` + `@fastify/swagger-ui` (`/docs`) driven directly by Zod schemas via `fastify-type-provider-zod`.
   - `auth.ts`: Provides `authenticate` and `requireRole` `preHandler` hooks.
-- `src/app/modules/`: Feature-sliced 6-file modules (`auth`, `users`, `foods`, `meals`, `dashboard`, `health`), where every module contains strictly:
+- `src/app/modules/`: Feature-sliced 6-file modules (`auth`, `users`, `foods`, `meals`, `dashboard`, `metrics`, `workouts`, `health`), where every module contains strictly:
   - `*.constant.ts`: Module constants, rate-limit thresholds, limits, and domain messages.
   - `*.interface.ts`: TypeScript DTOs, body/query/param types, and service contracts.
   - `*.validation.ts`: Zod request/response schemas and DTO validators.
@@ -36,7 +36,7 @@ Browser (:3000)
   - `*.controller.ts`: Fastify request handlers delegating to services and managing cookies/status codes.
   - `*.route.ts`: Fastify route registration bound to `FastifyPluginAsyncZod` and Swagger metadata.
 - `src/app/generated/prisma/`: Generated Prisma 7 client compiled from multi-file schemas in `prisma/schema/`.
-- `src/app/seed/seed.ts`: Idempotent database seeder for the demo user, 15 Bangladeshi food presets, and 7-day sample meal logs.
+- `src/app/seed/seed.ts`: Idempotent database seeder for the administrator account, 15 Bangladeshi food presets, 12 starter workout exercises, 7-day sample meal/body-metric history, and sample workouts.
 - `test/`: Unit and Fastify `app.inject()` integration tests outside `src/`.
 
 ### Authentication & Token Security
@@ -59,7 +59,9 @@ Browser (:3000)
 | --- | --- | --- | --- |
 | `kcalio:user:profile:<userId>` | 300s | `AuthService.login`, `AuthService.refresh`, `UsersService.getProfile` | `UsersService.updateProfile`, password change/reset |
 | `kcalio:foods:list:<userId>` | 600s | `FoodsService.listFoods` | `FoodsService.upsertFood`, `FoodsService.deleteFood` |
-| `kcalio:dashboard:stats:<userId>:<date>` | 300s | `DashboardService.getStats` | Meal create/update/delete, food preset upsert/delete, calorie goal update |
+| `kcalio:dashboard:stats:<userId>:<date>` | 300s | `DashboardService.getStats` | Meal/workout log create/update/delete, food preset upsert/delete, profile update |
+| `kcalio:metrics:<userId>:<range>` | 300s | `MetricsService.listHistory` | Daily metric upsert/delete, `UsersService.updateProfile` |
+| `kcalio:workouts:lib:<userId>` | 300s | `WorkoutsService.listExercises` | Workout exercise preset upsert/delete |
 | `kcalio:auth:revoked-jti:<jti>` | Remaining JWT TTL | `AuthService.logout` | Automatic TTL expiry |
 | `kcalio:auth:revoked-before:<userId>` | Access token TTL | Password change/reset, refresh reuse detection | Automatic TTL expiry |
 
@@ -68,17 +70,21 @@ Prefix invalidation uses non-blocking Redis `SCAN` (`scanStream`) rather than bl
 ### Multi-File Prisma Schema (`server/prisma/schema/`)
 
 - `schema.prisma`: `generator client` (outputting to `../../src/app/generated/prisma`) and `datasource db` (`postgresql`).
-- `enum.prisma`: `Role`, `UserStatus` (`PENDING`, `ACTIVE`, `BLOCKED`), `Gender`, `MealPeriod`, `CookingStyle`.
+- `enum.prisma`: `Role`, `UserStatus` (`PENDING`, `ACTIVE`, `BLOCKED`), `Gender`, `MealPeriod`, `CookingStyle`, `WorkoutSplit`.
 - `user.prisma`: UUID primary key (`@default(uuid())`) and `User` profile model (`name`, `email`, `role`, `status`, `phoneNumber`, `dateOfBirth`, `height`, `weight`, `gender`, `dailyCalorieGoal`). Age is computed server-side from `dateOfBirth`.
 - `account.prisma`: 1-to-1 `Account` model holding authentication secrets (`password`, `mustChangePassword`, `otp`, `otpExpiresIn`, `resetToken`, `resetTokenExpiry`).
 - `session.prisma`: `Session` model for hashed refresh tokens, user-agent/IP metadata, revocation, and expiration (max 3 active sessions per user).
 - `food-item.prisma`: `FoodItem` model (UUID).
 - `meal-log.prisma`: `MealLog` model (UUID).
+- `body-metric.prisma`: `BodyMetricLog` model (UUID) with unique `(userId, date)` daily weigh-in & stature snapshots (`weight`, `height`, `bmi`, `bmr`, `notes`).
+- `workout.prisma`: `WorkoutExercise` (personal/starter split exercise library) and `DailyWorkoutLog` (daily sets, reps, `caloriesBurned`, `completed` checkmarks).
 
 ## Frontend Architecture (`client/`)
 
 - **Zero Backend Dependencies**: `client/` contains no database driver, ORM, email SDK, or JWT signing secret.
 - **Onboarding & Phone Input**: Post-OTP onboarding (`/onboarding`) captures required international phone number (`react-phone-number-input`, default Bangladesh `+880`), gender, date of birth, height, weight, and recommended daily calorie goal, concluding with animated BMI & BMR insights—or users may skip directly to `/dashboard`.
+- **Body Architecture & History (`/dashboard/body`)**: Interactive biomechanical SVG human model dynamically proportioned by height, weight, age, gender, BMI, and BMR paired with daily weight/height logging and `7d`/`30d`/`90d`/`all` historical trend analytics.
+- **Animated Workouts Studio (`/dashboard/workouts`)**: Personalized split builder (`CHEST_DAY`, `BACK_DAY`, `LEG_DAY`, `FULL_BODY`, `CUSTOM`, etc.) with GPU-composited exercise figure animations, inline sets/reps controls, and checkmark toggles that tally burned calories directly into `/dashboard`.
 - **SSR & Proxy Auth Guard (`src/proxy.ts` + `src/lib/server-api.ts`)**: Validates incoming cookies against Fastify `GET /api/users/profile` over `API_INTERNAL_URL`, silently invokes `POST /api/auth/refresh` when the access token has expired, forwards rotated `Set-Cookie` headers to the browser, and passes refreshed tokens to downstream Server Components via `x-refreshed-access-token`.
 - **State & Caching (`src/store/`)**: Redux Toolkit (`userSlice`) + RTK Query (`baseApi`) with single-flight automatic re-authentication on `401` responses.
-- **Domain Types (`src/types/`)**: Split cleanly across `enum.ts`, `user.ts`, `food.ts`, `meal.ts`, and `dashboard.ts`.
+- **Domain Types (`src/types/`)**: Split cleanly across `enum.ts`, `user.ts`, `food.ts`, `meal.ts`, `metrics.ts`, `workout.ts`, and `dashboard.ts`.

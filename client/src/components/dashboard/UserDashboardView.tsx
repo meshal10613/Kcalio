@@ -1,11 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
+  Activity,
+  ArrowRight,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Dumbbell,
   Edit3,
+  Flame,
   Plus,
   Trash2,
   Utensils,
@@ -48,6 +53,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  calculateBmi,
   COOKING_STYLE_META,
   MEAL_PERIOD_META,
   MEAL_PERIOD_ORDER,
@@ -107,6 +113,10 @@ export function UserDashboardView() {
 
   const dailyGoal = stats?.dailyCalorieGoal ?? user?.dailyCalorieGoal ?? 2000;
   const totalKcal = stats?.totalKcal ?? 0;
+  const burnedToday = stats?.caloriesBurnedToday ?? 0;
+  const completedWorkouts = stats?.completedWorkoutsCount ?? 0;
+  const plannedWorkouts = stats?.plannedWorkoutsCount ?? 0;
+  const userBmi = calculateBmi(user?.weight ?? null, user?.height ?? null);
 
   const formattedDateHeading = parseCalendarDate(selectedDate).toLocaleDateString(
     "en-US",
@@ -226,10 +236,70 @@ export function UserDashboardView() {
       {/* Daily Goal Progress Bar */}
       <DailyGoalProgressBar
         consumed={totalKcal}
+        burned={burnedToday}
         goal={dailyGoal}
         macros={stats?.macrosEstimate}
         isLoading={isStatsLoading}
       />
+
+      {/* Quick Workout Burn & Body Architecture Links */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Card className="kcalio-card-enter border-border/70 bg-card shadow-xs transition-colors hover:border-emerald-500/40">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+            <div className="flex items-center gap-3">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+                <Dumbbell className="size-5" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">
+                  Daily Training Burn
+                </p>
+                <p className="flex items-center gap-1.5 text-base font-bold text-foreground">
+                  <Flame className="size-4 text-amber-500" aria-hidden="true" />
+                  {formatKcal(burnedToday)} kcal burned
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {completedWorkouts}/{plannedWorkouts} workout(s) checked off
+                </p>
+              </div>
+            </div>
+            <Button asChild size="sm" variant="outline" className="gap-1.5">
+              <Link href="/dashboard/workouts">
+                Open Workouts
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card className="kcalio-card-enter border-border/70 bg-card shadow-xs transition-colors hover:border-sky-500/40">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+            <div className="flex items-center gap-3">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/12 text-sky-600 dark:text-sky-400">
+                <Activity className="size-5" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">
+                  Body Architecture &amp; Weight History
+                </p>
+                <p className="text-base font-bold text-foreground">
+                  {user?.weight ? `${user.weight} kg` : "Weight —"} ·{" "}
+                  {user?.height ? `${user.height} cm` : "Height —"}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {userBmi ? `Current BMI: ${userBmi}` : "Log daily measurements & view 30d history"}
+                </p>
+              </div>
+            </div>
+            <Button asChild size="sm" variant="outline" className="gap-1.5">
+              <Link href="/dashboard/body">
+                Body Studio
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
 
       {/* Interactive Recharts Visualizations */}
       <DashboardCharts stats={stats} isLoading={isStatsLoading} />

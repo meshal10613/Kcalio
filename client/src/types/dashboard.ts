@@ -27,6 +27,7 @@ export interface DailyTrendPoint {
   date: string;
   label: string;
   totalKcal: number;
+  burnedKcal: number;
   goal: number;
   morning: number;
   midday: number;
@@ -39,6 +40,12 @@ export interface DashboardStatsResponse {
   date: string;
   dailyCalorieGoal: number;
   totalKcal: number;
+  caloriesBurnedToday: number;
+  plannedBurnKcalToday: number;
+  completedWorkoutsCount: number;
+  plannedWorkoutsCount: number;
+  netKcal: number;
+  remainingAfterWorkouts: number;
   previousDayTotalKcal: number;
   remainingKcal: number;
   percentOfGoal: number;

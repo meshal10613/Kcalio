@@ -1,0 +1,41 @@
+model WorkoutExercise {
+  id              String       @id @default(uuid())
+  userId          String
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name            String
+  split           WorkoutSplit @default(FULL_BODY)
+  customSplitName String?
+  targetMuscle    String       @default("Full Body")
+  defaultSets     Int          @default(3)
+  defaultReps     Int          @default(12)
+  kcalPerSet      Float        @default(18)
+  animationKey    String       @default("full_body")
+  createdAt       DateTime     @default(now())
+
+  @@unique([userId, name])
+  @@index([userId, split])
+}
+
+model DailyWorkoutLog {
+  id              String       @id @default(uuid())
+  userId          String
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date            DateTime
+  split           WorkoutSplit @default(FULL_BODY)
+  customSplitName String?
+  exerciseName    String
+  targetMuscle    String       @default("Full Body")
+  sets            Int
+  reps            Int
+  kcalPerSet      Float
+  caloriesBurned  Int
+  completed       Boolean      @default(false)
+  completedAt     DateTime?
+  animationKey    String       @default("full_body")
+  notes           String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([userId, date])
+  @@index([userId, split])
+}

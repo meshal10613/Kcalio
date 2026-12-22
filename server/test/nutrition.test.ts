@@ -4,6 +4,7 @@ import {
   calculateBmi,
   calculateBmr,
   calculateMealCalories,
+  calculateWorkoutCalories,
   dayRangeFromKey,
   inferFoodCategory,
   parseCalendarDate,
@@ -36,6 +37,14 @@ describe("nutrition utilities", () => {
     const range = dayRangeFromKey("2026-12-22");
     expect(range.start.toISOString()).toBe("2026-12-22T00:00:00.000Z");
     expect(range.end.toISOString()).toBe("2026-12-22T23:59:59.999Z");
+  });
+
+  it("calculates workout calorie burn proportionally to sets, reps, and burn rate", () => {
+    expect(calculateWorkoutCalories(4, 12, 20)).toBe(80);
+    expect(calculateWorkoutCalories(4, 24, 20)).toBe(160);
+    expect(calculateWorkoutCalories(3, 6, 20)).toBe(30); // clamped 0.5x rep multiplier
+    expect(calculateWorkoutCalories(2, 60, 20)).toBe(100); // clamped 2.5x rep multiplier
+    expect(calculateWorkoutCalories(0, 12, 20)).toBe(0);
   });
 
   it("infers Bangladeshi and home-cooked food categories", () => {

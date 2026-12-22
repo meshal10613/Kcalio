@@ -43,6 +43,31 @@ export const CookingStyleSchema = z.enum([
   "STANDARD",
   "RICH_BHUNA",
 ]);
+export const WorkoutSplitSchema = z.enum([
+  "CHEST_DAY",
+  "BACK_DAY",
+  "LEG_DAY",
+  "SHOULDER_DAY",
+  "ARM_DAY",
+  "CORE_ABS",
+  "FULL_BODY",
+  "CARDIO_HIIT",
+  "PUSH",
+  "PULL",
+  "CUSTOM",
+]);
+export const WorkoutAnimationKeySchema = z.enum([
+  "pushup",
+  "press",
+  "squat",
+  "lunge",
+  "pull",
+  "curl",
+  "plank",
+  "cardio",
+  "full_body",
+]);
+export const MetricRangeSchema = z.enum(["7d", "30d", "90d", "all"]);
 
 export const loginSchema = z.object({
   email: z.string().trim().email("Please enter a valid email address."),
@@ -226,4 +251,56 @@ export const createFoodItemSchema = z.object({
   carbsPer100g: z.coerce.number().min(0).max(100).default(0),
   fatPer100g: z.coerce.number().min(0).max(100).default(0),
   defaultCookingStyle: CookingStyleSchema.default("STANDARD"),
+});
+
+export const upsertBodyMetricSchema = z.object({
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must use YYYY-MM-DD format.")
+    .refine((val) => isValidCalendarDate(val), "Invalid calendar date."),
+  weight: z.coerce
+    .number()
+    .min(20, "Weight must be at least 20 kg.")
+    .max(400, "Weight cannot exceed 400 kg."),
+  height: z.coerce
+    .number()
+    .min(50, "Height must be at least 50 cm.")
+    .max(260, "Height cannot exceed 260 cm."),
+  notes: z.string().trim().max(300, "Notes cannot exceed 300 characters.").optional(),
+});
+
+export const createWorkoutExerciseSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Exercise name must be at least 2 characters.")
+    .max(100, "Exercise name cannot exceed 100 characters."),
+  split: WorkoutSplitSchema,
+  customSplitName: z.string().trim().max(60).optional(),
+  targetMuscle: z
+    .string()
+    .trim()
+    .min(2, "Target muscle must be specified.")
+    .max(80, "Target muscle cannot exceed 80 characters."),
+  defaultSets: z.coerce.number().int().min(1).max(30),
+  defaultReps: z.coerce.number().int().min(1).max(500),
+  kcalPerSet: z.coerce.number().min(1).max(250),
+  animationKey: WorkoutAnimationKeySchema.default("full_body"),
+});
+
+export const createWorkoutLogSchema = z.object({
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must use YYYY-MM-DD format.")
+    .refine((val) => isValidCalendarDate(val), "Invalid calendar date."),
+  split: WorkoutSplitSchema,
+  customSplitName: z.string().trim().max(60).optional(),
+  exerciseName: z.string().trim().min(2).max(100),
+  targetMuscle: z.string().trim().min(2).max(80),
+  sets: z.coerce.number().int().min(1).max(30),
+  reps: z.coerce.number().int().min(1).max(500),
+  kcalPerSet: z.coerce.number().min(1).max(250),
+  animationKey: WorkoutAnimationKeySchema.default("full_body"),
+  completed: z.boolean().optional(),
+  notes: z.string().trim().max(300).optional(),
 });

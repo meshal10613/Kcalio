@@ -7,6 +7,7 @@ import { cn, formatKcal } from "@/lib/utils";
 
 interface DailyGoalProgressBarProps {
   consumed: number;
+  burned?: number;
   goal: number;
   macros?: {
     proteinGrams: number;
@@ -18,6 +19,7 @@ interface DailyGoalProgressBarProps {
 
 export function DailyGoalProgressBar({
   consumed,
+  burned = 0,
   goal,
   macros,
   isLoading = false,
@@ -35,9 +37,10 @@ export function DailyGoalProgressBar({
   }
 
   const safeGoal = Math.max(goal, 1);
-  const rawPct = Math.round((consumed / safeGoal) * 100);
+  const netConsumed = Math.max(0, consumed - burned);
+  const rawPct = Math.round((netConsumed / safeGoal) * 100);
   const barWidth = Math.min(Math.max(rawPct, 0), 100);
-  const remaining = goal - consumed;
+  const remaining = goal - consumed + burned;
 
   const statusTone =
     rawPct > 100
@@ -71,7 +74,9 @@ export function DailyGoalProgressBar({
                 Daily Calorie Budget
               </CardTitle>
               <p className="text-xs text-muted-foreground">
-                {formatKcal(consumed)} consumed out of {formatKcal(goal)} kcal goal
+                {formatKcal(consumed)} consumed
+                {burned > 0 ? ` - ${formatKcal(burned)} burned = ${formatKcal(consumed - burned)} net` : ""}{" "}
+                out of {formatKcal(goal)} kcal goal
               </p>
             </div>
           </div>

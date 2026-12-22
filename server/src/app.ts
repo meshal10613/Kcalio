@@ -26,8 +26,12 @@ import { FoodsService } from "./app/modules/foods/foods.service";
 import { createHealthRoutes } from "./app/modules/health/health.route";
 import { createMealsRoutes } from "./app/modules/meals/meals.route";
 import { MealsService } from "./app/modules/meals/meals.service";
+import { createMetricsRoutes } from "./app/modules/metrics/metrics.route";
+import { MetricsService } from "./app/modules/metrics/metrics.service";
 import { createUsersRoutes } from "./app/modules/users/users.route";
 import { UsersService } from "./app/modules/users/users.service";
+import { createWorkoutsRoutes } from "./app/modules/workouts/workouts.route";
+import { WorkoutsService } from "./app/modules/workouts/workouts.service";
 
 export interface BuildAppOptions {
   prisma?: PrismaClient;
@@ -170,6 +174,8 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
   const foodsService = new FoodsService(prisma, cache);
   const mealsService = new MealsService(prisma, cache);
   const dashboardService = new DashboardService(prisma, cache);
+  const metricsService = new MetricsService(prisma, cache);
+  const workoutsService = new WorkoutsService(prisma, cache);
 
   await app.register(
     async (api) => {
@@ -191,6 +197,12 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
       });
       await api.register(createDashboardRoutes(dashboardService, authenticate), {
         prefix: "/dashboard",
+      });
+      await api.register(createMetricsRoutes(metricsService, authenticate), {
+        prefix: "/metrics",
+      });
+      await api.register(createWorkoutsRoutes(workoutsService, authenticate), {
+        prefix: "/workouts",
       });
     },
     { prefix: "/api" }

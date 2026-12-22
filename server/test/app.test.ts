@@ -51,6 +51,60 @@ function createMockPrisma() {
       createdAt: Date;
     }
   >();
+  const bodyMetrics = new Map<
+    string,
+    {
+      id: string;
+      userId: string;
+      date: Date;
+      weight: number;
+      height: number;
+      bmi: number;
+      bmr: number | null;
+      notes: string | null;
+      createdAt: Date;
+      updatedAt: Date;
+    }
+  >();
+  const workoutExercises = new Map<
+    string,
+    {
+      id: string;
+      userId: string;
+      name: string;
+      split: string;
+      customSplitName: string | null;
+      targetMuscle: string;
+      defaultSets: number;
+      defaultReps: number;
+      kcalPerSet: number;
+      animationKey: string;
+      createdAt: Date;
+      updatedAt: Date;
+    }
+  >();
+  const dailyWorkoutLogs = new Map<
+    string,
+    {
+      id: string;
+      userId: string;
+      date: Date;
+      split: string;
+      customSplitName: string | null;
+      exerciseName: string;
+      targetMuscle: string;
+      sets: number;
+      reps: number;
+      kcalPerSet: number;
+      caloriesBurned: number;
+      completed: boolean;
+      completedAt: Date | null;
+      animationKey: string;
+      notes: string | null;
+      createdAt: Date;
+      updatedAt: Date;
+    }
+  >();
 
   const seedUser: MockUserRow = {
     id: "11111111-1111-4111-8111-111111111111",
@@ -314,6 +368,234 @@ function createMockPrisma() {
         createdAt: new Date("2026-12-22T12:00:00.000Z"),
         updatedAt: new Date("2026-12-22T12:00:00.000Z"),
       })),
+    },
+    bodyMetricLog: {
+      findMany: vi.fn(
+        async ({
+          where,
+          orderBy,
+        }: {
+          where: { userId: string; date?: { gte?: Date } };
+          orderBy?: Array<{ date: "asc" | "desc" }>;
+        }) => {
+          const rows = Array.from(bodyMetrics.values()).filter((r) => {
+            if (r.userId !== where.userId) return false;
+            if (where.date?.gte && r.date < where.date.gte) return false;
+            return true;
+          });
+          const desc = orderBy?.[0]?.date === "desc";
+          return rows.sort((a, b) =>
+            desc ? b.date.getTime() - a.date.getTime() : a.date.getTime() - b.date.getTime()
+          );
+        }
+      ),
+      findFirst: vi.fn(
+        async ({
+          where,
+          orderBy,
+        }: {
+          where: { id?: string; userId: string };
+          orderBy?: Array<{ date: "asc" | "desc" }>;
+        }) => {
+          if (where.id) {
+            const found = bodyMetrics.get(where.id);
+            return found && found.userId === where.userId ? found : null;
+          }
+          const rows = Array.from(bodyMetrics.values()).filter(
+            (r) => r.userId === where.userId
+          );
+          rows.sort((a, b) =>
+            orderBy?.[0]?.date === "desc"
+              ? b.date.getTime() - a.date.getTime()
+              : a.date.getTime() - b.date.getTime()
+          );
+          return rows[0] ?? null;
+        }
+      ),
+      upsert: vi.fn(
+        async ({
+          where,
+          update,
+          create,
+        }: {
+          where: { userId_date: { userId: string; date: Date } };
+          update: Record<string, unknown>;
+          create: Record<string, unknown>;
+        }) => {
+          const existing = Array.from(bodyMetrics.values()).find(
+            (r) =>
+              r.userId === where.userId_date.userId &&
+              r.date.toISOString().slice(0, 10) ===
+                where.userId_date.date.toISOString().slice(0, 10)
+          );
+          const now = new Date();
+          if (existing) {
+            Object.assign(existing, update, { updatedAt: now });
+            return { ...existing };
+          }
+          const row = {
+            id: crypto.randomUUID(),
+            userId: String(create.userId),
+            date: create.date as Date,
+            weight: Number(create.weight),
+            height: Number(create.height),
+            bmi: Number(create.bmi),
+            bmr: (create.bmr as number | null) ?? null,
+            notes: (create.notes as string | null) ?? null,
+            createdAt: now,
+            updatedAt: now,
+          };
+          bodyMetrics.set(row.id, row);
+          return { ...row };
+        }
+      ),
+      delete: vi.fn(async ({ where }: { where: { id: string } }) => {
+        bodyMetrics.delete(where.id);
+        return { id: where.id };
+      }),
+    },
+    workoutExercise: {
+      findMany: vi.fn(async ({ where }: { where: { userId: string } }) =>
+        Array.from(workoutExercises.values()).filter((r) => r.userId === where.userId)
+      ),
+      createMany: vi.fn(
+        async ({ data }: { data: Array<Record<string, unknown>> }) => {
+          const now = new Date();
+          let count = 0;
+          for (const item of data) {
+            const exists = Array.from(workoutExercises.values()).some(
+              (r) => r.userId === item.userId && r.name === item.name
+            );
+            if (exists) continue;
+            const id = crypto.randomUUID();
+            workoutExercises.set(id, {
+              id,
+              userId: String(item.userId),
+              name: String(item.name),
+              split: String(item.split),
+              customSplitName: (item.customSplitName as string | null) ?? null,
+              targetMuscle: String(item.targetMuscle),
+              defaultSets: Number(item.defaultSets),
+              defaultReps: Number(item.defaultReps),
+              kcalPerSet: Number(item.kcalPerSet),
+              animationKey: String(item.animationKey),
+              createdAt: now,
+              updatedAt: now,
+            });
+            count += 1;
+          }
+          return { count };
+        }
+      ),
+      upsert: vi.fn(
+        async ({
+          where,
+          update,
+          create,
+        }: {
+          where: { userId_name: { userId: string; name: string } };
+          update: Record<string, unknown>;
+          create: Record<string, unknown>;
+        }) => {
+          const existing = Array.from(workoutExercises.values()).find(
+            (r) => r.userId === where.userId_name.userId && r.name === where.userId_name.name
+          );
+          const now = new Date();
+          if (existing) {
+            Object.assign(existing, update, { updatedAt: now });
+            return { ...existing };
+          }
+          const row = {
+            id: crypto.randomUUID(),
+            userId: String(create.userId),
+            name: String(create.name),
+            split: String(create.split),
+            customSplitName: (create.customSplitName as string | null) ?? null,
+            targetMuscle: String(create.targetMuscle),
+            defaultSets: Number(create.defaultSets),
+            defaultReps: Number(create.defaultReps),
+            kcalPerSet: Number(create.kcalPerSet),
+            animationKey: String(create.animationKey),
+            createdAt: now,
+            updatedAt: now,
+          };
+          workoutExercises.set(row.id, row);
+          return { ...row };
+        }
+      ),
+      findFirst: vi.fn(
+        async ({ where }: { where: { id: string; userId: string } }) => {
+          const found = workoutExercises.get(where.id);
+          return found && found.userId === where.userId ? found : null;
+        }
+      ),
+      delete: vi.fn(async ({ where }: { where: { id: string } }) => {
+        workoutExercises.delete(where.id);
+        return { id: where.id };
+      }),
+    },
+    dailyWorkoutLog: {
+      findMany: vi.fn(
+        async ({
+          where,
+        }: {
+          where: { userId: string; date?: { gte?: Date; lte?: Date } };
+        }) =>
+          Array.from(dailyWorkoutLogs.values()).filter((r) => {
+            if (r.userId !== where.userId) return false;
+            if (where.date?.gte && r.date < where.date.gte) return false;
+            if (where.date?.lte && r.date > where.date.lte) return false;
+            return true;
+          })
+      ),
+      create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+        const now = new Date();
+        const row = {
+          id: crypto.randomUUID(),
+          userId: String(data.userId),
+          date: data.date as Date,
+          split: String(data.split),
+          customSplitName: (data.customSplitName as string | null) ?? null,
+          exerciseName: String(data.exerciseName),
+          targetMuscle: String(data.targetMuscle),
+          sets: Number(data.sets),
+          reps: Number(data.reps),
+          kcalPerSet: Number(data.kcalPerSet),
+          caloriesBurned: Number(data.caloriesBurned),
+          completed: Boolean(data.completed),
+          completedAt: (data.completedAt as Date | null) ?? null,
+          animationKey: String(data.animationKey),
+          notes: (data.notes as string | null) ?? null,
+          createdAt: now,
+          updatedAt: now,
+        };
+        dailyWorkoutLogs.set(row.id, row);
+        return { ...row };
+      }),
+      findFirst: vi.fn(
+        async ({ where }: { where: { id: string; userId: string } }) => {
+          const found = dailyWorkoutLogs.get(where.id);
+          return found && found.userId === where.userId ? found : null;
+        }
+      ),
+      update: vi.fn(
+        async ({
+          where,
+          data,
+        }: {
+          where: { id: string };
+          data: Record<string, unknown>;
+        }) => {
+          const existing = dailyWorkoutLogs.get(where.id);
+          if (!existing) return null;
+          Object.assign(existing, data, { updatedAt: new Date() });
+          return { ...existing };
+        }
+      ),
+      delete: vi.fn(async ({ where }: { where: { id: string } }) => {
+        dailyWorkoutLogs.delete(where.id);
+        return { id: where.id };
+      }),
     },
   };
 
@@ -896,6 +1178,122 @@ describe("Fastify API integration", () => {
       });
       expect(volWeak.statusCode).toBe(400);
     }
+
+    await app.close();
+  });
+
+  it("tracks daily body metric history across date ranges and integrates workout checkmarks with dashboard calorie burn", async () => {
+    const cache = new InMemoryCacheService();
+    const { mockPrisma } = createMockPrisma();
+    const { app } = await buildApp({
+      prisma: mockPrisma,
+      cache,
+      pingPostgres: async () => ({ ok: true, latencyMs: 1 }),
+      enableRateLimit: false,
+      enableSwagger: false,
+      logger: false,
+    });
+
+    const loginRes = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { email: "user@kcalio.local", password: "SecretPass123!" },
+    });
+    expect(loginRes.statusCode).toBe(200);
+    const accessCookie = loginRes.cookies.find((c) => c.name === "access_token")!;
+
+    const todayKey = new Date().toISOString().slice(0, 10);
+
+    // Log daily weight and height for today
+    const upsertRes = await app.inject({
+      method: "PUT",
+      url: "/api/metrics",
+      cookies: { access_token: accessCookie.value },
+      payload: {
+        date: todayKey,
+        weight: 66.5,
+        height: 172,
+        notes: "Morning progress check",
+      },
+    });
+    expect(upsertRes.statusCode).toBe(200);
+    expect(upsertRes.json().metric).toMatchObject({
+      date: todayKey,
+      weight: 66.5,
+      height: 172,
+    });
+
+    // Fetch history range
+    const historyRes = await app.inject({
+      method: "GET",
+      url: "/api/metrics?range=30d",
+      cookies: { access_token: accessCookie.value },
+    });
+    expect(historyRes.statusCode).toBe(200);
+    expect(historyRes.json().entries).toHaveLength(1);
+    expect(historyRes.json().summary.latestWeight).toBe(66.5);
+
+    // Starter workout exercises provision automatically and allow custom split creation
+    const starterRes = await app.inject({
+      method: "GET",
+      url: "/api/workouts/exercises",
+      cookies: { access_token: accessCookie.value },
+    });
+    expect(starterRes.statusCode).toBe(200);
+    expect(starterRes.json().exercises.length).toBeGreaterThanOrEqual(10);
+
+    const customExRes = await app.inject({
+      method: "POST",
+      url: "/api/workouts/exercises",
+      cookies: { access_token: accessCookie.value },
+      payload: {
+        name: "Cable Chest Fly",
+        split: "CUSTOM",
+        customSplitName: "Dhaka Upper Pump",
+        targetMuscle: "Inner Chest",
+        defaultSets: 3,
+        defaultReps: 12,
+        kcalPerSet: 18,
+        animationKey: "press",
+      },
+    });
+    expect(customExRes.statusCode).toBe(201);
+
+    // Add full CHEST_DAY split routine to today
+    const splitRes = await app.inject({
+      method: "POST",
+      url: "/api/workouts/logs/add-split",
+      cookies: { access_token: accessCookie.value },
+      payload: { date: todayKey, split: "CHEST_DAY" },
+    });
+    expect(splitRes.statusCode).toBe(201);
+    const addedLogs = splitRes.json().logs as Array<{ id: string; caloriesBurned: number; completed: boolean }>;
+    expect(addedLogs.length).toBeGreaterThan(0);
+    expect(addedLogs[0]?.completed).toBe(false);
+
+    // Toggle checkmark on first workout log -> completed: true
+    const toggleRes = await app.inject({
+      method: "PATCH",
+      url: `/api/workouts/logs/${addedLogs[0]!.id}`,
+      cookies: { access_token: accessCookie.value },
+      payload: { completed: true },
+    });
+    expect(toggleRes.statusCode).toBe(200);
+    expect(toggleRes.json().log.completed).toBe(true);
+
+    // Dashboard stats reflects completed workout calorie burn and net calories
+    const statsRes = await app.inject({
+      method: "GET",
+      url: `/api/dashboard/stats?date=${todayKey}`,
+      cookies: { access_token: accessCookie.value },
+    });
+    expect(statsRes.statusCode).toBe(200);
+    expect(statsRes.json()).toMatchObject({
+      date: todayKey,
+      caloriesBurnedToday: addedLogs[0]!.caloriesBurned,
+      completedWorkoutsCount: 1,
+      plannedWorkoutsCount: addedLogs.length,
+    });
 
     await app.close();
   });

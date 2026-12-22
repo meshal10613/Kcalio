@@ -15,6 +15,10 @@ export const cacheKeys = {
   dashboardStatsPrefix: (userId: string) => `kcalio:dashboard:stats:${userId}:`,
   dashboardStats: (userId: string, dateKey: string) =>
     `kcalio:dashboard:stats:${userId}:${dateKey}`,
+  bodyMetricsPrefix: (userId: string) => `kcalio:metrics:${userId}:`,
+  bodyMetrics: (userId: string, range: string) =>
+    `kcalio:metrics:${userId}:${range}`,
+  workoutsLibrary: (userId: string) => `kcalio:workouts:lib:${userId}`,
   revokedAccessJti: (jti: string) => `kcalio:auth:revoked-jti:${jti}`,
   revokedBefore: (userId: string) => `kcalio:auth:revoked-before:${userId}`,
   otpAttempts: (userId: string) => `kcalio:auth:otp-attempts:${userId}`,

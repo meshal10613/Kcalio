@@ -72,7 +72,7 @@ export class DashboardService {
     const windowEnd = parseCalendarDate(targetDateKey);
     const { start, end } = buildUtcBounds(windowStart, windowEnd);
 
-    const [user, windowMeals, foodPresets] = await Promise.all([
+    const [user, windowMeals, foodPresets, windowWorkouts] = await Promise.all([
       this.prisma.user.findUnique({
         where: { id: userId },
         select: { dailyCalorieGoal: true },
@@ -94,6 +94,13 @@ export class DashboardService {
           fatPer100g: true,
         },
       }),
+      this.prisma.dailyWorkoutLog.findMany({
+        where: {
+          userId,
+          date: { gte: start, lte: end },
+        },
+        orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+      }),
     ]);
 
     const dailyCalorieGoal = user?.dailyCalorieGoal ?? DEFAULT_DAILY_CALORIE_GOAL;
@@ -113,6 +120,7 @@ export class DashboardService {
         date: key,
         label,
         totalKcal: 0,
+        burnedKcal: 0,
         goal: dailyCalorieGoal,
         morning: 0,
         midday: 0,
@@ -269,10 +277,40 @@ export class DashboardService {
         color: CHART_PALETTE[idx % CHART_PALETTE.length] ?? "#10b981",
       }));
 
+    for (const workout of windowWorkouts) {
+      const key = toDateKey(workout.date);
+      const point = dayTotalsMap.get(key);
+      if (point && workout.completed) {
+        point.burnedKcal += Math.round(workout.caloriesBurned);
+      }
+    }
+
+    const selectedDayWorkouts = windowWorkouts.filter(
+      (workout) => toDateKey(workout.date) === targetDateKey
+    );
+    const caloriesBurnedToday = selectedDayWorkouts.reduce(
+      (acc, w) => (w.completed ? acc + Math.round(w.caloriesBurned) : acc),
+      0
+    );
+    const plannedBurnKcalToday = selectedDayWorkouts.reduce(
+      (acc, w) => acc + Math.round(w.caloriesBurned),
+      0
+    );
+    const completedWorkoutsCount = selectedDayWorkouts.filter((w) => w.completed).length;
+    const plannedWorkoutsCount = selectedDayWorkouts.length;
+    const netKcal = totalKcal - caloriesBurnedToday;
+    const remainingAfterWorkouts = dailyCalorieGoal - totalKcal + caloriesBurnedToday;
+
     const stats: DashboardStatsResponse = {
       date: targetDateKey,
       dailyCalorieGoal,
       totalKcal,
+      caloriesBurnedToday,
+      plannedBurnKcalToday,
+      completedWorkoutsCount,
+      plannedWorkoutsCount,
+      netKcal,
+      remainingAfterWorkouts,
       previousDayTotalKcal,
       remainingKcal,
       percentOfGoal,

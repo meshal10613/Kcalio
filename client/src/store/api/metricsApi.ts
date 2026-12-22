@@ -1,0 +1,46 @@
+import { baseApi } from "@/store/api/baseApi";
+import type { MetricRange } from "@/types/enum";
+import type {
+  BodyMetricLog,
+  BodyMetricsHistoryResponse,
+  UpsertBodyMetricRequest,
+} from "@/types/metrics";
+
+export const metricsApi = baseApi.injectEndpoints({
+  endpoints: (builder) => ({
+    getBodyMetrics: builder.query<
+      BodyMetricsHistoryResponse,
+      { range?: MetricRange } | void
+    >({
+      query: (params) => {
+        const range = params?.range ?? "30d";
+        return `/metrics?range=${encodeURIComponent(range)}`;
+      },
+      providesTags: ["BodyMetrics"],
+    }),
+    upsertBodyMetric: builder.mutation<
+      { metric: BodyMetricLog },
+      UpsertBodyMetricRequest
+    >({
+      query: (body) => ({
+        url: "/metrics",
+        method: "PUT",
+        body,
+      }),
+      invalidatesTags: ["BodyMetrics", "UserProfile", "DashboardStats"],
+    }),
+    deleteBodyMetric: builder.mutation<{ deleted: boolean; id: string }, string>({
+      query: (id) => ({
+        url: `/metrics/${id}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["BodyMetrics"],
+    }),
+  }),
+});
+
+export const {
+  useGetBodyMetricsQuery,
+  useUpsertBodyMetricMutation,
+  useDeleteBodyMetricMutation,
+} = metricsApi;

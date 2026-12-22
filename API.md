@@ -65,4 +65,25 @@ Checks PostgreSQL (`SELECT 1`) and Redis (`PING`) readiness. Returns `200` when 
 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
-| `GET` | `/api/dashboard/stats?date=YYYY-MM-DD` | Required | Returns daily totals, previous day total, remaining kcal, goal percentage, meal-period subtotals, macro estimates, stacked meal-period chart rows, category percentages, and 7-day trend. Cached in Redis. |
+| `GET` | `/api/dashboard/stats?date=YYYY-MM-DD` | Required | Returns daily totals, `caloriesBurnedToday`, `netKcal`, `remainingAfterWorkouts`, previous day total, goal percentage, meal-period subtotals, macro estimates, stacked meal-period chart rows, category percentages, and 7-day intake/burn trend. Cached in Redis. |
+
+## Body Metrics (`/api/metrics`)
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/metrics?range=7d\|30d\|90d\|all` | Required | Lists chronological `BodyMetricLog` entries and period summary (`latestWeight`, `latestHeight`, `weightChange`, `heightChange`, `latestBmi`, `latestBmr`, `minWeight`, `maxWeight`). Cached in Redis. |
+| `PUT` | `/api/metrics` | Required | Upserts daily `{ date, weight, height, notes? }`, computes BMI & BMR server-side, and syncs `User` profile weight/height when logging the latest date. |
+| `DELETE` | `/api/metrics/:id` | Required | Deletes an owned body measurement entry by UUID. |
+
+## Workouts (`/api/workouts`)
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/workouts/exercises` | Required | Returns the user's personalized workout exercise library (auto-provisions starter exercises across splits on first visit). |
+| `POST` | `/api/workouts/exercises` | Required | Upserts a custom workout preset (`name`, `split`, `customSplitName?`, `targetMuscle`, `defaultSets`, `defaultReps`, `kcalPerSet`, `animationKey`). |
+| `DELETE` | `/api/workouts/exercises/:id` | Required | Removes a workout exercise preset from the user's library. |
+| `GET` | `/api/workouts/logs?date=YYYY-MM-DD` | Required | Lists scheduled/completed daily workouts and burn summary (`totalPlannedKcal`, `totalBurnedKcal`, `completedCount`, `totalCount`). |
+| `POST` | `/api/workouts/logs` | Required | Adds a workout log item for a given day with server-calculated `caloriesBurned`. |
+| `POST` | `/api/workouts/logs/add-split` | Required | Adds all matching exercises from a chosen split (`CHEST_DAY`, `LEG_DAY`, `FULL_BODY`, `CUSTOM`, etc.) to a calendar date. |
+| `PATCH` | `/api/workouts/logs/:id` | Required | Updates sets/reps/burn rate or toggles completion checkmark (`completed`), recalculating burned calories and invalidating dashboard stats. |
+| `DELETE` | `/api/workouts/logs/:id` | Required | Removes a workout entry from the day's checklist. |

@@ -12,17 +12,20 @@ interface StatsGridProps {
 
 export function StatsGrid({ stats, isLoading }: StatsGridProps) {
   const totalKcal = stats?.totalKcal ?? 0;
+  const burnedToday = stats?.caloriesBurnedToday ?? 0;
+  const netKcal = stats?.netKcal ?? totalKcal;
   const dailyGoal = stats?.dailyCalorieGoal ?? 2000;
   const percent = stats?.percentOfGoal ?? 0;
-  const remaining = stats?.remainingKcal ?? dailyGoal;
+  const remaining = stats?.remainingAfterWorkouts ?? stats?.remainingKcal ?? dailyGoal;
   const prevTotal = stats?.previousDayTotalKcal ?? 0;
 
   const deltaFromPrev = totalKcal - prevTotal;
+  const netPercent = dailyGoal > 0 ? Math.round((netKcal / dailyGoal) * 100) : percent;
   const totalTone =
-    percent > 100 ? "rose" : percent >= 85 ? "amber" : "emerald";
+    netPercent > 100 ? "rose" : netPercent >= 85 ? "amber" : "emerald";
 
   const totalBadgeTone =
-    percent > 100 ? "danger" : percent >= 85 ? "warning" : "positive";
+    netPercent > 100 ? "danger" : netPercent >= 85 ? "warning" : "positive";
 
   const morning = stats?.subtotals.MORNING ?? 0;
   const midday = stats?.subtotals.MIDDAY ?? 0;
@@ -37,19 +40,23 @@ export function StatsGrid({ stats, isLoading }: StatsGridProps) {
         title="Total Calories"
         value={totalKcal}
         subtitle={
-          remaining >= 0
-            ? `${formatKcal(remaining)} kcal left of ${formatKcal(dailyGoal)}`
-            : `${formatKcal(Math.abs(remaining))} kcal over ${formatKcal(dailyGoal)} goal`
+          burnedToday > 0
+            ? `${formatKcal(remaining)} kcal net left (-${formatKcal(burnedToday)} burned)`
+            : remaining >= 0
+              ? `${formatKcal(remaining)} kcal left of ${formatKcal(dailyGoal)}`
+              : `${formatKcal(Math.abs(remaining))} kcal over ${formatKcal(dailyGoal)} goal`
         }
         icon={Flame}
         tone={totalTone}
         badge={{
           label:
-            prevTotal > 0
-              ? `${deltaFromPrev >= 0 ? "+" : ""}${formatKcal(deltaFromPrev)} vs yesterday`
-              : `${percent}% of daily goal`,
+            burnedToday > 0
+              ? `Net: ${formatKcal(netKcal)} kcal`
+              : prevTotal > 0
+                ? `${deltaFromPrev >= 0 ? "+" : ""}${formatKcal(deltaFromPrev)} vs yesterday`
+                : `${percent}% of daily goal`,
           direction:
-            prevTotal > 0
+            prevTotal > 0 && burnedToday === 0
               ? deltaFromPrev > 0
                 ? "up"
                 : deltaFromPrev < 0

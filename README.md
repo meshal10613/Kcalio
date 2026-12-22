@@ -1,6 +1,6 @@
 # Kcalio — Your Calories, Under Control
 
-Open-source personal Calorie & Nutrition Dashboard tailored for daily Bangladeshi and home-cooked meals, portion gram adjustments, body & calorie targets, and cooking-oil richness tracking (`Light Jhol`, `Standard Home-Cooked`, `Rich Bhuna / Fatty Fish`).
+Open-source personal Calorie, Body Architecture & Workout Tracking Dashboard tailored for daily Bangladeshi and home-cooked meals, portion gram adjustments, daily weight/height history, personalized workout splits with calorie burn counting, and cooking-oil richness tracking (`Light Jhol`, `Standard Home-Cooked`, `Rich Bhuna / Fatty Fish`).
 
 ## Project Structure
 
@@ -14,11 +14,11 @@ Kcalio/
 │   ├── public/
 │   │   └── logo/                   # App icon (l.webp) and social share banner (logo.webp)
 │   └── src/
-│       ├── app/                    # App Router pages (auth, verify-otp, onboarding, dashboard, admin)
-│       ├── components/             # Auth, Onboarding wizard, Admin, Dashboard, Charts, Simulator, shadcn/ui
-│       ├── lib/                    # Env helpers, SSR API client, validation, BMI/BMR/nutrition utils
-│       ├── store/                  # Redux Toolkit & RTK Query API slices
-│       ├── types/                  # Domain-split TypeScript interfaces (enum, user, food, meal, dashboard)
+│       ├── app/                    # App Router pages (auth, verify-otp, onboarding, dashboard, body, workouts, profile, admin)
+│       ├── components/             # Auth, Onboarding wizard, Body Architecture, Workouts, Dashboard, Charts, shadcn/ui
+│       ├── lib/                    # Env helpers, SSR API client, validation, BMI/BMR/workout nutrition utils
+│       ├── store/                  # Redux Toolkit & RTK Query API slices (auth, meals, foods, metrics, workouts)
+│       ├── types/                  # Domain-split TypeScript interfaces (enum, user, food, meal, metrics, workout, dashboard)
 │       └── proxy.ts                # Next.js 16 request proxy for SSR auth & token refresh
 │
 ├── server/                         # Fastify 5 + TypeScript REST API (Port 4000)
@@ -28,7 +28,7 @@ Kcalio/
 │   ├── Dockerfile                  # Multi-stage Prisma migrator & bundled Fastify runtime
 │   ├── prisma.config.ts            # Prisma 7 multi-file schema & seed config
 │   ├── prisma/
-│   │   └── schema/                 # Multi-file Prisma schema (schema, enum, user, account, session, food-item, meal-log)
+│   │   └── schema/                 # Multi-file Prisma schema (schema, enum, user, account, session, food-item, meal-log, body-metric, workout)
 │   ├── src/
 │   │   ├── app.ts                  # Fastify app factory (buildApp)
 │   │   ├── server.ts               # Server entrypoint & graceful shutdown

@@ -193,12 +193,262 @@
   }
 }
 
+@keyframes kcalioCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes kcalioPulseCore {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.16);
+    opacity: 0.45;
+  }
+}
+
+@keyframes kcalioBreathe {
+  0%,
+  100% {
+    transform: scaleX(1) scaleY(1);
+  }
+  50% {
+    transform: scaleX(1.02) scaleY(1.015);
+  }
+}
+
+@keyframes kcalioScanBeam {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translateY(190px);
+    opacity: 0.75;
+  }
+}
+
+/* Workout animation poses (GPU transform-only animations) */
+@keyframes kcalioWorkoutPushup {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(8px);
+  }
+}
+
+@keyframes kcalioWorkoutPressBar {
+  0%,
+  100% {
+    transform: translateY(6px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes kcalioWorkoutSquat {
+  0%,
+  100% {
+    transform: translateY(0) scaleY(1);
+  }
+  50% {
+    transform: translateY(11px) scaleY(0.84);
+  }
+}
+
+@keyframes kcalioWorkoutLunge {
+  0%,
+  100% {
+    transform: translateX(0) translateY(0);
+  }
+  50% {
+    transform: translateX(6px) translateY(6px);
+  }
+}
+
+@keyframes kcalioWorkoutPull {
+  0%,
+  100% {
+    transform: translateY(6px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes kcalioWorkoutCurl {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-52deg);
+  }
+}
+
+@keyframes kcalioWorkoutPlank {
+  0%,
+  100% {
+    transform: translateY(0) scaleY(1);
+  }
+  50% {
+    transform: translateY(-2px) scaleY(1.03);
+  }
+}
+
+@keyframes kcalioWorkoutCardioArmL {
+  0%,
+  100% {
+    transform: rotate(12deg);
+  }
+  50% {
+    transform: rotate(-68deg);
+  }
+}
+
+@keyframes kcalioWorkoutCardioArmR {
+  0%,
+  100% {
+    transform: rotate(-12deg);
+  }
+  50% {
+    transform: rotate(68deg);
+  }
+}
+
+@keyframes kcalioWorkoutCardioHop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes kcalioWorkoutFullBody {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  40% {
+    transform: translateY(10px) scaleY(0.88);
+  }
+  70% {
+    transform: translateY(-7px) scale(1.03);
+  }
+}
+
 .kcalio-float-badge {
   animation: kcalioFloatPulse 3s ease-in-out infinite;
 }
 
+.kcalio-card-enter {
+  animation: kcalioCardEnter 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.kcalio-core-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: kcalioPulseCore 2.4s ease-in-out infinite;
+}
+
+.kcalio-breathe {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: kcalioBreathe 3.8s ease-in-out infinite;
+}
+
+.kcalio-scan-beam {
+  animation: kcalioScanBeam 4.8s ease-in-out infinite;
+}
+
+.kcalio-anim-pushup {
+  animation: kcalioWorkoutPushup 1.5s ease-in-out infinite;
+}
+
+.kcalio-anim-press {
+  animation: kcalioWorkoutPressBar 1.6s ease-in-out infinite;
+}
+
+.kcalio-anim-squat {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: kcalioWorkoutSquat 1.7s ease-in-out infinite;
+}
+
+.kcalio-anim-lunge {
+  animation: kcalioWorkoutLunge 1.6s ease-in-out infinite;
+}
+
+.kcalio-anim-pull {
+  animation: kcalioWorkoutPull 1.6s ease-in-out infinite;
+}
+
+.kcalio-anim-curl {
+  transform-box: fill-box;
+  transform-origin: 4px 4px;
+  animation: kcalioWorkoutCurl 1.4s ease-in-out infinite;
+}
+
+.kcalio-anim-plank {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: kcalioWorkoutPlank 2.2s ease-in-out infinite;
+}
+
+.kcalio-anim-cardio-hop {
+  animation: kcalioWorkoutCardioHop 0.9s ease-in-out infinite;
+}
+
+.kcalio-anim-cardio-arm-l {
+  transform-box: fill-box;
+  transform-origin: top right;
+  animation: kcalioWorkoutCardioArmL 0.9s ease-in-out infinite;
+}
+
+.kcalio-anim-cardio-arm-r {
+  transform-box: fill-box;
+  transform-origin: top left;
+  animation: kcalioWorkoutCardioArmR 0.9s ease-in-out infinite;
+}
+
+.kcalio-anim-full-body {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: kcalioWorkoutFullBody 1.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .kcalio-float-badge {
-    animation: none;
+  .kcalio-float-badge,
+  .kcalio-card-enter,
+  .kcalio-core-pulse,
+  .kcalio-breathe,
+  .kcalio-scan-beam,
+  .kcalio-anim-pushup,
+  .kcalio-anim-press,
+  .kcalio-anim-squat,
+  .kcalio-anim-lunge,
+  .kcalio-anim-pull,
+  .kcalio-anim-curl,
+  .kcalio-anim-plank,
+  .kcalio-anim-cardio-hop,
+  .kcalio-anim-cardio-arm-l,
+  .kcalio-anim-cardio-arm-r,
+  .kcalio-anim-full-body {
+    animation: none !important;
   }
 }

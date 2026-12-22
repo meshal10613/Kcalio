@@ -312,11 +312,11 @@ export function DashboardCharts({ stats, isLoading }: DashboardChartsProps) {
               </div>
               <div>
                 <CardTitle className="text-base font-semibold">
-                  7-Day Calorie Intake Trend
+                  7-Day Calorie Intake &amp; Burn Trend
                 </CardTitle>
                 <CardDescription>
-                  Daily calorie totals compared against your {formatKcal(dailyGoal)}{" "}
-                  kcal target line
+                  Daily intake and workout burn compared against your{" "}
+                  {formatKcal(dailyGoal)} kcal target line
                 </CardDescription>
               </div>
             </div>
@@ -333,10 +333,14 @@ export function DashboardCharts({ stats, isLoading }: DashboardChartsProps) {
                 data={weeklyTrend}
                 margin={{ top: 10, right: 16, left: 0, bottom: 0 }}
               >
-                <defs>
+              <defs>
                   <linearGradient id="kcalTrendGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#10b981" stopOpacity={0.35} />
                     <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
+                  </linearGradient>
+                  <linearGradient id="burnedTrendGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#0ea5e9" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#0ea5e9" stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid
@@ -368,11 +372,20 @@ export function DashboardCharts({ stats, isLoading }: DashboardChartsProps) {
                 <Area
                   type="monotone"
                   dataKey="totalKcal"
-                  name="Total Calories"
+                  name="Intake Calories"
                   stroke="#10b981"
                   strokeWidth={2.5}
                   fill="url(#kcalTrendGrad)"
                   activeDot={{ r: 5 }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="burnedKcal"
+                  name="Workout Burned"
+                  stroke="#0ea5e9"
+                  strokeWidth={2}
+                  fill="url(#burnedTrendGrad)"
+                  activeDot={{ r: 4 }}
                 />
               </AreaChart>
             </ResponsiveContainer>

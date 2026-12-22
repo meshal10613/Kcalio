@@ -13,8 +13,11 @@ model User {
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
 
-  account   Account?
-  sessions  Session[]
-  foodItems FoodItem[]
-  mealLogs  MealLog[]
+  account          Account?
+  sessions         Session[]
+  foodItems        FoodItem[]
+  mealLogs         MealLog[]
+  bodyMetricLogs   BodyMetricLog[]
+  workoutExercises WorkoutExercise[]
+  workoutLogs      DailyWorkoutLog[]
 }

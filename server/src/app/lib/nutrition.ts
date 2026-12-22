@@ -8,6 +8,19 @@ export type MealPeriod = "MORNING" | "MIDDAY" | "AFTERNOON" | "EVENING" | "SNACK
 
 export type CookingStyle = "LIGHT_JHOL" | "STANDARD" | "RICH_BHUNA";
 
+export type WorkoutSplit =
+  | "CHEST_DAY"
+  | "BACK_DAY"
+  | "LEG_DAY"
+  | "SHOULDER_DAY"
+  | "ARM_DAY"
+  | "CORE_ABS"
+  | "FULL_BODY"
+  | "CARDIO_HIIT"
+  | "PUSH"
+  | "PULL"
+  | "CUSTOM";
+
 export const COOKING_STYLE_MULTIPLIER: Record<CookingStyle, number> = {
   LIGHT_JHOL: 0.88,
   STANDARD: 1.0,
@@ -85,6 +98,18 @@ export function calculateMealCalories(
   const safeKcal = Math.max(0, Number(kcalPer100g) || 0);
   const multiplier = COOKING_STYLE_MULTIPLIER[cookingStyle] ?? 1.0;
   return Math.round((safeGrams / 100) * safeKcal * multiplier);
+}
+
+export function calculateWorkoutCalories(
+  sets: number,
+  reps: number,
+  kcalPerSet: number
+): number {
+  const safeSets = Math.max(0, Number(sets) || 0);
+  const safeReps = Math.max(1, Number(reps) || 12);
+  const safeKcalPerSet = Math.max(0, Number(kcalPerSet) || 0);
+  const repVolumeMultiplier = Math.max(0.5, Math.min(2.5, safeReps / 12));
+  return Math.round(safeSets * safeKcalPerSet * repVolumeMultiplier);
 }
 
 export function isValidCalendarDate(dateString: string): boolean {

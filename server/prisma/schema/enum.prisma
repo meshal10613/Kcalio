@@ -27,3 +27,17 @@ enum CookingStyle {
   STANDARD
   RICH_BHUNA
 }
+
+enum WorkoutSplit {
+  CHEST_DAY
+  BACK_DAY
+  LEG_DAY
+  SHOULDER_DAY
+  ARM_DAY
+  CORE_ABS
+  FULL_BODY
+  CARDIO_HIIT
+  PUSH
+  PULL
+  CUSTOM
+}

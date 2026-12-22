@@ -5,6 +5,9 @@ import { sendPasswordChangedEmail } from "../../lib/email";
 import { BadRequestError, NotFoundError } from "../../lib/errors";
 import {
   calculateAge,
+  calculateBmi,
+  calculateBmr,
+  getTodayDateKey,
   parseCalendarDate,
   toDateKey,
   type Gender,
@@ -114,6 +117,41 @@ export class UsersService {
       select: USER_PUBLIC_SELECT,
     });
 
+    if (updated.height !== null && updated.weight !== null) {
+      const todayUtc = parseCalendarDate(getTodayDateKey());
+      const age = calculateAge(updated.dateOfBirth);
+      const bmi = calculateBmi(updated.weight, updated.height) ?? 0;
+      const bmr = calculateBmr({
+        weightKg: updated.weight,
+        heightCm: updated.height,
+        age,
+        gender: (updated.gender as Gender | null) ?? null,
+      });
+
+      await this.prisma.bodyMetricLog.upsert({
+        where: {
+          userId_date: {
+            userId,
+            date: todayUtc,
+          },
+        },
+        update: {
+          weight: updated.weight,
+          height: updated.height,
+          bmi,
+          bmr,
+        },
+        create: {
+          userId,
+          date: todayUtc,
+          weight: updated.weight,
+          height: updated.height,
+          bmi,
+          bmr,
+        },
+      });
+    }
+
     const dto = toUserProfileDTO(updated);
 
     await Promise.all([
@@ -123,6 +161,7 @@ export class UsersService {
         CACHE_TTL.USER_PROFILE_SECONDS
       ),
       this.cache.delByPrefix(cacheKeys.dashboardStatsPrefix(userId)),
+      this.cache.delByPrefix(cacheKeys.bodyMetricsPrefix(userId)),
     ]);
 
     return dto;

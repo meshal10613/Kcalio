@@ -12,3 +12,29 @@ export type MealPeriod =
   | "SNACK";
 
 export type CookingStyle = "LIGHT_JHOL" | "STANDARD" | "RICH_BHUNA";
+
+export type WorkoutSplit =
+  | "CHEST_DAY"
+  | "BACK_DAY"
+  | "LEG_DAY"
+  | "SHOULDER_DAY"
+  | "ARM_DAY"
+  | "CORE_ABS"
+  | "FULL_BODY"
+  | "CARDIO_HIIT"
+  | "PUSH"
+  | "PULL"
+  | "CUSTOM";
+
+export type WorkoutAnimationKey =
+  | "pushup"
+  | "press"
+  | "squat"
+  | "lunge"
+  | "pull"
+  | "curl"
+  | "plank"
+  | "cardio"
+  | "full_body";
+
+export type MetricRange = "7d" | "30d" | "90d" | "all";

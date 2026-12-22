@@ -9,7 +9,15 @@ import {
   PrismaClient,
   Role,
   UserStatus,
+  WorkoutSplit,
 } from "../generated/prisma/client";
+import {
+  calculateAge,
+  calculateBmi,
+  calculateBmr,
+  calculateWorkoutCalories,
+} from "../lib/nutrition";
+import { DEFAULT_STARTER_EXERCISES } from "../modules/workouts/workouts.constant";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -603,6 +611,145 @@ async function main() {
       data: sampleMeals.map((m) => ({
         userId: admin.id,
         ...m,
+      })),
+    });
+  }
+
+  for (const ex of DEFAULT_STARTER_EXERCISES) {
+    await prisma.workoutExercise.upsert({
+      where: {
+        userId_name: {
+          userId: admin.id,
+          name: ex.name,
+        },
+      },
+      update: {
+        split: ex.split as WorkoutSplit,
+        targetMuscle: ex.targetMuscle,
+        defaultSets: ex.defaultSets,
+        defaultReps: ex.defaultReps,
+        kcalPerSet: ex.kcalPerSet,
+        animationKey: ex.animationKey,
+      },
+      create: {
+        userId: admin.id,
+        name: ex.name,
+        split: ex.split as WorkoutSplit,
+        targetMuscle: ex.targetMuscle,
+        defaultSets: ex.defaultSets,
+        defaultReps: ex.defaultReps,
+        kcalPerSet: ex.kcalPerSet,
+        animationKey: ex.animationKey,
+      },
+    });
+  }
+
+  const now = new Date();
+  const startOfMetricDay = (offsetDays: number) =>
+    new Date(
+      Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        now.getUTCDate() + offsetDays,
+        12,
+        0,
+        0
+      )
+    );
+
+  const existingMetrics = await prisma.bodyMetricLog.count({
+    where: { userId: admin.id },
+  });
+
+  if (existingMetrics === 0) {
+    const adminAge = calculateAge(admin.dateOfBirth);
+    const weightTrajectory = [69.4, 69.1, 68.9, 68.6, 68.4, 68.2, 68.0];
+    await prisma.bodyMetricLog.createMany({
+      data: weightTrajectory.map((weightVal, idx) => {
+        const offset = idx - (weightTrajectory.length - 1);
+        const heightVal = 172;
+        return {
+          userId: admin.id,
+          date: startOfMetricDay(offset),
+          weight: weightVal,
+          height: heightVal,
+          bmi: calculateBmi(weightVal, heightVal) ?? 23.0,
+          bmr: calculateBmr({
+            weightKg: weightVal,
+            heightCm: heightVal,
+            age: adminAge,
+            gender: Gender.MAN,
+          }),
+          notes: offset === 0 ? "Morning weigh-in synced with goal" : null,
+        };
+      }),
+    });
+  }
+
+  const existingWorkouts = await prisma.dailyWorkoutLog.count({
+    where: { userId: admin.id },
+  });
+
+  if (existingWorkouts === 0) {
+    const sampleWorkouts = [
+      {
+        date: startOfMetricDay(0),
+        split: WorkoutSplit.CHEST_DAY,
+        exerciseName: "Standard Push-Ups",
+        targetMuscle: "Chest, Front Delts & Triceps",
+        sets: 4,
+        reps: 15,
+        kcalPerSet: 16,
+        caloriesBurned: calculateWorkoutCalories(4, 15, 16),
+        completed: true,
+        completedAt: startOfMetricDay(0),
+        animationKey: "pushup",
+      },
+      {
+        date: startOfMetricDay(0),
+        split: WorkoutSplit.CHEST_DAY,
+        exerciseName: "Incline Dumbbell Press",
+        targetMuscle: "Upper Chest & Shoulders",
+        sets: 4,
+        reps: 12,
+        kcalPerSet: 22,
+        caloriesBurned: calculateWorkoutCalories(4, 12, 22),
+        completed: true,
+        completedAt: startOfMetricDay(0),
+        animationKey: "press",
+      },
+      {
+        date: startOfMetricDay(0),
+        split: WorkoutSplit.CORE_ABS,
+        exerciseName: "Forearm Core Plank Hold",
+        targetMuscle: "Transverse Abs & Lower Back",
+        sets: 3,
+        reps: 45,
+        kcalPerSet: 14,
+        caloriesBurned: calculateWorkoutCalories(3, 45, 14),
+        completed: false,
+        completedAt: null,
+        animationKey: "plank",
+      },
+      {
+        date: startOfMetricDay(-1),
+        split: WorkoutSplit.LEG_DAY,
+        exerciseName: "Bodyweight & Barbell Squats",
+        targetMuscle: "Quads, Glutes & Hamstrings",
+        sets: 4,
+        reps: 12,
+        kcalPerSet: 28,
+        caloriesBurned: calculateWorkoutCalories(4, 12, 28),
+        completed: true,
+        completedAt: startOfMetricDay(-1),
+        animationKey: "squat",
+      },
+    ];
+
+    await prisma.dailyWorkoutLog.createMany({
+      data: sampleWorkouts.map((w) => ({
+        userId: admin.id,
+        ...w,
       })),
     });
   }
