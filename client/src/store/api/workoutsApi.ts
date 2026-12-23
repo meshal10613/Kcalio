@@ -75,7 +75,7 @@ export const workoutsApi = baseApi.injectEndpoints({
         method: "POST",
         body,
       }),
-      invalidatesTags: ["WorkoutLogs", "DashboardStats"],
+      invalidatesTags: ["WorkoutLogs", "DashboardStats", "UserProfile"],
     }),
     addSplitRoutineToDay: builder.mutation<
       { addedCount: number; skippedCount: number; logs: WorkoutLog[] },
@@ -86,7 +86,7 @@ export const workoutsApi = baseApi.injectEndpoints({
         method: "POST",
         body,
       }),
-      invalidatesTags: ["WorkoutLogs", "DashboardStats"],
+      invalidatesTags: ["WorkoutLogs", "DashboardStats", "UserProfile"],
     }),
     updateWorkoutLog: builder.mutation<
       { log: WorkoutLog },
@@ -137,14 +137,14 @@ export const workoutsApi = baseApi.injectEndpoints({
           }
         }
       },
-      invalidatesTags: ["WorkoutLogs", "DashboardStats"],
+      invalidatesTags: ["WorkoutLogs", "DashboardStats", "UserProfile"],
     }),
     deleteWorkoutLog: builder.mutation<{ deleted: boolean; id: string }, string>({
       query: (id) => ({
         url: `/workouts/logs/${id}`,
         method: "DELETE",
       }),
-      invalidatesTags: ["WorkoutLogs", "DashboardStats"],
+      invalidatesTags: ["WorkoutLogs", "DashboardStats", "UserProfile"],
     }),
     getWeeklySchedule: builder.query<{ days: WeeklyScheduleDay[] }, void>({
       query: () => "/workouts/schedule",

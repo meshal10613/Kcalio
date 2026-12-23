@@ -15,7 +15,7 @@ async function fetchPublicProfile(
 ): Promise<PublicUserProfile | null> {
   try {
     const res = await fetch(
-      `${getInternalApiBaseUrl()}/users/public/${encodeURIComponent(username)}`,
+      `${getInternalApiBaseUrl()}/api/v1/users/public/${encodeURIComponent(username)}`,
       { cache: "no-store" }
     );
     if (!res.ok) return null;

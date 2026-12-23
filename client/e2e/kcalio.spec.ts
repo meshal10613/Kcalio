@@ -121,8 +121,8 @@ test.describe("Kcalio End-to-End Flows", () => {
 
       await expect(lunchSlot.getByText(uniqueName).first()).toBeVisible();
     } finally {
-      await userContext.request.post(`${API_URL}/api/auth/logout`).catch(() => undefined);
-      await adminContext.request.post(`${API_URL}/api/auth/logout`).catch(() => undefined);
+      await userContext.request.post(`${API_URL}/api/v1/auth/logout`).catch(() => undefined);
+      await adminContext.request.post(`${API_URL}/api/v1/auth/logout`).catch(() => undefined);
       await userContext.close();
       await adminContext.close();
     }
@@ -189,8 +189,8 @@ test.describe("Kcalio End-to-End Flows", () => {
       await expect(userPage.getByText(rejectedName, { exact: true })).toBeVisible();
       await expect(userPage.getByText(new RegExp(`Reason: ${rejectionReason}`, "i"))).toBeVisible();
     } finally {
-      await userContext.request.post(`${API_URL}/api/auth/logout`).catch(() => undefined);
-      await adminContext.request.post(`${API_URL}/api/auth/logout`).catch(() => undefined);
+      await userContext.request.post(`${API_URL}/api/v1/auth/logout`).catch(() => undefined);
+      await adminContext.request.post(`${API_URL}/api/v1/auth/logout`).catch(() => undefined);
       await userContext.close();
       await adminContext.close();
     }
@@ -210,15 +210,15 @@ test.describe("Kcalio End-to-End Flows", () => {
       expect(new URL(page.url()).pathname).not.toBe("/dashboard/admin");
 
       // Direct admin API calls return 403 Forbidden
-      const usersRes = await page.request.get(`${API_URL}/api/users`);
+      const usersRes = await page.request.get(`${API_URL}/api/v1/users`);
       expect(usersRes.status()).toBe(403);
 
-      const adminFoodsRes = await page.request.post(`${API_URL}/api/admin/foods`, {
+      const adminFoodsRes = await page.request.post(`${API_URL}/api/v1/admin/foods`, {
         data: { name: "Unauthorized" },
       });
       expect(adminFoodsRes.status()).toBe(403);
 
-      const adminReqsRes = await page.request.get(`${API_URL}/api/admin/food-requests`);
+      const adminReqsRes = await page.request.get(`${API_URL}/api/v1/admin/food-requests`);
       expect(adminReqsRes.status()).toBe(403);
     } finally {
       await userContext.close();
@@ -248,13 +248,14 @@ test.describe("Kcalio End-to-End Flows", () => {
         return Boolean(v && !v.paused && v.currentSrc);
       });
 
-      // Add the first catalog exercise to today's checklist
+      // Add the first catalog exercise to today's checklist via custom sets/reps modal
       const firstCard = page
         .locator("div.rounded-2xl")
         .filter({ has: page.locator("video") })
         .filter({ has: page.getByRole("button", { name: /^Add$/i }) })
         .first();
       await firstCard.getByRole("button", { name: /^Add$/i }).click();
+      await page.getByRole("button", { name: /Add to Daily Schedule/i }).click();
 
       // Check off the newly added exercise in Today's Active Checklist
       const checkBtn = page
@@ -286,7 +287,7 @@ test.describe("Kcalio End-to-End Flows", () => {
       await loginThroughUi(page, USER_EMAIL, USER_PASSWORD);
 
       // Fetch a valid catalog food item
-      const foodsRes = await page.request.get(`${API_URL}/api/foods`);
+      const foodsRes = await page.request.get(`${API_URL}/api/v1/foods`);
       expect(foodsRes.ok()).toBe(true);
       const foodsJson = (await foodsRes.json()) as {
         foods: Array<{ id: string; name: string }>;
@@ -295,7 +296,7 @@ test.describe("Kcalio End-to-End Flows", () => {
       expect(food).toBeTruthy();
 
       // 2026-12-23T01:00:00+06:00 == 2026-12-22T19:00:00Z (previous UTC day, but Dec 23 01:00 in Asia/Dhaka!)
-      const mealRes = await page.request.post(`${API_URL}/api/meals`, {
+      const mealRes = await page.request.post(`${API_URL}/api/v1/meals`, {
         data: {
           foodItemId: food.id,
           grams: 150,
@@ -324,7 +325,7 @@ test.describe("Kcalio End-to-End Flows", () => {
         .first();
       await expect(midnightSlot.getByText(food.name).first()).toBeVisible();
     } finally {
-      await userContext.request.post(`${API_URL}/api/auth/logout`).catch(() => undefined);
+      await userContext.request.post(`${API_URL}/api/v1/auth/logout`).catch(() => undefined);
       await userContext.close();
     }
   });
@@ -341,8 +342,8 @@ test.describe("Kcalio End-to-End Flows", () => {
 
       // Trigger two concurrent refresh rotations from both tabs
       const [res1, res2] = await Promise.all([
-        tab1.request.post(`${API_URL}/api/auth/refresh`),
-        tab2.request.post(`${API_URL}/api/auth/refresh`),
+        tab1.request.post(`${API_URL}/api/v1/auth/refresh`),
+        tab2.request.post(`${API_URL}/api/v1/auth/refresh`),
       ]);
       expect(res1.status()).toBe(200);
       expect(res2.status()).toBe(200);

@@ -101,7 +101,7 @@ pnpm dev
 ```
 
 - API server: `http://localhost:4000`
-- Health endpoint: `http://localhost:4000/api/health`
+- Health endpoint: `http://localhost:4000/api/v1/health`
 - Interactive Swagger UI: `http://localhost:4000/docs`
 
 ### 3. Install and Run `client/`

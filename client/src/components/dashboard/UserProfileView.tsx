@@ -73,6 +73,17 @@ const CALORIE_GOAL_PRESETS = [
   { label: "Surplus (2,800)", value: 2800 },
 ];
 
+const TIMEZONE_OPTIONS = [
+  "Asia/Dhaka",
+  "UTC",
+  "Asia/Kolkata",
+  "Asia/Singapore",
+  "Asia/Dubai",
+  "Europe/London",
+  "America/New_York",
+  "America/Los_Angeles",
+];
+
 function ProfileEditorForm({ user }: { user: UserProfile }) {
   const isAdmin = user.role === "ADMIN";
   const [name, setName] = useState(user.name);
@@ -82,6 +93,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
   const [isProfilePublic, setIsProfilePublic] = useState(
     isAdmin ? false : Boolean(user.isProfilePublic ?? true)
   );
+  const [timezone, setTimezone] = useState(user.timezone || "Asia/Dhaka");
   const [dailyCalorieGoal, setDailyCalorieGoal] = useState(
     user.dailyCalorieGoal,
   );
@@ -146,6 +158,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
           ? null
           : username.trim(),
       isProfilePublic: isAdmin ? false : isProfilePublic,
+      timezone,
       dailyCalorieGoal,
       phoneNumber,
       dateOfBirth,
@@ -228,12 +241,14 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                 )}
               </div>
             )}
-            <Button asChild type="button" size="sm" variant="outline">
-              <Link href="/onboarding" className="gap-1.5">
-                <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
-                Calorie &amp; BMI Wizard
-              </Link>
-            </Button>
+            {!isAdmin && (
+              <Button asChild type="button" size="sm" variant="outline">
+                <Link href="/onboarding" className="gap-1.5">
+                  <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
+                  Calorie &amp; BMI Wizard
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
       </CardHeader>
@@ -326,7 +341,25 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
               />
             </div>
 
-            <fieldset className="space-y-1.5">
+            {!isAdmin && (
+              <>
+                <div className="space-y-1.5">
+                  <Label htmlFor="profile-timezone">Timezone</Label>
+                  <Select value={timezone} onValueChange={setTimezone}>
+                    <SelectTrigger id="profile-timezone" className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {TIMEZONE_OPTIONS.map((tz) => (
+                        <SelectItem key={tz} value={tz}>
+                          {tz}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <fieldset className="space-y-1.5">
               <legend className="text-sm leading-none font-medium">
                 Gender
               </legend>
@@ -410,7 +443,31 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                 className="h-9 font-mono"
               />
             </div>
+              </>
+            )}
           </div>
+
+          {!isAdmin && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 px-4 py-3">
+              <div>
+                <p className="text-sm font-medium text-foreground">
+                  Public Profile Sharing
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Allow anyone with your /u/{username || "username"} link to view your streaks and badges.
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant={isProfilePublic ? "default" : "outline"}
+                onClick={() => setIsProfilePublic((prev) => !prev)}
+                className="rounded-full"
+              >
+                {isProfilePublic ? "Public (Enabled)" : "Private (Hidden)"}
+              </Button>
+            </div>
+          )}
 
           {isAdmin ? (
             <div className="rounded-xl border border-border/70 bg-muted/20 p-4 text-xs text-muted-foreground">
@@ -426,50 +483,52 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
             </div>
           )}
 
-          <div className="space-y-2 rounded-xl border border-border/70 bg-muted/30 p-4">
-            <div className="flex items-center justify-between">
-              <Label
-                htmlFor="profile-goal"
-                className="flex items-center gap-1.5"
-              >
-                <Target className="size-4 text-primary" aria-hidden="true" />
-                Daily Calorie Goal (kcal)
-              </Label>
-              <span className="font-mono text-sm font-bold text-primary">
-                {dailyCalorieGoal.toLocaleString("en-US")} kcal
-              </span>
-            </div>
-
-            <Input
-              id="profile-goal"
-              type="number"
-              min={800}
-              max={8000}
-              step={50}
-              required
-              value={dailyCalorieGoal}
-              onChange={(e) =>
-                setDailyCalorieGoal(Math.max(800, Number(e.target.value) || 0))
-              }
-              className="h-9 font-mono"
-            />
-
-            <div className="flex flex-wrap gap-2 pt-1">
-              {CALORIE_GOAL_PRESETS.map((preset) => (
-                <Button
-                  key={preset.value}
-                  type="button"
-                  size="xs"
-                  variant={
-                    dailyCalorieGoal === preset.value ? "default" : "outline"
-                  }
-                  onClick={() => setDailyCalorieGoal(preset.value)}
+          {!isAdmin && (
+            <div className="space-y-2 rounded-xl border border-border/70 bg-muted/30 p-4">
+              <div className="flex items-center justify-between">
+                <Label
+                  htmlFor="profile-goal"
+                  className="flex items-center gap-1.5"
                 >
-                  {preset.label}
-                </Button>
-              ))}
+                  <Target className="size-4 text-primary" aria-hidden="true" />
+                  Daily Calorie Goal (kcal)
+                </Label>
+                <span className="font-mono text-sm font-bold text-primary">
+                  {dailyCalorieGoal.toLocaleString("en-US")} kcal
+                </span>
+              </div>
+
+              <Input
+                id="profile-goal"
+                type="number"
+                min={800}
+                max={8000}
+                step={50}
+                required
+                value={dailyCalorieGoal}
+                onChange={(e) =>
+                  setDailyCalorieGoal(Math.max(800, Number(e.target.value) || 0))
+                }
+                className="h-9 font-mono"
+              />
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                {CALORIE_GOAL_PRESETS.map((preset) => (
+                  <Button
+                    key={preset.value}
+                    type="button"
+                    size="xs"
+                    variant={
+                      dailyCalorieGoal === preset.value ? "default" : "outline"
+                    }
+                    onClick={() => setDailyCalorieGoal(preset.value)}
+                  >
+                    {preset.label}
+                  </Button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </CardContent>
 
         <CardFooter className="border-t border-border/60 pt-4">

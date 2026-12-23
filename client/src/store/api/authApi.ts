@@ -72,6 +72,7 @@ export interface UpdateProfileRequest {
   name: string;
   username?: string | null;
   isProfilePublic?: boolean;
+  timezone?: string;
   dailyCalorieGoal: number;
   phoneNumber?: string | null;
   dateOfBirth?: string | null;

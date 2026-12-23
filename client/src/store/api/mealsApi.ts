@@ -81,7 +81,7 @@ export const mealsApi = baseApi.injectEndpoints({
         method: "POST",
         body,
       }),
-      invalidatesTags: ["Meals", "DashboardStats"],
+      invalidatesTags: ["Meals", "DashboardStats", "UserProfile"],
     }),
 
     updateMeal: builder.mutation<{ meal: MealLogDTO }, UpdateMealPayload>({
@@ -90,7 +90,7 @@ export const mealsApi = baseApi.injectEndpoints({
         method: "PATCH",
         body,
       }),
-      invalidatesTags: ["Meals", "DashboardStats"],
+      invalidatesTags: ["Meals", "DashboardStats", "UserProfile"],
     }),
 
     deleteMeal: builder.mutation<{ deleted: boolean; id: string }, string>({
@@ -122,7 +122,7 @@ export const mealsApi = baseApi.injectEndpoints({
           }
         }
       },
-      invalidatesTags: ["Meals", "DashboardStats"],
+      invalidatesTags: ["Meals", "DashboardStats", "UserProfile"],
     }),
 
     getFoods: builder.query<

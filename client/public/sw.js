@@ -29,7 +29,7 @@ self.addEventListener("push", (event) => {
   const notifyPromise = self.registration.showNotification(payload.title, {
     body: payload.body,
     icon: "/logo/l.webp",
-    badge: "/logo/l.webp",
+    badge: "/logo/favicon-48.png",
     data: {
       url: payload.url || "/dashboard",
       type: payload.type,

@@ -170,7 +170,7 @@ async function refreshWithCookie(
     const headers: Record<string, string> = { ...ipHeaders, cookie: cookieHeader };
     if (userAgent) headers["user-agent"] = userAgent;
 
-    const res = await fetch(`${getInternalApiBaseUrl()}/api/auth/refresh`, {
+    const res = await fetch(`${getInternalApiBaseUrl()}/api/v1/auth/refresh`, {
       method: "POST",
       headers,
       cache: "no-store",
@@ -277,6 +277,17 @@ export async function proxy(request: NextRequest) {
       (pathname.startsWith("/admin-dashboard") ||
         pathname.startsWith("/dashboard/admin")) &&
       claims.role !== "ADMIN"
+    ) {
+      const response = NextResponse.redirect(new URL("/dashboard", request.url));
+      applySetCookies(response, refreshedSetCookies);
+      return response;
+    }
+
+    if (
+      (pathname.startsWith("/dashboard/body") ||
+        pathname.startsWith("/dashboard/workouts") ||
+        pathname.startsWith("/onboarding")) &&
+      claims.role === "ADMIN"
     ) {
       const response = NextResponse.redirect(new URL("/dashboard", request.url));
       applySetCookies(response, refreshedSetCookies);

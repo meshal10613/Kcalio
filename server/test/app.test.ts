@@ -1396,7 +1396,7 @@ describe("Fastify API integration", () => {
       logger: false,
     });
 
-    const res = await app.inject({ method: "GET", url: "/api/health" });
+    const res = await app.inject({ method: "GET", url: "/api/v1/health" });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({
       status: "ok",
@@ -1424,7 +1424,7 @@ describe("Fastify API integration", () => {
 
     const registerRes = await app.inject({
       method: "POST",
-      url: "/api/auth/register",
+      url: "/api/v1/auth/register",
       payload: {
         name: "Nadia Rahman",
         email: "nadia@kcalio.local",
@@ -1440,7 +1440,7 @@ describe("Fastify API integration", () => {
     // Logging in while PENDING triggers OTP_REQUIRED and sends fresh OTP
     const pendingLoginRes = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: {
         email: "nadia@kcalio.local",
         password: "NewPassword123!",
@@ -1455,7 +1455,7 @@ describe("Fastify API integration", () => {
     // Verify OTP activates user and flags needsOnboarding=true cleanly
     const verifyRes = await app.inject({
       method: "POST",
-      url: "/api/auth/verify-otp",
+      url: "/api/v1/auth/verify-otp",
       payload: {
         email: "nadia@kcalio.local",
         otp: pendingBody.devPreviewOtp,
@@ -1487,7 +1487,7 @@ describe("Fastify API integration", () => {
     for (let i = 0; i < 3; i += 1) {
       const loginRes = await app.inject({
         method: "POST",
-        url: "/api/auth/login",
+        url: "/api/v1/auth/login",
         payload: { email: "user@kcalio.local", password: "SecretPass123!" },
       });
       expect(loginRes.statusCode).toBe(200);
@@ -1498,7 +1498,7 @@ describe("Fastify API integration", () => {
     // 4th login without forceReplaceSessions -> 409 SESSION_LIMIT_REACHED
     const fourthBlocked = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: { email: "user@kcalio.local", password: "SecretPass123!" },
     });
     expect(fourthBlocked.statusCode).toBe(409);
@@ -1512,7 +1512,7 @@ describe("Fastify API integration", () => {
     // Retry with forceReplaceSessions: true -> deletes old 3 sessions, logs in with 1 new session
     const forceLogin = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: {
         email: "user@kcalio.local",
         password: "SecretPass123!",
@@ -1525,7 +1525,7 @@ describe("Fastify API integration", () => {
     // Old access token rejected via Redis revokedBefore
     const staleRes = await app.inject({
       method: "GET",
-      url: "/api/users/profile",
+      url: "/api/v1/users/profile",
       cookies: { access_token: tokens[0]! },
     });
     expect(staleRes.statusCode).toBe(401);
@@ -1533,7 +1533,7 @@ describe("Fastify API integration", () => {
     const freshToken = forceLogin.cookies.find((c) => c.name === "access_token")!.value;
     const freshRes = await app.inject({
       method: "GET",
-      url: "/api/users/profile",
+      url: "/api/v1/users/profile",
       cookies: { access_token: freshToken },
     });
     expect(freshRes.statusCode).toBe(200);
@@ -1555,7 +1555,7 @@ describe("Fastify API integration", () => {
 
     const userLogin = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: { email: "user@kcalio.local", password: "SecretPass123!" },
     });
     const userAccess = userLogin.cookies.find((c) => c.name === "access_token")!.value;
@@ -1563,14 +1563,14 @@ describe("Fastify API integration", () => {
     // Non-admin rejected from admin list endpoint
     const forbiddenList = await app.inject({
       method: "GET",
-      url: "/api/users",
+      url: "/api/v1/users",
       cookies: { access_token: userAccess },
     });
     expect(forbiddenList.statusCode).toBe(403);
 
     const adminLogin = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: { email: "admin@kcalio.local", password: "SecretPass123!" },
     });
     const adminAccess = adminLogin.cookies.find((c) => c.name === "access_token")!.value;
@@ -1578,7 +1578,7 @@ describe("Fastify API integration", () => {
     // Admin blocks regular user -> deletes regular user's sessions
     const blockRes = await app.inject({
       method: "PATCH",
-      url: "/api/users/11111111-1111-4111-8111-111111111111/status",
+      url: "/api/v1/users/11111111-1111-4111-8111-111111111111/status",
       cookies: { access_token: adminAccess },
       payload: { status: "BLOCKED" },
     });
@@ -1591,14 +1591,14 @@ describe("Fastify API integration", () => {
     // User's old access token is revoked and login fails with ACCOUNT_BLOCKED
     const oldTokenCheck = await app.inject({
       method: "GET",
-      url: "/api/users/profile",
+      url: "/api/v1/users/profile",
       cookies: { access_token: userAccess },
     });
     expect(oldTokenCheck.statusCode).toBe(401);
 
     const blockedLogin = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: { email: "user@kcalio.local", password: "SecretPass123!" },
     });
     expect(blockedLogin.statusCode).toBe(403);
@@ -1607,7 +1607,7 @@ describe("Fastify API integration", () => {
     // Admin sets user back to PENDING -> user must verify OTP to log in
     const setPending = await app.inject({
       method: "PATCH",
-      url: "/api/users/11111111-1111-4111-8111-111111111111/status",
+      url: "/api/v1/users/11111111-1111-4111-8111-111111111111/status",
       cookies: { access_token: adminAccess },
       payload: { status: "PENDING" },
     });
@@ -1615,7 +1615,7 @@ describe("Fastify API integration", () => {
 
     const pendingLogin = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: { email: "user@kcalio.local", password: "SecretPass123!" },
     });
     expect(pendingLogin.statusCode).toBe(403);
@@ -1637,7 +1637,7 @@ describe("Fastify API integration", () => {
       logger: false,
     });
 
-    const profileRes = await app.inject({ method: "GET", url: "/api/users/profile" });
+    const profileRes = await app.inject({ method: "GET", url: "/api/v1/users/profile" });
     expect(profileRes.statusCode).toBe(401);
 
     const { token: refreshToken } = await signRefreshToken({
@@ -1646,7 +1646,7 @@ describe("Fastify API integration", () => {
     });
     const confusedRes = await app.inject({
       method: "GET",
-      url: "/api/users/profile",
+      url: "/api/v1/users/profile",
       cookies: { access_token: refreshToken },
     });
     expect(confusedRes.statusCode).toBe(401);
@@ -1668,7 +1668,7 @@ describe("Fastify API integration", () => {
 
     const loginRes = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: {
         email: "user@kcalio.local",
         password: "SecretPass123!",
@@ -1700,7 +1700,7 @@ describe("Fastify API integration", () => {
 
     const refreshRes = await app.inject({
       method: "POST",
-      url: "/api/auth/refresh",
+      url: "/api/v1/auth/refresh",
       cookies: { refresh_token: refreshCookie },
     });
     expect(refreshRes.statusCode).toBe(200);
@@ -1709,7 +1709,7 @@ describe("Fastify API integration", () => {
 
     const logoutRes = await app.inject({
       method: "POST",
-      url: "/api/auth/logout",
+      url: "/api/v1/auth/logout",
       cookies: {
         access_token: accessCookie,
         refresh_token: rotatedRefresh,
@@ -1719,7 +1719,7 @@ describe("Fastify API integration", () => {
 
     const postLogoutProfileRes = await app.inject({
       method: "GET",
-      url: "/api/users/profile",
+      url: "/api/v1/users/profile",
       cookies: { access_token: accessCookie },
     });
     expect(postLogoutProfileRes.statusCode).toBe(401);
@@ -1741,21 +1741,21 @@ describe("Fastify API integration", () => {
 
     const loginRes = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: { email: "user@kcalio.local", password: "SecretPass123!" },
     });
     const accessCookie = loginRes.cookies.find((c) => c.name === "access_token")!.value;
 
     const stats1 = await app.inject({
       method: "GET",
-      url: "/api/dashboard/stats?date=2026-12-22",
+      url: "/api/v1/dashboard/stats?date=2026-12-22",
       cookies: { access_token: accessCookie },
     });
     expect(stats1.statusCode).toBe(200);
 
     const stats2 = await app.inject({
       method: "GET",
-      url: "/api/dashboard/stats?date=2026-12-22",
+      url: "/api/v1/dashboard/stats?date=2026-12-22",
       cookies: { access_token: accessCookie },
     });
     expect(stats2.statusCode).toBe(200);
@@ -1763,7 +1763,7 @@ describe("Fastify API integration", () => {
 
     const createMealRes = await app.inject({
       method: "POST",
-      url: "/api/meals",
+      url: "/api/v1/meals",
       cookies: { access_token: accessCookie },
       payload: {
         date: "2026-12-22",
@@ -1778,7 +1778,7 @@ describe("Fastify API integration", () => {
 
     const stats3 = await app.inject({
       method: "GET",
-      url: "/api/dashboard/stats?date=2026-12-22",
+      url: "/api/v1/dashboard/stats?date=2026-12-22",
       cookies: { access_token: accessCookie },
     });
     expect(stats3.statusCode).toBe(200);
@@ -1802,10 +1802,10 @@ describe("Fastify API integration", () => {
     await app.ready();
     const spec = app.swagger() as { paths?: Record<string, unknown> };
     expect(spec.paths).toBeDefined();
-    expect(spec.paths?.["/api/health"]).toBeDefined();
-    expect(spec.paths?.["/api/auth/register"]).toBeDefined();
-    expect(spec.paths?.["/api/auth/verify-otp"]).toBeDefined();
-    expect(spec.paths?.["/api/users/"]).toBeDefined();
+    expect(spec.paths?.["/api/v1/health"]).toBeDefined();
+    expect(spec.paths?.["/api/v1/auth/register"]).toBeDefined();
+    expect(spec.paths?.["/api/v1/auth/verify-otp"]).toBeDefined();
+    expect(spec.paths?.["/api/v1/users/"]).toBeDefined();
 
     await app.close();
   });
@@ -1825,7 +1825,7 @@ describe("Fastify API integration", () => {
     // Register a new user -> gets OTP
     const regRes = await app.inject({
       method: "POST",
-      url: "/api/auth/register",
+      url: "/api/v1/auth/register",
       payload: {
         name: "Lockout Test",
         email: "lockout@kcalio.local",
@@ -1840,7 +1840,7 @@ describe("Fastify API integration", () => {
     for (let i = 0; i < 4; i += 1) {
       const badTry = await app.inject({
         method: "POST",
-        url: "/api/auth/verify-otp",
+        url: "/api/v1/auth/verify-otp",
         payload: { email: "lockout@kcalio.local", otp: "000000" },
       });
       expect(badTry.statusCode).toBe(400);
@@ -1848,7 +1848,7 @@ describe("Fastify API integration", () => {
 
     const fifthBadTry = await app.inject({
       method: "POST",
-      url: "/api/auth/verify-otp",
+      url: "/api/v1/auth/verify-otp",
       payload: { email: "lockout@kcalio.local", otp: "000000" },
     });
     expect(fifthBadTry.statusCode).toBe(400);
@@ -1857,7 +1857,7 @@ describe("Fastify API integration", () => {
     // Even the original valid OTP is now invalidated
     const validAfterLockout = await app.inject({
       method: "POST",
-      url: "/api/auth/verify-otp",
+      url: "/api/v1/auth/verify-otp",
       payload: { email: "lockout@kcalio.local", otp: validOtp },
     });
     expect(validAfterLockout.statusCode).toBe(400);
@@ -1865,7 +1865,7 @@ describe("Fastify API integration", () => {
     // Block user@kcalio.local directly in DB without Redis revokedBefore entry (simulating Redis outage)
     const loginRes = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: { email: "user@kcalio.local", password: "SecretPass123!" },
     });
     const activeToken = loginRes.cookies.find((c) => c.name === "access_token")!.value;
@@ -1873,7 +1873,7 @@ describe("Fastify API integration", () => {
 
     const blockedApiRes = await app.inject({
       method: "GET",
-      url: "/api/users/profile",
+      url: "/api/v1/users/profile",
       cookies: { access_token: activeToken },
     });
     expect(blockedApiRes.statusCode).toBe(403);
@@ -1882,7 +1882,7 @@ describe("Fastify API integration", () => {
     // Unauthenticated send-otp must NOT reveal BLOCKED status
     const enumCheck = await app.inject({
       method: "POST",
-      url: "/api/auth/send-otp",
+      url: "/api/v1/auth/send-otp",
       payload: { email: "user@kcalio.local" },
     });
     expect(enumCheck.statusCode).toBe(200);
@@ -1892,7 +1892,7 @@ describe("Fastify API integration", () => {
     users.get("11111111-1111-4111-8111-111111111111")!.status = "ACTIVE";
     const badDate = await app.inject({
       method: "POST",
-      url: "/api/meals",
+      url: "/api/v1/meals",
       cookies: { access_token: activeToken },
       payload: {
         date: "2026-02-31",
@@ -1906,21 +1906,21 @@ describe("Fastify API integration", () => {
 
     const badParamId = await app.inject({
       method: "DELETE",
-      url: "/api/meals/not-a-uuid",
+      url: "/api/v1/meals/not-a-uuid",
       cookies: { access_token: activeToken },
     });
     expect(badParamId.statusCode).toBe(400);
 
     const badRange = await app.inject({
       method: "GET",
-      url: "/api/meals?from=2026-12-22&to=2026-01-01",
+      url: "/api/v1/meals?from=2026-12-22&to=2026-01-01",
       cookies: { access_token: activeToken },
     });
     expect(badRange.statusCode).toBe(400);
 
     const evilCors = await app.inject({
       method: "GET",
-      url: "/api/health",
+      url: "/api/v1/health",
       headers: { origin: "https://evil-attacker.example" },
     });
     expect(evilCors.headers["access-control-allow-origin"]).toBeUndefined();
@@ -1936,7 +1936,7 @@ describe("Fastify API integration", () => {
     for (const weak of weakPasswords) {
       const regWeak = await app.inject({
         method: "POST",
-        url: "/api/auth/register",
+        url: "/api/v1/auth/register",
         payload: {
           name: "Weak Pass User",
           email: "weak@kcalio.local",
@@ -1948,7 +1948,7 @@ describe("Fastify API integration", () => {
 
       const volWeak = await app.inject({
         method: "POST",
-        url: "/api/users/change-password-voluntary",
+        url: "/api/v1/users/change-password-voluntary",
         cookies: { access_token: activeToken },
         payload: {
           currentPassword: "SecretPass123!",
@@ -1976,7 +1976,7 @@ describe("Fastify API integration", () => {
 
     const loginRes = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: { email: "user@kcalio.local", password: "SecretPass123!" },
     });
     expect(loginRes.statusCode).toBe(200);
@@ -1987,7 +1987,7 @@ describe("Fastify API integration", () => {
     // Log daily weight and height for today
     const upsertRes = await app.inject({
       method: "PUT",
-      url: "/api/metrics",
+      url: "/api/v1/metrics",
       cookies: { access_token: accessCookie.value },
       payload: {
         date: todayKey,
@@ -2006,7 +2006,7 @@ describe("Fastify API integration", () => {
     // Fetch history range
     const historyRes = await app.inject({
       method: "GET",
-      url: "/api/metrics?range=30d",
+      url: "/api/v1/metrics?range=30d",
       cookies: { access_token: accessCookie.value },
     });
     expect(historyRes.statusCode).toBe(200);
@@ -2016,7 +2016,7 @@ describe("Fastify API integration", () => {
     // Starter workout exercises provision automatically and allow custom split creation
     const starterRes = await app.inject({
       method: "GET",
-      url: "/api/workouts/exercises",
+      url: "/api/v1/workouts/exercises",
       cookies: { access_token: accessCookie.value },
     });
     expect(starterRes.statusCode).toBe(200);
@@ -2025,7 +2025,7 @@ describe("Fastify API integration", () => {
     // Normal users cannot add custom workout exercises (catalog-only)
     const customExRes = await app.inject({
       method: "POST",
-      url: "/api/workouts/exercises",
+      url: "/api/v1/workouts/exercises",
       cookies: { access_token: accessCookie.value },
       payload: {
         name: "Cable Chest Fly",
@@ -2043,7 +2043,7 @@ describe("Fastify API integration", () => {
     // Add full CHEST_DAY split routine to today
     const splitRes = await app.inject({
       method: "POST",
-      url: "/api/workouts/logs/add-split",
+      url: "/api/v1/workouts/logs/add-split",
       cookies: { access_token: accessCookie.value },
       payload: { date: todayKey, split: "CHEST_DAY" },
     });
@@ -2055,7 +2055,7 @@ describe("Fastify API integration", () => {
     // Toggle checkmark on first workout log -> completed: true
     const toggleRes = await app.inject({
       method: "PATCH",
-      url: `/api/workouts/logs/${addedLogs[0]!.id}`,
+      url: `/api/v1/workouts/logs/${addedLogs[0]!.id}`,
       cookies: { access_token: accessCookie.value },
       payload: { completed: true },
     });
@@ -2065,7 +2065,7 @@ describe("Fastify API integration", () => {
     // Dashboard stats reflects completed workout calorie burn and net calories
     const statsRes = await app.inject({
       method: "GET",
-      url: `/api/dashboard/stats?date=${todayKey}`,
+      url: `/api/v1/dashboard/stats?date=${todayKey}`,
       cookies: { access_token: accessCookie.value },
     });
     expect(statsRes.statusCode).toBe(200);
@@ -2093,7 +2093,7 @@ describe("Fastify API integration", () => {
 
     const loginRes = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: { email: "user@kcalio.local", password: "SecretPass123!" },
     });
     expect(loginRes.statusCode).toBe(200);
@@ -2102,7 +2102,7 @@ describe("Fastify API integration", () => {
     // Allowed matching male avatar succeeds
     const validRes = await app.inject({
       method: "PATCH",
-      url: "/api/users/profile",
+      url: "/api/v1/users/profile",
       cookies: { access_token: accessCookie.value },
       payload: {
         name: "Personal Tracker",
@@ -2117,7 +2117,7 @@ describe("Fastify API integration", () => {
     // Mismatched female avatar for MAN gender is rejected
     const mismatchRes = await app.inject({
       method: "PATCH",
-      url: "/api/users/profile",
+      url: "/api/v1/users/profile",
       cookies: { access_token: accessCookie.value },
       payload: {
         name: "Personal Tracker",
@@ -2131,7 +2131,7 @@ describe("Fastify API integration", () => {
     // Arbitrary upload URL is rejected by strict Zod allowlist
     const urlRes = await app.inject({
       method: "PATCH",
-      url: "/api/users/profile",
+      url: "/api/v1/users/profile",
       cookies: { access_token: accessCookie.value },
       payload: {
         name: "Personal Tracker",
@@ -2145,7 +2145,7 @@ describe("Fastify API integration", () => {
     // Switching gender without sending avatar auto-resets to default avatar for new gender
     const switchGenderRes = await app.inject({
       method: "PATCH",
-      url: "/api/users/profile",
+      url: "/api/v1/users/profile",
       cookies: { access_token: accessCookie.value },
       payload: {
         name: "Personal Tracker",
@@ -2172,7 +2172,7 @@ describe("Fastify API integration", () => {
 
     const loginRes = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: { email: "user@kcalio.local", password: "SecretPass123!" },
     });
     expect(loginRes.statusCode).toBe(200);
@@ -2181,12 +2181,12 @@ describe("Fastify API integration", () => {
     const [res1, res2] = await Promise.all([
       app.inject({
         method: "POST",
-        url: "/api/auth/refresh",
+        url: "/api/v1/auth/refresh",
         cookies: { refresh_token: refreshCookie.value },
       }),
       app.inject({
         method: "POST",
-        url: "/api/auth/refresh",
+        url: "/api/v1/auth/refresh",
         cookies: { refresh_token: refreshCookie.value },
       }),
     ]);
@@ -2207,7 +2207,7 @@ describe("Fastify API integration", () => {
     // The newly issued refresh token continues to work
     const nextRefresh = await app.inject({
       method: "POST",
-      url: "/api/auth/refresh",
+      url: "/api/v1/auth/refresh",
       cookies: { refresh_token: newRefresh1 },
     });
     expect(nextRefresh.statusCode).toBe(200);
@@ -2318,7 +2318,7 @@ describe("Fastify API integration", () => {
     // Register a new user
     const regRes = await app.inject({
       method: "POST",
-      url: "/api/auth/register",
+      url: "/api/v1/auth/register",
       payload: {
         name: "Redis Down User",
         email: "redisdown@kcalio.local",
@@ -2332,7 +2332,7 @@ describe("Fastify API integration", () => {
     for (let i = 0; i < 4; i += 1) {
       const badOtpRes = await app.inject({
         method: "POST",
-        url: "/api/auth/verify-otp",
+        url: "/api/v1/auth/verify-otp",
         payload: { email: "redisdown@kcalio.local", otp: "000000" },
       });
       expect(badOtpRes.statusCode).toBe(400);
@@ -2343,7 +2343,7 @@ describe("Fastify API integration", () => {
 
     const fifthOtpRes = await app.inject({
       method: "POST",
-      url: "/api/auth/verify-otp",
+      url: "/api/v1/auth/verify-otp",
       payload: { email: "redisdown@kcalio.local", otp: "000000" },
     });
     expect(fifthOtpRes.statusCode).toBe(400);
@@ -2354,7 +2354,7 @@ describe("Fastify API integration", () => {
     // Token revocation via revokedBefore in PostgreSQL holds when cache is down
     const loginRes = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: { email: "user@kcalio.local", password: "SecretPass123!" },
     });
     expect(loginRes.statusCode).toBe(200);
@@ -2363,7 +2363,7 @@ describe("Fastify API integration", () => {
     // Change password -> sets revokedBefore in PostgreSQL
     const changePwRes = await app.inject({
       method: "POST",
-      url: "/api/users/change-password-voluntary",
+      url: "/api/v1/users/change-password-voluntary",
       cookies: { access_token: accessCookie.value },
       payload: {
         currentPassword: "SecretPass123!",
@@ -2376,7 +2376,7 @@ describe("Fastify API integration", () => {
     // Old access token must be rejected even though cache.getString returns null
     const staleProfileRes = await app.inject({
       method: "GET",
-      url: "/api/users/profile",
+      url: "/api/v1/users/profile",
       cookies: { access_token: accessCookie.value },
     });
     expect(staleProfileRes.statusCode).toBe(401);
@@ -2398,12 +2398,12 @@ describe("Fastify API integration", () => {
 
     const userLogin = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: { email: "user@kcalio.local", password: "SecretPass123!" },
     });
     const adminLogin = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: { email: "admin@kcalio.local", password: "SecretPass123!" },
     });
     expect(userLogin.statusCode).toBe(200);
@@ -2414,13 +2414,13 @@ describe("Fastify API integration", () => {
 
     const userProfileRes = await app.inject({
       method: "GET",
-      url: "/api/users/profile",
+      url: "/api/v1/users/profile",
       cookies: { access_token: userCookie },
       remoteAddress: "127.0.0.1",
     });
     const adminProfileRes = await app.inject({
       method: "GET",
-      url: "/api/users/profile",
+      url: "/api/v1/users/profile",
       cookies: { access_token: adminCookie },
       remoteAddress: "127.0.0.1",
     });
@@ -2435,13 +2435,13 @@ describe("Fastify API integration", () => {
     // Untrusted proxy cannot spoof X-Forwarded-For
     const untrusted1 = await app.inject({
       method: "GET",
-      url: "/api/health",
+      url: "/api/v1/health",
       remoteAddress: "203.0.113.50",
       headers: { "x-forwarded-for": "198.51.100.1" },
     });
     const untrusted2 = await app.inject({
       method: "GET",
-      url: "/api/health",
+      url: "/api/v1/health",
       remoteAddress: "203.0.113.50",
       headers: { "x-forwarded-for": "198.51.100.2" },
     });
@@ -2467,7 +2467,7 @@ describe("Fastify API integration", () => {
 
     const loginRes = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: { email: "user@kcalio.local", password: "SecretPass123!" },
     });
     expect(loginRes.statusCode).toBe(200);
@@ -2480,7 +2480,7 @@ describe("Fastify API integration", () => {
     const initialUpsertCalls = upsertMock.mock.calls.length;
     const nameOnlyRes = await app.inject({
       method: "PATCH",
-      url: "/api/users/profile",
+      url: "/api/v1/users/profile",
       cookies: { access_token: accessCookie },
       payload: { name: "Updated Tracker Name", dailyCalorieGoal: 2100 },
     });
@@ -2491,7 +2491,7 @@ describe("Fastify API integration", () => {
     // B2: Updating weight DOES write BodyMetricLog
     const weightChangeRes = await app.inject({
       method: "PATCH",
-      url: "/api/users/profile",
+      url: "/api/v1/users/profile",
       cookies: { access_token: accessCookie },
       payload: { name: "Updated Tracker Name", dailyCalorieGoal: 2100, weight: 71 },
     });
@@ -2501,14 +2501,14 @@ describe("Fastify API integration", () => {
     // B3: deleteMetric resyncs User.weight/height from newest remaining entry
     const olderMetricRes = await app.inject({
       method: "PUT",
-      url: "/api/metrics",
+      url: "/api/v1/metrics",
       cookies: { access_token: accessCookie },
       payload: { date: "2026-12-10", weight: 69.5, height: 172 },
     });
     expect(olderMetricRes.statusCode).toBe(200);
     const newerMetricRes = await app.inject({
       method: "PUT",
-      url: "/api/metrics",
+      url: "/api/v1/metrics",
       cookies: { access_token: accessCookie },
       payload: { date: "2026-12-20", weight: 72.5, height: 172 },
     });
@@ -2517,14 +2517,14 @@ describe("Fastify API integration", () => {
 
     const delMetricRes = await app.inject({
       method: "DELETE",
-      url: `/api/metrics/${newerId}`,
+      url: `/api/v1/metrics/${newerId}`,
       cookies: { access_token: accessCookie },
     });
     expect(delMetricRes.statusCode).toBe(200);
 
     const profileAfterDel = await app.inject({
       method: "GET",
-      url: "/api/users/profile",
+      url: "/api/v1/users/profile",
       cookies: { access_token: accessCookie },
     });
     expect(profileAfterDel.statusCode).toBe(200);
@@ -2534,7 +2534,7 @@ describe("Fastify API integration", () => {
     // B6: addSplitRoutineToDay skips duplicates on second click
     const firstSplitRes = await app.inject({
       method: "POST",
-      url: "/api/workouts/logs/add-split",
+      url: "/api/v1/workouts/logs/add-split",
       cookies: { access_token: accessCookie },
       payload: { date: "2026-12-22", split: "CHEST_DAY" },
     });
@@ -2544,7 +2544,7 @@ describe("Fastify API integration", () => {
 
     const secondSplitRes = await app.inject({
       method: "POST",
-      url: "/api/workouts/logs/add-split",
+      url: "/api/v1/workouts/logs/add-split",
       cookies: { access_token: accessCookie },
       payload: { date: "2026-12-22", split: "CHEST_DAY" },
     });
@@ -2555,7 +2555,7 @@ describe("Fastify API integration", () => {
     // B9: Normal users cannot delete exercises (403) and clearing exercises does NOT re-seed starter exercises
     const listExRes = await app.inject({
       method: "GET",
-      url: "/api/workouts/exercises",
+      url: "/api/v1/workouts/exercises",
       cookies: { access_token: accessCookie },
     });
     expect(listExRes.statusCode).toBe(200);
@@ -2563,7 +2563,7 @@ describe("Fastify API integration", () => {
     if (firstEx) {
       const delForbidden = await app.inject({
         method: "DELETE",
-        url: `/api/workouts/exercises/${firstEx.id}`,
+        url: `/api/v1/workouts/exercises/${firstEx.id}`,
         cookies: { access_token: accessCookie },
       });
       expect(delForbidden.statusCode).toBe(403);
@@ -2576,7 +2576,7 @@ describe("Fastify API integration", () => {
     }
     const listAfterDeleteRes = await app.inject({
       method: "GET",
-      url: "/api/workouts/exercises",
+      url: "/api/v1/workouts/exercises",
       cookies: { access_token: accessCookie },
     });
     expect(listAfterDeleteRes.statusCode).toBe(200);
@@ -2585,7 +2585,7 @@ describe("Fastify API integration", () => {
     // B5: Timed exercise (SECONDS) uses duration & body weight, not rep cap
     const plankRes = await app.inject({
       method: "POST",
-      url: "/api/workouts/logs",
+      url: "/api/v1/workouts/logs",
       cookies: { access_token: accessCookie },
       payload: {
         date: "2026-12-22",
@@ -2608,7 +2608,7 @@ describe("Fastify API integration", () => {
     const logId = plankRes.json().log.id;
     const complete1 = await app.inject({
       method: "PATCH",
-      url: `/api/workouts/logs/${logId}`,
+      url: `/api/v1/workouts/logs/${logId}`,
       cookies: { access_token: accessCookie },
       payload: { completed: true },
     });
@@ -2619,7 +2619,7 @@ describe("Fastify API integration", () => {
     await new Promise((r) => setTimeout(r, 15));
     const complete2 = await app.inject({
       method: "PATCH",
-      url: `/api/workouts/logs/${logId}`,
+      url: `/api/v1/workouts/logs/${logId}`,
       cookies: { access_token: accessCookie },
       payload: { completed: true },
     });
@@ -2659,12 +2659,12 @@ describe("Fastify API integration", () => {
 
     const userLogin = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: { email: "user@kcalio.local", password: "SecretPass123!" },
     });
     const adminLogin = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: { email: "admin@kcalio.local", password: "SecretPass123!" },
     });
     const userCookie = userLogin.cookies.find((c) => c.name === "access_token")!.value;
@@ -2702,13 +2702,13 @@ describe("Fastify API integration", () => {
     // 1. Normal user gets 403 on EVERY admin route
     const sampleUuid = "33333333-3333-4333-8333-333333333333";
     const adminRouteChecks = await Promise.all([
-      app.inject({ method: "GET", url: "/api/admin/foods", cookies: { access_token: userCookie } }),
-      app.inject({ method: "POST", url: "/api/admin/foods", cookies: { access_token: userCookie }, payload: {} }),
-      app.inject({ method: "PATCH", url: `/api/admin/foods/${sampleUuid}`, cookies: { access_token: userCookie }, payload: {} }),
-      app.inject({ method: "DELETE", url: `/api/admin/foods/${sampleUuid}`, cookies: { access_token: userCookie } }),
-      app.inject({ method: "GET", url: "/api/admin/food-requests", cookies: { access_token: userCookie } }),
-      app.inject({ method: "POST", url: `/api/admin/food-requests/${sampleUuid}/approve`, cookies: { access_token: userCookie }, payload: {} }),
-      app.inject({ method: "POST", url: `/api/admin/food-requests/${sampleUuid}/reject`, cookies: { access_token: userCookie }, payload: { rejectionReason: "Not allowed" } }),
+      app.inject({ method: "GET", url: "/api/v1/admin/foods", cookies: { access_token: userCookie } }),
+      app.inject({ method: "POST", url: "/api/v1/admin/foods", cookies: { access_token: userCookie }, payload: {} }),
+      app.inject({ method: "PATCH", url: `/api/v1/admin/foods/${sampleUuid}`, cookies: { access_token: userCookie }, payload: {} }),
+      app.inject({ method: "DELETE", url: `/api/v1/admin/foods/${sampleUuid}`, cookies: { access_token: userCookie } }),
+      app.inject({ method: "GET", url: "/api/v1/admin/food-requests", cookies: { access_token: userCookie } }),
+      app.inject({ method: "POST", url: `/api/v1/admin/food-requests/${sampleUuid}/approve`, cookies: { access_token: userCookie }, payload: {} }),
+      app.inject({ method: "POST", url: `/api/v1/admin/food-requests/${sampleUuid}/reject`, cookies: { access_token: userCookie }, payload: { rejectionReason: "Not allowed" } }),
     ]);
     for (const r of adminRouteChecks) {
       expect(r.statusCode).toBe(403);
@@ -2722,7 +2722,7 @@ describe("Fastify API integration", () => {
     );
     const exeUploadRes = await app.inject({
       method: "POST",
-      url: "/api/admin/foods",
+      url: "/api/v1/admin/foods",
       cookies: { access_token: adminCookie },
       headers: { "content-type": exeMultipart.contentType },
       payload: exeMultipart.payload,
@@ -2750,7 +2750,7 @@ describe("Fastify API integration", () => {
     );
     const createFoodRes = await app.inject({
       method: "POST",
-      url: "/api/admin/foods",
+      url: "/api/v1/admin/foods",
       cookies: { access_token: adminCookie },
       headers: { "content-type": createMultipart.contentType },
       payload: createMultipart.payload,
@@ -2765,7 +2765,7 @@ describe("Fastify API integration", () => {
     );
     const updateFoodRes = await app.inject({
       method: "PATCH",
-      url: `/api/admin/foods/${createdFood.id}`,
+      url: `/api/v1/admin/foods/${createdFood.id}`,
       cookies: { access_token: adminCookie },
       headers: { "content-type": replaceMultipart.contentType },
       payload: replaceMultipart.payload,
@@ -2783,7 +2783,7 @@ describe("Fastify API integration", () => {
     });
     const reqRes = await app.inject({
       method: "POST",
-      url: "/api/food-requests",
+      url: "/api/v1/food-requests",
       cookies: { access_token: userCookie },
       headers: { "content-type": reqMultipart.contentType },
       payload: reqMultipart.payload,
@@ -2814,14 +2814,14 @@ describe("Fastify API integration", () => {
     const [rev1, rev2] = await Promise.all([
       app.inject({
         method: "POST",
-        url: `/api/admin/food-requests/${requestId}/approve`,
+        url: `/api/v1/admin/food-requests/${requestId}/approve`,
         cookies: { access_token: adminCookie },
         headers: { "content-type": approve1.contentType },
         payload: approve1.payload,
       }),
       app.inject({
         method: "POST",
-        url: `/api/admin/food-requests/${requestId}/approve`,
+        url: `/api/v1/admin/food-requests/${requestId}/approve`,
         cookies: { access_token: adminCookie },
         headers: { "content-type": approve2.contentType },
         payload: approve2.payload,
@@ -2834,7 +2834,7 @@ describe("Fastify API integration", () => {
     // 5. POST /meals ignores client-supplied kcalPer100g and uses catalog nutrition
     const spoofedMealRes = await app.inject({
       method: "POST",
-      url: "/api/meals",
+      url: "/api/v1/meals",
       cookies: { access_token: userCookie },
       payload: {
         date: "2026-12-22",
@@ -2852,7 +2852,7 @@ describe("Fastify API integration", () => {
     // 6. Old legacy meals remain unchanged even after catalog changes/archiving
     const oldMealsRes = await app.inject({
       method: "GET",
-      url: "/api/meals?date=2026-12-15",
+      url: "/api/v1/meals?date=2026-12-15",
       cookies: { access_token: userCookie },
     });
     expect(oldMealsRes.statusCode).toBe(200);
@@ -2937,12 +2937,12 @@ describe("Fastify API integration", () => {
 
     const userLogin = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: { email: "user@kcalio.local", password: "SecretPass123!" },
     });
     const adminLogin = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: { email: "admin@kcalio.local", password: "SecretPass123!" },
     });
     const userCookie = userLogin.cookies.find((c) => c.name === "access_token")!.value;
@@ -2951,7 +2951,7 @@ describe("Fastify API integration", () => {
     // 2. GET /push/public-key never leaks private key
     const pubKeyRes = await app.inject({
       method: "GET",
-      url: "/api/push/public-key",
+      url: "/api/v1/push/public-key",
       cookies: { access_token: userCookie },
     });
     expect(pubKeyRes.statusCode).toBe(200);
@@ -2960,7 +2960,7 @@ describe("Fastify API integration", () => {
     // 3. SSRF endpoint check rejects non-HTTPS and unknown hosts
     const ssrf1 = await app.inject({
       method: "POST",
-      url: "/api/push/subscriptions",
+      url: "/api/v1/push/subscriptions",
       cookies: { access_token: adminCookie },
       payload: {
         endpoint: "http://127.0.0.1:8080/internal-hook",
@@ -2971,7 +2971,7 @@ describe("Fastify API integration", () => {
 
     const ssrf2 = await app.inject({
       method: "POST",
-      url: "/api/push/subscriptions",
+      url: "/api/v1/push/subscriptions",
       cookies: { access_token: adminCookie },
       payload: {
         endpoint: "https://169.254.169.254/latest/meta-data",
@@ -2983,7 +2983,7 @@ describe("Fastify API integration", () => {
     // Valid push endpoint succeeds for both admin and user
     const adminSubRes = await app.inject({
       method: "POST",
-      url: "/api/push/subscriptions",
+      url: "/api/v1/push/subscriptions",
       cookies: { access_token: adminCookie },
       payload: {
         endpoint: "https://fcm.googleapis.com/fcm/send/admin-device-1",
@@ -2994,7 +2994,7 @@ describe("Fastify API integration", () => {
 
     const userSubRes = await app.inject({
       method: "POST",
-      url: "/api/push/subscriptions",
+      url: "/api/v1/push/subscriptions",
       cookies: { access_token: userCookie },
       payload: {
         endpoint: "https://updates.push.services.mozilla.com/wpush/v2/user-device-1",
@@ -3006,7 +3006,7 @@ describe("Fastify API integration", () => {
     // 4. Creating a food request notifies all active admins
     const reqRes = await app.inject({
       method: "POST",
-      url: "/api/food-requests",
+      url: "/api/v1/food-requests",
       cookies: { access_token: userCookie },
       payload: { name: "Kacchi Biryani Special" },
     });
@@ -3018,7 +3018,7 @@ describe("Fastify API integration", () => {
 
     const adminNotifs = await app.inject({
       method: "GET",
-      url: "/api/notifications",
+      url: "/api/v1/notifications",
       cookies: { access_token: adminCookie },
     });
     expect(adminNotifs.statusCode).toBe(200);
@@ -3029,7 +3029,7 @@ describe("Fastify API integration", () => {
     // 5. Rejecting the food request notifies the requester with the reason
     const rejectRes = await app.inject({
       method: "POST",
-      url: `/api/admin/food-requests/${reqId}/reject`,
+      url: `/api/v1/admin/food-requests/${reqId}/reject`,
       cookies: { access_token: adminCookie },
       payload: { rejectionReason: "Please specify portion calories" },
     });
@@ -3039,7 +3039,7 @@ describe("Fastify API integration", () => {
 
     const userNotifs = await app.inject({
       method: "GET",
-      url: "/api/notifications",
+      url: "/api/v1/notifications",
       cookies: { access_token: userCookie },
     });
     expect(userNotifs.statusCode).toBe(200);
@@ -3051,7 +3051,7 @@ describe("Fastify API integration", () => {
     // Mark all read
     const readAllRes = await app.inject({
       method: "POST",
-      url: "/api/notifications/read-all",
+      url: "/api/v1/notifications/read-all",
       cookies: { access_token: userCookie },
     });
     expect(readAllRes.statusCode).toBe(200);
@@ -3089,7 +3089,7 @@ describe("Fastify API integration", () => {
     // 7. Unsubscribe endpoint on logout
     const delSubRes = await app.inject({
       method: "DELETE",
-      url: "/api/push/subscriptions",
+      url: "/api/v1/push/subscriptions",
       cookies: { access_token: adminCookie },
       payload: { endpoint: "https://fcm.googleapis.com/fcm/send/admin-device-1" },
     });
@@ -3112,14 +3112,14 @@ describe("Fastify API integration", () => {
 
     const userLogin = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: { email: "user@kcalio.local", password: "SecretPass123!" },
     });
     const userCookie = userLogin.cookies.find((c) => c.name === "access_token")!.value;
 
     const slotsRes = await app.inject({
       method: "GET",
-      url: "/api/meals/slots",
+      url: "/api/v1/meals/slots",
       cookies: { access_token: userCookie },
     });
     expect(slotsRes.statusCode).toBe(200);
@@ -3135,7 +3135,7 @@ describe("Fastify API integration", () => {
     for (const c of cases) {
       const res = await app.inject({
         method: "POST",
-        url: "/api/meals",
+        url: "/api/v1/meals",
         cookies: { access_token: userCookie },
         payload: {
           foodItemId: "33333333-3333-4333-8333-333333333333",
@@ -3152,7 +3152,7 @@ describe("Fastify API integration", () => {
     // Old totals remain identical after slot migration and eatenAt stays null
     const statsBefore = await app.inject({
       method: "GET",
-      url: "/api/dashboard/stats?date=2026-12-15",
+      url: "/api/v1/dashboard/stats?date=2026-12-15",
       cookies: { access_token: userCookie },
     });
     expect(statsBefore.statusCode).toBe(200);
@@ -3170,7 +3170,7 @@ describe("Fastify API integration", () => {
 
     const oldMealsAfter = await app.inject({
       method: "GET",
-      url: "/api/meals?date=2026-12-15",
+      url: "/api/v1/meals?date=2026-12-15",
       cookies: { access_token: userCookie },
     });
     expect(oldMealsAfter.statusCode).toBe(200);
@@ -3196,12 +3196,12 @@ describe("Fastify API integration", () => {
 
     const userLogin = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: { email: "user@kcalio.local", password: "SecretPass123!" },
     });
     const adminLogin = await app.inject({
       method: "POST",
-      url: "/api/auth/login",
+      url: "/api/v1/auth/login",
       payload: { email: "admin@kcalio.local", password: "SecretPass123!" },
     });
     const userCookie = userLogin.cookies.find((c) => c.name === "access_token")!.value;
@@ -3210,7 +3210,7 @@ describe("Fastify API integration", () => {
     // 1. HOME / GYM catalog filtering
     const homeRes = await app.inject({
       method: "GET",
-      url: "/api/workouts/catalog?environment=HOME",
+      url: "/api/v1/workouts/catalog?environment=HOME",
       cookies: { access_token: userCookie },
     });
     expect(homeRes.statusCode).toBe(200);
@@ -3219,7 +3219,7 @@ describe("Fastify API integration", () => {
 
     const gymRes = await app.inject({
       method: "GET",
-      url: "/api/workouts/catalog?environment=GYM",
+      url: "/api/v1/workouts/catalog?environment=GYM",
       cookies: { access_token: userCookie },
     });
     expect(gymRes.statusCode).toBe(200);
@@ -3229,10 +3229,10 @@ describe("Fastify API integration", () => {
     // 2. Normal user gets 403 on admin exercise routes
     const exId = "55555555-5555-4555-8555-555555555555";
     const forbidden = await Promise.all([
-      app.inject({ method: "GET", url: "/api/admin/exercises", cookies: { access_token: userCookie } }),
-      app.inject({ method: "POST", url: "/api/admin/exercises", cookies: { access_token: userCookie }, payload: { slug: "test-ex", name: "Test", muscles: "core" } }),
-      app.inject({ method: "PATCH", url: `/api/admin/exercises/${exId}`, cookies: { access_token: userCookie }, payload: { name: "X" } }),
-      app.inject({ method: "DELETE", url: `/api/admin/exercises/${exId}`, cookies: { access_token: userCookie } }),
+      app.inject({ method: "GET", url: "/api/v1/admin/exercises", cookies: { access_token: userCookie } }),
+      app.inject({ method: "POST", url: "/api/v1/admin/exercises", cookies: { access_token: userCookie }, payload: { slug: "test-ex", name: "Test", muscles: "core" } }),
+      app.inject({ method: "PATCH", url: `/api/v1/admin/exercises/${exId}`, cookies: { access_token: userCookie }, payload: { name: "X" } }),
+      app.inject({ method: "DELETE", url: `/api/v1/admin/exercises/${exId}`, cookies: { access_token: userCookie } }),
     ]);
     for (const r of forbidden) {
       expect(r.statusCode).toBe(403);
@@ -3241,7 +3241,7 @@ describe("Fastify API integration", () => {
     // 3. Logging catalog exercise snapshots videoPath/posterPath & survives archive
     const logRes = await app.inject({
       method: "POST",
-      url: "/api/workouts/logs",
+      url: "/api/v1/workouts/logs",
       cookies: { access_token: userCookie },
       payload: {
         date: "2026-12-23",
@@ -3256,14 +3256,14 @@ describe("Fastify API integration", () => {
 
     const archiveRes = await app.inject({
       method: "DELETE",
-      url: `/api/admin/exercises/${exId}`,
+      url: `/api/v1/admin/exercises/${exId}`,
       cookies: { access_token: adminCookie },
     });
     expect(archiveRes.statusCode).toBe(200);
 
     const logsAfter = await app.inject({
       method: "GET",
-      url: "/api/workouts/logs?date=2026-12-23",
+      url: "/api/v1/workouts/logs?date=2026-12-23",
       cookies: { access_token: userCookie },
     });
     expect(logsAfter.statusCode).toBe(200);

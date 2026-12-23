@@ -177,6 +177,7 @@ export const updateProfileSchema = z.object({
     .nullable()
     .optional(),
   isProfilePublic: z.boolean().optional(),
+  timezone: z.string().trim().min(1).max(64).optional(),
   dailyCalorieGoal: z.coerce
     .number()
     .int("Daily calorie goal must be a whole number.")

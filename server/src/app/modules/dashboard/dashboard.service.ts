@@ -1,6 +1,5 @@
 import {
   CACHE_TTL,
-  bumpCacheVersion,
   cacheKeys,
   getCacheVersion,
   type CacheService,

@@ -517,7 +517,10 @@ export class WorkoutsService {
       },
     });
 
-    await bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId));
+    await Promise.all([
+      bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId)),
+      this.cache.del(cacheKeys.userProfile(userId)),
+    ]);
     return toWorkoutLogDTO(log);
   }
 
@@ -610,7 +613,10 @@ export class WorkoutsService {
       }
     );
 
-    await bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId));
+    await Promise.all([
+      bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId)),
+      this.cache.del(cacheKeys.userProfile(userId)),
+    ]);
     return {
       addedCount: createdLogs.length,
       skippedCount,
@@ -687,7 +693,10 @@ export class WorkoutsService {
       },
     });
 
-    await bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId));
+    await Promise.all([
+      bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId)),
+      this.cache.del(cacheKeys.userProfile(userId)),
+    ]);
     return toWorkoutLogDTO(updated);
   }
 
@@ -705,7 +714,10 @@ export class WorkoutsService {
     }
 
     await this.prisma.dailyWorkoutLog.delete({ where: { id: existing.id } });
-    await bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId));
+    await Promise.all([
+      bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId)),
+      this.cache.del(cacheKeys.userProfile(userId)),
+    ]);
     return { deleted: true, id: existing.id };
   }
 

@@ -144,7 +144,10 @@ export class UsersService {
         throw new BadRequestError("The username 'Kcalio' is reserved for system administrators.");
       }
       const conflict = await this.prisma.user.findFirst({
-        where: { username: input.username.trim(), id: { not: userId } },
+        where: {
+          username: { equals: input.username.trim(), mode: "insensitive" },
+          id: { not: userId },
+        },
         select: { id: true },
       });
       if (conflict) {
@@ -532,8 +535,8 @@ export class UsersService {
 
   async getPublicProfileByUsername(username: string) {
     const trimmed = username.trim();
-    const user = await this.prisma.user.findUnique({
-      where: { username: trimmed },
+    const user = await this.prisma.user.findFirst({
+      where: { username: { equals: trimmed, mode: "insensitive" } },
       select: {
         id: true,
         name: true,

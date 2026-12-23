@@ -304,7 +304,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
         { prefix: "/admin/exercises" }
       );
     },
-    { prefix: "/api" }
+    { prefix: "/api/v1" }
   );
 
   return { app, cache };

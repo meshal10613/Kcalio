@@ -72,7 +72,7 @@ async function sendRenderedEmail({
   devPreview?: string;
 }): Promise<{ sent: boolean; devPreview?: string }> {
   const apiKey = env.RESEND_API_KEY;
-  if (PLACEHOLDER_RESEND_KEYS.has(apiKey)) {
+  if (PLACEHOLDER_RESEND_KEYS.has(apiKey) || env.NODE_ENV === "test") {
     if (env.NODE_ENV !== "production") {
       console.info(
         `[${env.APP_NAME}] Email "${subject}" for ${to}${devPreview ? ` -> ${devPreview}` : ""}`

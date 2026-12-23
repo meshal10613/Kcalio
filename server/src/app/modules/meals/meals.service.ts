@@ -239,7 +239,10 @@ export class MealsService {
       },
     });
 
-    await bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId));
+    await Promise.all([
+      bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId)),
+      this.cache.del(cacheKeys.userProfile(userId)),
+    ]);
 
     return toMealLogDTO(meal);
   }
@@ -387,7 +390,10 @@ export class MealsService {
       },
     });
 
-    await bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId));
+    await Promise.all([
+      bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId)),
+      this.cache.del(cacheKeys.userProfile(userId)),
+    ]);
 
     return toMealLogDTO(updated);
   }
@@ -403,7 +409,10 @@ export class MealsService {
     }
 
     await this.prisma.mealLog.delete({ where: { id: existing.id } });
-    await bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId));
+    await Promise.all([
+      bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId)),
+      this.cache.del(cacheKeys.userProfile(userId)),
+    ]);
 
     return { deleted: true, id: existing.id };
   }

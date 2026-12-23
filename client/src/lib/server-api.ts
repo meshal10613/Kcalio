@@ -55,7 +55,7 @@ export const getServerAuthState = cache(async (): Promise<ServerAuthState> => {
   }
 
   try {
-    const res = await fetch(`${getInternalApiBaseUrl()}/api/users/profile`, {
+    const res = await fetch(`${getInternalApiBaseUrl()}/api/v1/users/profile`, {
       method: "GET",
       headers: reqHeaders,
       cache: "no-store",

@@ -4,8 +4,8 @@ export const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000
 
 export function getClientApiBaseUrl(): string {
   const raw = process.env.NEXT_PUBLIC_API_URL?.trim() || "";
-  if (!raw || raw === "/api") {
-    return "/api";
+  if (!raw || raw === "/api" || raw === "/api/v1") {
+    return "/api/v1";
   }
 
   const normalized = raw.replace(/\/+$/, "");
@@ -27,7 +27,11 @@ export function getClientApiBaseUrl(): string {
     }
   }
 
-  return normalized.endsWith("/api") ? normalized : `${normalized}/api`;
+  return normalized.endsWith("/api/v1")
+    ? normalized
+    : normalized.endsWith("/api")
+      ? `${normalized}/v1`
+      : `${normalized}/api/v1`;
 }
 
 export function getInternalApiBaseUrl(): string {
@@ -39,5 +43,6 @@ export function getInternalApiBaseUrl(): string {
     return "http://localhost:4000";
   }
   const normalized = raw.replace(/\/+$/, "");
+  if (normalized.endsWith("/api/v1")) return normalized.slice(0, -7);
   return normalized.endsWith("/api") ? normalized.slice(0, -4) : normalized;
 }

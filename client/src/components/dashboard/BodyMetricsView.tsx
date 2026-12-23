@@ -84,52 +84,24 @@ const RANGE_OPTIONS: Array<{ value: MetricRange; label: string }> = [
   { value: "all", label: "All Time" },
 ];
 
-function HistoryChartTooltip({
-  active,
-  payload,
-  label,
-}: {
-  active?: boolean;
-  payload?: Array<{
-    name?: string;
-    value?: number;
-    color?: string;
-    payload?: BodyMetricLog;
-  }>;
-  label?: string;
-}) {
-  if (!active || !payload?.length) return null;
-  const entry = payload[0]?.payload;
-  return (
-    <div className="rounded-xl border border-border bg-popover/95 px-3 py-2 text-xs shadow-lg backdrop-blur-md">
-      <p className="mb-1 font-semibold text-popover-foreground">{label}</p>
-      {entry && (
-        <div className="space-y-1 font-mono text-[11px]">
-          <p className="flex items-center justify-between gap-4">
-            <span className="text-muted-foreground">Weight</span>
-            <span className="font-semibold text-emerald-500">
-              {entry.weight.toFixed(1)} kg
-            </span>
-          </p>
-          <p className="flex items-center justify-between gap-4">
-            <span className="text-muted-foreground">Height</span>
-            <span className="font-semibold text-sky-500">
-              {entry.height.toFixed(1)} cm
-            </span>
-          </p>
-          <p className="flex items-center justify-between gap-4">
-            <span className="text-muted-foreground">BMI / BMR</span>
-            <span className="font-semibold text-foreground">
-              {entry.bmi} · {entry.bmr ? `${formatKcal(entry.bmr)} kcal` : "—"}
-            </span>
-          </p>
-        </div>
-      )}
-    </div>
-  );
+export function BodyMetricsView() {
+  const user = useAppSelector((state) => state.user.user);
+  if (user?.role === "ADMIN") {
+    return (
+      <Card className="rounded-3xl border-border/70 bg-card shadow-xs">
+        <CardHeader>
+          <CardTitle>Admin Monitoring Mode</CardTitle>
+          <CardDescription>
+            Administrators monitor the platform and do not track personal body metrics.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
+  return <BodyMetricsContent />;
 }
 
-export function BodyMetricsView() {
+function BodyMetricsContent() {
   const user = useAppSelector((state) => state.user.user);
   const mounted = useSyncExternalStore(
     emptySubscribe,

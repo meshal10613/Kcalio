@@ -51,22 +51,24 @@ export function WorkoutVideoPlayer({
         const entry = entries[0];
         if (!entry) return;
         setIsVisible(entry.isIntersecting);
-        const video = videoRef.current;
-        if (!video) return;
-
-        if (entry.isIntersecting && !reducedMotion) {
-          void video.play().then(() => setIsPlaying(true)).catch(() => undefined);
-        } else {
-          video.pause();
-          setIsPlaying(false);
-        }
       },
       { threshold: 0.2 }
     );
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [reducedMotion]);
+  }, []);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !videoPath) return;
+
+    if (isVisible && !reducedMotion) {
+      void video.play().catch(() => undefined);
+    } else {
+      video.pause();
+    }
+  }, [isVisible, reducedMotion, videoPath]);
 
   function toggleManualPlay() {
     const video = videoRef.current;
@@ -101,17 +103,18 @@ export function WorkoutVideoPlayer({
       <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-border/60 bg-black/90">
         <video
           ref={videoRef}
+          src={isVisible ? videoPath : undefined}
           muted
           loop
           playsInline
           preload="none"
           poster={posterPath ?? undefined}
           aria-label={`${name} exercise demonstration`}
+          onPlay={() => setIsPlaying(true)}
+          onPause={() => setIsPlaying(false)}
           onError={() => setHasError(true)}
           className="size-full object-cover"
-        >
-          {isVisible && <source src={videoPath} type="video/mp4" />}
-        </video>
+        />
 
         {reducedMotion && (
           <Button

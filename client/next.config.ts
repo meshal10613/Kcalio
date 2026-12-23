@@ -9,7 +9,7 @@ function resolveOriginCandidates(): string[] {
   const origins = new Set<string>();
   for (const raw of candidates) {
     const trimmed = raw?.trim();
-    if (!trimmed || trimmed === "/api") continue;
+    if (!trimmed || trimmed === "/api" || trimmed === "/api/v1") continue;
     try {
       const parsed = new URL(trimmed);
       origins.add(parsed.origin);
