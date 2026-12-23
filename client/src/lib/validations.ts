@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isValidPhoneNumber } from "react-phone-number-input";
+import { ALL_AVATAR_IDS } from "@/lib/avatars";
 
 function isValidCalendarDate(dateString: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateString.trim());
@@ -31,6 +32,7 @@ function isValidBirthDate(dateString: string): boolean {
 export const RoleSchema = z.enum(["USER", "ADMIN"]);
 export const UserStatusSchema = z.enum(["PENDING", "ACTIVE", "BLOCKED"]);
 export const GenderSchema = z.enum(["MAN", "WOMAN"]);
+export const AvatarIdSchema = z.enum(ALL_AVATAR_IDS);
 export const MealPeriodSchema = z.enum([
   "MORNING",
   "MIDDAY",
@@ -208,6 +210,7 @@ export const updateProfileSchema = z.object({
     ])
     .optional(),
   gender: GenderSchema.nullable().optional(),
+  avatar: AvatarIdSchema.nullable().optional(),
 });
 
 export const createMealSchema = z.object({

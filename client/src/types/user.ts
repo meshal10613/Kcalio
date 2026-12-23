@@ -12,6 +12,7 @@ export interface UserProfile {
   height: number | null;
   weight: number | null;
   gender: Gender | null;
+  avatar: string | null;
   dailyCalorieGoal: number;
   mustChangePassword: boolean;
   needsOnboarding?: boolean;
@@ -31,6 +32,7 @@ export interface AdminUserSummary {
   height: number | null;
   weight: number | null;
   gender: Gender | null;
+  avatar: string | null;
   dailyCalorieGoal: number;
   activeSessionCount: number;
   createdAt?: string;

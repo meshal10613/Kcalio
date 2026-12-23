@@ -206,6 +206,7 @@ async function main() {
       height: 172,
       weight: 68,
       gender: Gender.MAN,
+      avatar: "man-08",
       dailyCalorieGoal: 2200,
       account: {
         create: {

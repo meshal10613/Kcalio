@@ -17,6 +17,7 @@ interface MockUserRow {
   height: number | null;
   weight: number | null;
   gender: "MAN" | "WOMAN" | null;
+  avatar: string | null;
   dailyCalorieGoal: number;
   createdAt: Date;
   updatedAt: Date;
@@ -117,6 +118,7 @@ function createMockPrisma() {
     height: 172,
     weight: 68,
     gender: "MAN",
+    avatar: "man-08",
     dailyCalorieGoal: 2000,
     createdAt: new Date("2026-12-01T00:00:00.000Z"),
     updatedAt: new Date("2026-12-01T00:00:00.000Z"),
@@ -146,6 +148,7 @@ function createMockPrisma() {
     height: null,
     weight: null,
     gender: null,
+    avatar: null,
     dailyCalorieGoal: 2200,
     createdAt: new Date("2026-12-01T00:00:00.000Z"),
     updatedAt: new Date("2026-12-01T00:00:00.000Z"),
@@ -215,6 +218,7 @@ function createMockPrisma() {
           height: (data.height as number | null) ?? null,
           weight: (data.weight as number | null) ?? null,
           gender: (data.gender as "MAN" | "WOMAN" | null) ?? null,
+          avatar: (data.avatar as string | null) ?? null,
           dailyCalorieGoal: Number(data.dailyCalorieGoal ?? 2000),
           createdAt: now,
           updatedAt: now,
@@ -250,6 +254,7 @@ function createMockPrisma() {
           ...(data.height !== undefined ? { height: data.height } : {}),
           ...(data.weight !== undefined ? { weight: data.weight } : {}),
           ...(data.gender !== undefined ? { gender: data.gender } : {}),
+          ...(data.avatar !== undefined ? { avatar: data.avatar } : {}),
           updatedAt: new Date(),
         });
         const acc = accountsByUserId.get(user.id);
@@ -1294,6 +1299,86 @@ describe("Fastify API integration", () => {
       completedWorkoutsCount: 1,
       plannedWorkoutsCount: addedLogs.length,
     });
+
+    await app.close();
+  });
+
+  it("enforces preset gender-matched avatars and blocks mismatched or arbitrary image URLs", async () => {
+    const cache = new InMemoryCacheService();
+    const { mockPrisma } = createMockPrisma();
+    const { app } = await buildApp({
+      prisma: mockPrisma,
+      cache,
+      pingPostgres: async () => ({ ok: true, latencyMs: 1 }),
+      enableRateLimit: false,
+      enableSwagger: false,
+      logger: false,
+    });
+
+    const loginRes = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { email: "user@kcalio.local", password: "SecretPass123!" },
+    });
+    expect(loginRes.statusCode).toBe(200);
+    const accessCookie = loginRes.cookies.find((c) => c.name === "access_token")!;
+
+    // Allowed matching male avatar succeeds
+    const validRes = await app.inject({
+      method: "PATCH",
+      url: "/api/users/profile",
+      cookies: { access_token: accessCookie.value },
+      payload: {
+        name: "Personal Tracker",
+        dailyCalorieGoal: 2000,
+        gender: "MAN",
+        avatar: "man-05",
+      },
+    });
+    expect(validRes.statusCode).toBe(200);
+    expect(validRes.json().user.avatar).toBe("man-05");
+
+    // Mismatched female avatar for MAN gender is rejected
+    const mismatchRes = await app.inject({
+      method: "PATCH",
+      url: "/api/users/profile",
+      cookies: { access_token: accessCookie.value },
+      payload: {
+        name: "Personal Tracker",
+        dailyCalorieGoal: 2000,
+        gender: "MAN",
+        avatar: "woman-02",
+      },
+    });
+    expect(mismatchRes.statusCode).toBe(400);
+
+    // Arbitrary upload URL is rejected by strict Zod allowlist
+    const urlRes = await app.inject({
+      method: "PATCH",
+      url: "/api/users/profile",
+      cookies: { access_token: accessCookie.value },
+      payload: {
+        name: "Personal Tracker",
+        dailyCalorieGoal: 2000,
+        gender: "MAN",
+        avatar: "https://evil.example/avatar.png",
+      },
+    });
+    expect(urlRes.statusCode).toBe(400);
+
+    // Switching gender without sending avatar auto-resets to default avatar for new gender
+    const switchGenderRes = await app.inject({
+      method: "PATCH",
+      url: "/api/users/profile",
+      cookies: { access_token: accessCookie.value },
+      payload: {
+        name: "Personal Tracker",
+        dailyCalorieGoal: 2000,
+        gender: "WOMAN",
+      },
+    });
+    expect(switchGenderRes.statusCode).toBe(200);
+    expect(switchGenderRes.json().user.avatar).toBe("woman-01");
 
     await app.close();
   });

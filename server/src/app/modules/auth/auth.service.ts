@@ -15,6 +15,10 @@ import {
   UnauthorizedError,
 } from "../../lib/errors";
 import {
+  ALL_AVATAR_IDS,
+  type AvatarId,
+} from "../../lib/avatars";
+import {
   calculateAge,
   toDateKey,
   type Gender,
@@ -53,6 +57,11 @@ export function toUserProfileDTO(user: UserDtoSource): UserProfileDTO {
     user.weight === undefined ||
     !user.gender;
 
+  const normalizedAvatar =
+    user.avatar && (ALL_AVATAR_IDS as readonly string[]).includes(user.avatar)
+      ? (user.avatar as AvatarId)
+      : null;
+
   return {
     id: user.id,
     name: user.name,
@@ -65,6 +74,7 @@ export function toUserProfileDTO(user: UserDtoSource): UserProfileDTO {
     height: user.height ?? null,
     weight: user.weight ?? null,
     gender: (user.gender as Gender | null) ?? null,
+    avatar: normalizedAvatar,
     dailyCalorieGoal: user.dailyCalorieGoal,
     mustChangePassword: Boolean(user.account?.mustChangePassword ?? false),
     needsOnboarding,

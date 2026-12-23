@@ -72,6 +72,7 @@ export interface UpdateProfileRequest {
   height?: number | null;
   weight?: number | null;
   gender?: "MAN" | "WOMAN" | null;
+  avatar?: string | null;
 }
 
 export interface AdminUpdateStatusRequest {

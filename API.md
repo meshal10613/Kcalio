@@ -40,7 +40,7 @@ Checks PostgreSQL (`SELECT 1`) and Redis (`PING`) readiness. Returns `200` when 
 | `GET` | `/api/users` | Admin (`ADMIN`) | Lists all users with status (`PENDING`/`ACTIVE`/`BLOCKED`) and active session counts (no `Account` secrets). |
 | `PATCH` | `/api/users/:id/status` | Admin (`ADMIN`) | Updates user status (`PENDING`, `ACTIVE`, `BLOCKED`) and deletes all active `Session` records + revokes cached access tokens. |
 | `GET` | `/api/users/profile` | Required | Returns `{ user }` (`UserProfile`, with computed `age`, `status`, `needsOnboarding`, `phoneNumber`, `dateOfBirth`, `height`, `weight`, `gender`) without exposing `Account` fields. Cached in Redis. |
-| `PATCH` | `/api/users/profile` | Required | Updates `{ name, dailyCalorieGoal, phoneNumber?, dateOfBirth?, height?, weight?, gender? }`; invalidates profile and dashboard caches. |
+| `PATCH` | `/api/users/profile` | Required | Updates `{ name, dailyCalorieGoal, phoneNumber?, dateOfBirth?, height?, weight?, gender?, avatar? }`; `avatar` is strictly allowlisted to preset gender-matched avatar IDs (ages 15–40: `man-01..man-10`, `woman-01..woman-09` — uploads/URLs rejected); invalidates profile and dashboard caches. |
 | `POST` | `/api/users/change-password` | Required | Completes forced password update (`mustChangePassword`) and rotates tokens. |
 | `POST` | `/api/users/change-password-voluntary` | Required | Verifies `currentPassword`, updates password, revokes prior sessions, and issues fresh cookies. |
 

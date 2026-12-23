@@ -16,8 +16,9 @@ import {
   User as UserIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AvatarPicker } from "@/components/AvatarPicker";
 import { PhoneNumberField } from "@/components/PhoneNumberField";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/UserAvatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,6 +38,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  getDefaultAvatarIdForGender,
+  isAvatarValidForGender,
+} from "@/lib/avatars";
 import {
   COOKING_STYLE_META,
   calculateAgeFromDateString,
@@ -73,6 +78,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
   const [phoneNumber, setPhoneNumber] = useState(user.phoneNumber ?? "");
   const [dateOfBirth, setDateOfBirth] = useState(user.dateOfBirth ?? "");
   const [gender, setGender] = useState<Gender | "">(user.gender ?? "");
+  const [avatar, setAvatar] = useState<string | null>(user.avatar ?? null);
   const [heightInput, setHeightInput] = useState(
     user.height !== null && user.height !== undefined
       ? String(user.height)
@@ -86,13 +92,6 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
   const [formError, setFormError] = useState<string | null>(null);
 
   const [updateProfile, { isLoading }] = useUpdateProfileMutation();
-
-  const initials = name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase())
-    .join("");
 
   const computedAge = calculateAgeFromDateString(dateOfBirth);
 
@@ -123,12 +122,19 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
     e.preventDefault();
     setFormError(null);
 
+    const normalizedGender = gender === "" ? null : gender;
+    const normalizedAvatar =
+      normalizedGender && isAvatarValidForGender(avatar, normalizedGender)
+        ? avatar
+        : null;
+
     const parsed = updateProfileSchema.safeParse({
       name,
       dailyCalorieGoal,
       phoneNumber,
       dateOfBirth,
-      gender: gender === "" ? null : gender,
+      gender: normalizedGender,
+      avatar: normalizedAvatar,
       height: heightInput.trim() === "" ? null : heightInput.trim(),
       weight: weightInput.trim() === "" ? null : weightInput.trim(),
     });
@@ -157,11 +163,14 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Avatar className="size-14 border border-border">
-              <AvatarFallback className="bg-primary/10 font-semibold text-primary">
-                {initials || "KC"}
-              </AvatarFallback>
-            </Avatar>
+            <UserAvatar
+              id={user.id}
+              name={name}
+              gender={gender === "" ? null : gender}
+              avatar={avatar}
+              size="lg"
+              rounded="2xl"
+            />
             <div>
               <CardTitle className="flex flex-wrap items-center gap-2 text-lg">
                 Profile &amp; Daily Calorie Target
@@ -306,7 +315,14 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                         name="profile-gender"
                         value={option.value}
                         checked={selected}
-                        onChange={() => setGender(option.value)}
+                        onChange={() => {
+                          setGender(option.value);
+                          if (option.value === "") {
+                            setAvatar(null);
+                          } else if (!isAvatarValidForGender(avatar, option.value)) {
+                            setAvatar(getDefaultAvatarIdForGender(option.value));
+                          }
+                        }}
                         className="sr-only"
                       />
                       {option.label}
@@ -357,6 +373,14 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                 className="h-9 font-mono"
               />
             </div>
+          </div>
+
+          <div className="rounded-xl border border-border/70 bg-muted/20 p-4">
+            <AvatarPicker
+              gender={gender}
+              selectedAvatar={avatar}
+              onSelect={setAvatar}
+            />
           </div>
 
           <div className="space-y-2 rounded-xl border border-border/70 bg-muted/30 p-4">

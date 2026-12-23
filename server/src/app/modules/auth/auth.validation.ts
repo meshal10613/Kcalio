@@ -1,8 +1,10 @@
 import { z } from "zod";
+import { ALL_AVATAR_IDS } from "../../lib/avatars";
 
 export const roleSchema = z.enum(["USER", "ADMIN"]);
 export const userStatusSchema = z.enum(["PENDING", "ACTIVE", "BLOCKED"]);
 export const genderSchema = z.enum(["MAN", "WOMAN"]);
+export const avatarIdSchema = z.enum(ALL_AVATAR_IDS);
 
 export const errorResponseSchema = z.object({
   error: z.string(),
@@ -31,6 +33,7 @@ export const userProfileDtoSchema = z.object({
   height: z.number().nullable(),
   weight: z.number().nullable(),
   gender: genderSchema.nullable(),
+  avatar: avatarIdSchema.nullable(),
   dailyCalorieGoal: z.number().int(),
   mustChangePassword: z.boolean(),
   needsOnboarding: z.boolean(),

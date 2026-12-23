@@ -10,6 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import { UserAvatar } from "@/components/UserAvatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -154,13 +155,23 @@ export function AdminUsersView() {
                     return (
                       <TableRow key={u.id}>
                         <TableCell>
-                          <div>
-                            <p className="font-medium text-foreground">
-                              {u.name}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              {u.email}
-                            </p>
+                          <div className="flex items-center gap-2.5">
+                            <UserAvatar
+                              id={u.id}
+                              name={u.name}
+                              gender={u.gender}
+                              avatar={u.avatar}
+                              size="sm"
+                              rounded="xl"
+                            />
+                            <div>
+                              <p className="font-medium text-foreground">
+                                {u.name}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {u.email}
+                              </p>
+                            </div>
                           </div>
                         </TableCell>
                         <TableCell>

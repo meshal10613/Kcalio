@@ -21,7 +21,9 @@ import {
 import { toast } from "sonner";
 import { isValidPhoneNumber } from "react-phone-number-input";
 import { AuthThemeToggler } from "@/components/AuthThemeToggler";
+import { AvatarPicker } from "@/components/AvatarPicker";
 import { PhoneNumberField } from "@/components/PhoneNumberField";
+import { UserAvatar } from "@/components/UserAvatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,6 +44,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { APP_NAME } from "@/lib/env";
+import {
+  getDefaultAvatarIdForGender,
+  isAvatarValidForGender,
+} from "@/lib/avatars";
 import {
   calculateAgeFromDateString,
   calculateBmi,
@@ -135,6 +141,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
 
   const [phoneNumber, setPhoneNumber] = useState(user.phoneNumber ?? "");
   const [gender, setGender] = useState<Gender | "">(user.gender ?? "");
+  const [avatar, setAvatar] = useState<string | null>(user.avatar ?? null);
   const [dateOfBirth, setDateOfBirth] = useState(user.dateOfBirth ?? "");
 
   const [heightInput, setHeightInput] = useState(
@@ -276,6 +283,9 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
         name: user.name,
         phoneNumber: phoneNumber.trim(),
         gender,
+        avatar: isAvatarValidForGender(avatar, gender)
+          ? avatar
+          : getDefaultAvatarIdForGender(gender),
         dateOfBirth,
         height: heightNum,
         weight: weightNum,
@@ -465,6 +475,9 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                               checked={selected}
                               onChange={() => {
                                 setGender(opt.value);
+                                if (!isAvatarValidForGender(avatar, opt.value)) {
+                                  setAvatar(getDefaultAvatarIdForGender(opt.value));
+                                }
                                 if (stepError) setStepError(null);
                               }}
                               className="sr-only"
@@ -507,6 +520,16 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                       className="h-10 font-mono"
                     />
                   </div>
+
+                  {gender !== "" && (
+                    <div className="rounded-xl border border-border/70 bg-muted/20 p-3">
+                      <AvatarPicker
+                        gender={gender}
+                        selectedAvatar={avatar}
+                        onSelect={setAvatar}
+                      />
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -711,6 +734,25 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
 
               {step === 3 && (
                 <div className="space-y-4">
+                  <div className="flex items-center gap-3 rounded-2xl border border-border/70 bg-muted/25 p-3">
+                    <UserAvatar
+                      id={user.id}
+                      name={user.name}
+                      gender={gender === "" ? null : gender}
+                      avatar={avatar}
+                      size="lg"
+                      rounded="2xl"
+                    />
+                    <div>
+                      <p className="text-sm font-semibold text-foreground">
+                        {user.name}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {gender === "WOMAN" ? "Woman" : "Man"} · {computedAge ?? "—"} yrs ·{" "}
+                        {phoneNumber}
+                      </p>
+                    </div>
+                  </div>
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     {/* Animated BMI Card */}
                     <div className="rounded-2xl border border-border/70 bg-muted/30 p-4">

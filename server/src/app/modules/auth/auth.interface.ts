@@ -50,6 +50,7 @@ export interface UserDtoSource {
   height: number | null;
   weight: number | null;
   gender: string | null;
+  avatar?: string | null;
   dailyCalorieGoal: number;
   createdAt?: Date;
   updatedAt?: Date;

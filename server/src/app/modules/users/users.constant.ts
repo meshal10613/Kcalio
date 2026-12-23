@@ -9,6 +9,7 @@ export const USER_PUBLIC_SELECT = {
   height: true,
   weight: true,
   gender: true,
+  avatar: true,
   dailyCalorieGoal: true,
   createdAt: true,
   updatedAt: true,
@@ -40,4 +41,6 @@ export const USERS_MESSAGES = {
   PASSWORD_CHANGED: "Password changed successfully.",
   CANNOT_CHANGE_OWN_STATUS: "Administrators cannot change their own status.",
   STATUS_UPDATED: "User status updated and all active sessions deleted.",
+  AVATAR_GENDER_MISMATCH:
+    "Please choose a profile avatar that matches your selected gender.",
 } as const;

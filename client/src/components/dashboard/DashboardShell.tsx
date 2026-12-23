@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AuthThemeToggler } from "@/components/AuthThemeToggler";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/UserAvatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -73,13 +73,6 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           },
         ]
       : NAV_ITEMS;
-
-  const initials = (user?.name || "KC")
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase())
-    .join("");
 
   async function handleLogout() {
     try {
@@ -265,11 +258,14 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                   variant="outline"
                   className="h-9 gap-2 rounded-lg border-border/70 px-2.5"
                 >
-                  <Avatar className="size-6">
-                    <AvatarFallback className="bg-primary/15 text-[11px] font-semibold text-primary">
-                      {initials}
-                    </AvatarFallback>
-                  </Avatar>
+                  <UserAvatar
+                    id={user?.id}
+                    name={user?.name}
+                    gender={user?.gender}
+                    avatar={user?.avatar}
+                    size="xs"
+                    rounded="full"
+                  />
                   <span className="hidden max-w-35 truncate text-xs font-medium sm:inline">
                     {user?.name || "Account"}
                   </span>

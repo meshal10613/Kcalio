@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isValidBirthDate } from "../../lib/nutrition";
 import {
+  avatarIdSchema,
   genderSchema,
   roleSchema,
   strongPasswordSchema,
@@ -63,6 +64,7 @@ export const updateProfileBodySchema = z.object({
     ])
     .optional(),
   gender: genderSchema.nullable().optional(),
+  avatar: avatarIdSchema.nullable().optional(),
 });
 
 export const changePasswordBodySchema = z
@@ -114,6 +116,7 @@ export const adminUserItemSchema = z.object({
   height: z.number().nullable(),
   weight: z.number().nullable(),
   gender: genderSchema.nullable(),
+  avatar: avatarIdSchema.nullable(),
   dailyCalorieGoal: z.number().int(),
   activeSessionCount: z.number().int(),
   createdAt: z.string().optional(),

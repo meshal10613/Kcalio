@@ -71,7 +71,7 @@ Prefix invalidation uses non-blocking Redis `SCAN` (`scanStream`) rather than bl
 
 - `schema.prisma`: `generator client` (outputting to `../../src/app/generated/prisma`) and `datasource db` (`postgresql`).
 - `enum.prisma`: `Role`, `UserStatus` (`PENDING`, `ACTIVE`, `BLOCKED`), `Gender`, `MealPeriod`, `CookingStyle`, `WorkoutSplit`.
-- `user.prisma`: UUID primary key (`@default(uuid())`) and `User` profile model (`name`, `email`, `role`, `status`, `phoneNumber`, `dateOfBirth`, `height`, `weight`, `gender`, `dailyCalorieGoal`). Age is computed server-side from `dateOfBirth`.
+- `user.prisma`: UUID primary key (`@default(uuid())`) and `User` profile model (`name`, `email`, `role`, `status`, `phoneNumber`, `dateOfBirth`, `height`, `weight`, `gender`, `avatar`, `dailyCalorieGoal`). Age is computed server-side from `dateOfBirth`, and `avatar` only accepts preset gender-matched avatar IDs from `client/public/avatars/` (no arbitrary image uploads).
 - `account.prisma`: 1-to-1 `Account` model holding authentication secrets (`password`, `mustChangePassword`, `otp`, `otpExpiresIn`, `resetToken`, `resetTokenExpiry`).
 - `session.prisma`: `Session` model for hashed refresh tokens, user-agent/IP metadata, revocation, and expiration (max 3 active sessions per user).
 - `food-item.prisma`: `FoodItem` model (UUID).

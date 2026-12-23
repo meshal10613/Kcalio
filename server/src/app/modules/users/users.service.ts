@@ -2,6 +2,12 @@ import bcrypt from "bcryptjs";
 import { env } from "../../config/env";
 import { CACHE_TTL, cacheKeys, type CacheService } from "../../lib/cache";
 import { sendPasswordChangedEmail } from "../../lib/email";
+import {
+  ALL_AVATAR_IDS,
+  getDefaultAvatarForGender,
+  isAvatarValidForGender,
+  type AvatarId,
+} from "../../lib/avatars";
 import { BadRequestError, NotFoundError } from "../../lib/errors";
 import {
   calculateAge,
@@ -38,6 +44,7 @@ function toAdminUserSummaryDTO(
     height: number | null;
     weight: number | null;
     gender: string | null;
+    avatar?: string | null;
     dailyCalorieGoal: number;
     createdAt?: Date;
     updatedAt?: Date;
@@ -45,6 +52,11 @@ function toAdminUserSummaryDTO(
   },
   activeSessionCountOverride?: number
 ): AdminUserSummaryDTO {
+  const normalizedAvatar =
+    user.avatar && (ALL_AVATAR_IDS as readonly string[]).includes(user.avatar)
+      ? (user.avatar as AvatarId)
+      : null;
+
   return {
     id: user.id,
     name: user.name,
@@ -57,6 +69,7 @@ function toAdminUserSummaryDTO(
     height: user.height ?? null,
     weight: user.weight ?? null,
     gender: (user.gender as Gender | null) ?? null,
+    avatar: normalizedAvatar,
     dailyCalorieGoal: user.dailyCalorieGoal,
     activeSessionCount:
       activeSessionCountOverride ?? user._count?.sessions ?? 0,
@@ -97,6 +110,38 @@ export class UsersService {
     userId: string,
     input: UpdateProfileBody
   ): Promise<UserProfileDTO> {
+    let nextAvatar: string | null | undefined = input.avatar;
+
+    if (input.avatar !== undefined || input.gender !== undefined) {
+      const existing = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { gender: true, avatar: true },
+      });
+      if (!existing) {
+        throw new NotFoundError(USERS_MESSAGES.USER_NOT_FOUND);
+      }
+
+      const effectiveGender =
+        input.gender !== undefined
+          ? input.gender
+          : ((existing.gender as Gender | null) ?? null);
+
+      if (input.avatar !== undefined && input.avatar !== null) {
+        if (!isAvatarValidForGender(input.avatar, effectiveGender)) {
+          throw new BadRequestError(USERS_MESSAGES.AVATAR_GENDER_MISMATCH);
+        }
+      } else if (input.avatar === undefined && input.gender !== undefined) {
+        if (!effectiveGender) {
+          nextAvatar = null;
+        } else if (
+          !existing.avatar ||
+          !isAvatarValidForGender(existing.avatar, effectiveGender)
+        ) {
+          nextAvatar = getDefaultAvatarForGender(effectiveGender);
+        }
+      }
+    }
+
     const updated = await this.prisma.user.update({
       where: { id: userId },
       data: {
@@ -113,6 +158,7 @@ export class UsersService {
         height: input.height !== undefined ? input.height : undefined,
         weight: input.weight !== undefined ? input.weight : undefined,
         gender: input.gender !== undefined ? input.gender : undefined,
+        avatar: nextAvatar,
       },
       select: USER_PUBLIC_SELECT,
     });
