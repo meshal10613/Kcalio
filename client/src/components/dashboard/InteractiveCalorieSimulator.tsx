@@ -24,14 +24,17 @@ import {
 import { Slider } from "@/components/ui/slider";
 import {
   COOKING_STYLE_META,
-  MEAL_PERIOD_META,
-  MEAL_PERIOD_ORDER,
   calculateMealCalories,
   cn,
   formatKcal,
+  getCurrentSlotKey,
   inferFoodCategory,
 } from "@/lib/utils";
-import { useAddMealMutation } from "@/store/api/mealsApi";
+import { useAppSelector } from "@/store";
+import {
+  useAddMealMutation,
+  useGetMealSlotsQuery,
+} from "@/store/api/mealsApi";
 import type { CookingStyle, MealPeriod } from "@/types/enum";
 import type { FoodItemDTO } from "@/types/food";
 
@@ -41,6 +44,7 @@ interface InteractiveCalorieSimulatorProps {
   currentTotalKcal: number;
   dailyGoal: number;
   onPrefillModal?: (prefill: {
+    foodItemId?: string;
     foodName: string;
     category: string;
     grams: number;
@@ -101,7 +105,12 @@ export function InteractiveCalorieSimulator({
   const [cookingStyle, setCookingStyle] = useState<CookingStyle>(
     defaultFood?.defaultCookingStyle ?? "STANDARD"
   );
-  const [period, setPeriod] = useState<MealPeriod>("MIDDAY");
+  const user = useAppSelector((state) => state.user.user);
+  const { data: slotsData } = useGetMealSlotsQuery();
+  const slots = slotsData?.slots ?? [];
+  const [period, setPeriod] = useState<MealPeriod>(() =>
+    getCurrentSlotKey(slots, user?.timezone)
+  );
 
   const [addMeal, { isLoading: isSaving }] = useAddMealMutation();
 
@@ -126,14 +135,16 @@ export function InteractiveCalorieSimulator({
   }
 
   async function handleQuickLog() {
+    if (!matchedFood || !("createdById" in matchedFood)) {
+      toast.info("Select a food from the catalog to log a meal.");
+      return;
+    }
     try {
       await addMeal({
         date: selectedDate,
         period,
-        foodName: selectedFoodName,
-        category: activeCategory,
+        foodItemId: matchedFood.id,
         grams,
-        kcalPer100g,
         cookingStyle,
         notes: `Logged via Simulator (${COOKING_STYLE_META[cookingStyle].shortLabel})`,
       }).unwrap();
@@ -201,9 +212,9 @@ export function InteractiveCalorieSimulator({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {MEAL_PERIOD_ORDER.map((p) => (
-                  <SelectItem key={p} value={p}>
-                    {MEAL_PERIOD_META[p].label}
+                {slots.map((s) => (
+                  <SelectItem key={s.key} value={s.key}>
+                    {s.label} ({s.timeRange})
                   </SelectItem>
                 ))}
               </SelectContent>

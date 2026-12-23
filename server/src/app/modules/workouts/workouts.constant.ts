@@ -1,3 +1,6 @@
+export const WORKOUT_MEASURE_TYPE_VALUES = ["REPS", "SECONDS"] as const;
+export const WORKOUT_ENVIRONMENT_VALUES = ["HOME", "GYM"] as const;
+
 export const WORKOUT_SPLIT_VALUES = [
   "CHEST_DAY",
   "BACK_DAY",
@@ -48,6 +51,7 @@ export const WORKOUT_MESSAGES = {
 export const DEFAULT_STARTER_EXERCISES = [
   {
     name: "Standard Push-Ups",
+    environment: "HOME" as const,
     split: "CHEST_DAY",
     targetMuscle: "Chest, Front Delts & Triceps",
     defaultSets: 4,
@@ -57,6 +61,7 @@ export const DEFAULT_STARTER_EXERCISES = [
   },
   {
     name: "Incline Dumbbell Press",
+    environment: "GYM" as const,
     split: "CHEST_DAY",
     targetMuscle: "Upper Chest & Shoulders",
     defaultSets: 4,
@@ -66,6 +71,7 @@ export const DEFAULT_STARTER_EXERCISES = [
   },
   {
     name: "Bodyweight & Barbell Squats",
+    environment: "GYM" as const,
     split: "LEG_DAY",
     targetMuscle: "Quads, Glutes & Hamstrings",
     defaultSets: 4,
@@ -75,6 +81,7 @@ export const DEFAULT_STARTER_EXERCISES = [
   },
   {
     name: "Walking Forward Lunges",
+    environment: "HOME" as const,
     split: "LEG_DAY",
     targetMuscle: "Quads, Glutes & Balance",
     defaultSets: 3,
@@ -84,6 +91,7 @@ export const DEFAULT_STARTER_EXERCISES = [
   },
   {
     name: "Bent-Over Rows / Pull-Ups",
+    environment: "GYM" as const,
     split: "BACK_DAY",
     targetMuscle: "Lats, Rhomboids & Mid Back",
     defaultSets: 4,
@@ -93,6 +101,7 @@ export const DEFAULT_STARTER_EXERCISES = [
   },
   {
     name: "Overhead Shoulder Press",
+    environment: "GYM" as const,
     split: "SHOULDER_DAY",
     targetMuscle: "Deltoids & Upper Triceps",
     defaultSets: 3,
@@ -102,6 +111,7 @@ export const DEFAULT_STARTER_EXERCISES = [
   },
   {
     name: "Dumbbell Bicep Curls",
+    environment: "GYM" as const,
     split: "ARM_DAY",
     targetMuscle: "Biceps & Forearms",
     defaultSets: 3,
@@ -111,24 +121,31 @@ export const DEFAULT_STARTER_EXERCISES = [
   },
   {
     name: "Forearm Core Plank Hold",
+    environment: "HOME" as const,
     split: "CORE_ABS",
     targetMuscle: "Transverse Abs & Lower Back",
     defaultSets: 3,
-    defaultReps: 45,
+    defaultReps: 1,
+    measureType: "SECONDS" as const,
+    defaultDurationSeconds: 45,
     kcalPerSet: 14,
     animationKey: "plank",
   },
   {
     name: "High-Knee Jumping Jacks",
+    environment: "HOME" as const,
     split: "CARDIO_HIIT",
     targetMuscle: "Cardiorespiratory & Calves",
     defaultSets: 4,
-    defaultReps: 30,
+    defaultReps: 1,
+    measureType: "SECONDS" as const,
+    defaultDurationSeconds: 30,
     kcalPerSet: 32,
     animationKey: "cardio",
   },
   {
     name: "Full-Body Burpee Flow",
+    environment: "HOME" as const,
     split: "FULL_BODY",
     targetMuscle: "Total Body Conditioning",
     defaultSets: 3,
@@ -138,6 +155,7 @@ export const DEFAULT_STARTER_EXERCISES = [
   },
   {
     name: "Push Circuit (Chest & Triceps)",
+    environment: "HOME" as const,
     split: "PUSH",
     targetMuscle: "Chest, Shoulders & Triceps",
     defaultSets: 4,
@@ -147,6 +165,7 @@ export const DEFAULT_STARTER_EXERCISES = [
   },
   {
     name: "Pull Circuit (Back & Biceps)",
+    environment: "HOME" as const,
     split: "PULL",
     targetMuscle: "Upper Back, Lats & Biceps",
     defaultSets: 4,

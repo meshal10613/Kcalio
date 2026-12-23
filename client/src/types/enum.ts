@@ -5,11 +5,16 @@ export type UserStatus = "PENDING" | "ACTIVE" | "BLOCKED";
 export type Gender = "MAN" | "WOMAN";
 
 export type MealPeriod =
-  | "MORNING"
-  | "MIDDAY"
-  | "AFTERNOON"
-  | "EVENING"
-  | "SNACK";
+  | "MIDNIGHT_SNACK"
+  | "PRE_DAWN"
+  | "BREAKFAST"
+  | "MORNING_SNACK"
+  | "LUNCH"
+  | "AFTERNOON_SNACK"
+  | "DINNER"
+  | "SUPPER";
+
+export type MealSlotKey = MealPeriod;
 
 export type CookingStyle = "LIGHT_JHOL" | "STANDARD" | "RICH_BHUNA";
 

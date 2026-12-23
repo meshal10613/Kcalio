@@ -42,9 +42,11 @@ export interface RegisterResult {
 export interface UserDtoSource {
   id: string;
   name: string;
+  username?: string | null;
   email: string;
   role: string;
   status: string;
+  isProfilePublic?: boolean;
   phoneNumber: string | null;
   dateOfBirth: Date | null;
   height: number | null;
@@ -52,6 +54,7 @@ export interface UserDtoSource {
   gender: string | null;
   avatar?: string | null;
   dailyCalorieGoal: number;
+  timezone?: string;
   createdAt?: Date;
   updatedAt?: Date;
   account?: { mustChangePassword: boolean } | null;

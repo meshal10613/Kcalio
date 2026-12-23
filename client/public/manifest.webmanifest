@@ -1,0 +1,23 @@
+{
+  "name": "Kcalio — Your Calories, Under Control",
+  "short_name": "Kcalio",
+  "description": "Personal interactive Calorie & Nutrition Dashboard for daily meals, body metrics, and workouts.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#10b981",
+  "icons": [
+    {
+      "src": "/logo/icon-192.webp",
+      "sizes": "192x192",
+      "type": "image/webp",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/logo/icon-512.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any"
+    }
+  ]
+}

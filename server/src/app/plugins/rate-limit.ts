@@ -2,6 +2,8 @@ import rateLimit from "@fastify/rate-limit";
 import type { FastifyInstance } from "fastify";
 import type { Redis } from "ioredis";
 import { env } from "../config/env";
+import { verifyAccessToken } from "../lib/tokens";
+import { extractAccessToken } from "./auth";
 
 export async function registerRateLimitPlugin(
   app: FastifyInstance,
@@ -22,6 +24,19 @@ export async function registerRateLimitPlugin(
     skipOnError: true,
     nameSpace: "kcalio:rl:",
     ...(redisClient ? { redis: redisClient } : {}),
+    keyGenerator: async (request) => {
+      if (request.authUser?.sub) {
+        return `user:${request.authUser.sub}`;
+      }
+      const rawToken = extractAccessToken(request);
+      if (rawToken) {
+        const payload = await verifyAccessToken(rawToken);
+        if (payload?.sub) {
+          return `user:${payload.sub}`;
+        }
+      }
+      return `ip:${request.ip}`;
+    },
     errorResponseBuilder: (_req, context) => ({
       error: `Too many requests. Please retry after ${context.after}.`,
       code: "RATE_LIMIT_EXCEEDED",

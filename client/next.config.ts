@@ -1,14 +1,20 @@
 import type { NextConfig } from "next";
 
-function resolveConnectSources(): string {
-  const sources = new Set<string>(["'self'"]);
-  const rawApi = process.env.NEXT_PUBLIC_API_URL?.trim();
-  if (rawApi && rawApi !== "/api") {
+function resolveOriginCandidates(): string[] {
+  const candidates = [
+    process.env.NEXT_PUBLIC_API_URL,
+    process.env.NEXT_PUBLIC_IMAGE_ORIGIN,
+    process.env.IMAGE_PUBLIC_BASE_URL,
+  ];
+  const origins = new Set<string>();
+  for (const raw of candidates) {
+    const trimmed = raw?.trim();
+    if (!trimmed || trimmed === "/api") continue;
     try {
-      const parsed = new URL(rawApi);
-      sources.add(parsed.origin);
+      const parsed = new URL(trimmed);
+      origins.add(parsed.origin);
       if (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") {
-        sources.add(
+        origins.add(
           `${parsed.protocol}//${parsed.hostname === "localhost" ? "127.0.0.1" : "localhost"}:${parsed.port || "4000"}`,
         );
       }
@@ -16,11 +22,38 @@ function resolveConnectSources(): string {
       // Ignore relative paths
     }
   }
+  return Array.from(origins);
+}
+
+function resolveConnectSources(): string {
+  const sources = new Set<string>(["'self'", ...resolveOriginCandidates()]);
   if (process.env.NODE_ENV !== "production") {
     sources.add("ws:");
     sources.add("wss:");
   }
   return Array.from(sources).join(" ");
+}
+
+function resolveImageSources(): string {
+  const sources = new Set<string>([
+    "'self'",
+    "data:",
+    "blob:",
+    "https://raw.githubusercontent.com",
+    ...resolveOriginCandidates(),
+  ]);
+  return Array.from(sources).join(" ");
+}
+
+function resolveRemotePatterns() {
+  return resolveOriginCandidates().map((origin) => {
+    const parsed = new URL(origin);
+    return {
+      protocol: parsed.protocol.replace(":", "") as "http" | "https",
+      hostname: parsed.hostname,
+      ...(parsed.port ? { port: parsed.port } : {}),
+    };
+  });
 }
 
 const isHttpsProduction =
@@ -33,7 +66,8 @@ const cspHeader = [
   "frame-ancestors 'none'",
   "object-src 'none'",
   "form-action 'self'",
-  "img-src 'self' data: blob:",
+  `img-src ${resolveImageSources()}`,
+  "media-src 'self' https://raw.githubusercontent.com blob:",
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline'",
   `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV !== "production" ? " 'unsafe-eval'" : ""}`,
@@ -43,6 +77,9 @@ const cspHeader = [
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  images: {
+    remotePatterns: resolveRemotePatterns(),
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
@@ -74,6 +111,24 @@ const nextConfig: NextConfig = {
     }
 
     return [
+      {
+        source: "/sw.js",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "no-cache, no-store, must-revalidate",
+          },
+        ],
+      },
+      {
+        source: "/workouts/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
       {
         source: "/(.*)",
         headers: securityHeaders,

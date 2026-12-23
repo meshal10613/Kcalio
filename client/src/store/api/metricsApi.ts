@@ -34,7 +34,7 @@ export const metricsApi = baseApi.injectEndpoints({
         url: `/metrics/${id}`,
         method: "DELETE",
       }),
-      invalidatesTags: ["BodyMetrics"],
+      invalidatesTags: ["BodyMetrics", "UserProfile", "DashboardStats"],
     }),
   }),
 });

@@ -34,11 +34,14 @@ export const UserStatusSchema = z.enum(["PENDING", "ACTIVE", "BLOCKED"]);
 export const GenderSchema = z.enum(["MAN", "WOMAN"]);
 export const AvatarIdSchema = z.enum(ALL_AVATAR_IDS);
 export const MealPeriodSchema = z.enum([
-  "MORNING",
-  "MIDDAY",
-  "AFTERNOON",
-  "EVENING",
-  "SNACK",
+  "MIDNIGHT_SNACK",
+  "PRE_DAWN",
+  "BREAKFAST",
+  "MORNING_SNACK",
+  "LUNCH",
+  "AFTERNOON_SNACK",
+  "DINNER",
+  "SUPPER",
 ]);
 export const CookingStyleSchema = z.enum([
   "LIGHT_JHOL",
@@ -165,6 +168,15 @@ export const updateProfileSchema = z.object({
     .trim()
     .min(2, "Name must be at least 2 characters.")
     .max(80, "Name cannot exceed 80 characters."),
+  username: z
+    .string()
+    .trim()
+    .min(3, "Username must be at least 3 characters.")
+    .max(30, "Username cannot exceed 30 characters.")
+    .regex(/^\S+$/, "Username cannot contain spaces.")
+    .nullable()
+    .optional(),
+  isProfilePublic: z.boolean().optional(),
   dailyCalorieGoal: z.coerce
     .number()
     .int("Daily calorie goal must be a whole number.")
@@ -217,43 +229,48 @@ export const createMealSchema = z.object({
   date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must use YYYY-MM-DD format.")
-    .refine((val) => isValidCalendarDate(val), "Invalid calendar date."),
-  period: MealPeriodSchema,
-  foodName: z
-    .string()
-    .trim()
-    .min(1, "Food name is required.")
-    .max(120, "Food name is too long."),
-  category: z.string().trim().max(60).optional(),
+    .refine((val) => isValidCalendarDate(val), "Invalid calendar date.")
+    .optional(),
+  eatenAt: z.string().optional(),
+  slot: MealPeriodSchema.optional(),
+  period: MealPeriodSchema.optional(),
+  foodItemId: z.string().uuid("Please select a food from the catalog."),
   grams: z.coerce
     .number()
     .min(1, "Portion must be at least 1g.")
     .max(5000, "Portion cannot exceed 5,000g."),
-  kcalPer100g: z.coerce
-    .number()
-    .min(0, "kcal/100g cannot be negative.")
-    .max(1000, "kcal/100g cannot exceed 1,000."),
   cookingStyle: CookingStyleSchema.default("STANDARD"),
   notes: z.string().trim().max(300, "Notes cannot exceed 300 characters.").optional(),
 });
 
-export const updateMealSchema = createMealSchema.partial();
+export const updateMealSchema = z.object({
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must use YYYY-MM-DD format.")
+    .refine((val) => isValidCalendarDate(val), "Invalid calendar date.")
+    .optional(),
+  eatenAt: z.string().nullable().optional(),
+  slot: MealPeriodSchema.optional(),
+  period: MealPeriodSchema.optional(),
+  foodItemId: z.string().uuid("Invalid food selection.").optional(),
+  grams: z.coerce
+    .number()
+    .min(1, "Portion must be at least 1g.")
+    .max(5000, "Portion cannot exceed 5,000g.")
+    .optional(),
+  cookingStyle: CookingStyleSchema.optional(),
+  notes: z.string().trim().max(300, "Notes cannot exceed 300 characters.").optional(),
+});
 
-export const createFoodItemSchema = z.object({
+export const createFoodRequestSchema = z.object({
   name: z
     .string()
     .trim()
     .min(1, "Food name is required.")
     .max(120, "Food name is too long."),
-  category: z.string().trim().max(60).default("Home-Cooked Meals"),
-  kcalPer100g: z.coerce
-    .number()
-    .min(0, "kcal/100g cannot be negative.")
-    .max(1000, "kcal/100g cannot exceed 1,000."),
-  proteinPer100g: z.coerce.number().min(0).max(100).default(0),
-  carbsPer100g: z.coerce.number().min(0).max(100).default(0),
-  fatPer100g: z.coerce.number().min(0).max(100).default(0),
-  defaultCookingStyle: CookingStyleSchema.default("STANDARD"),
+  category: z.string().trim().max(60).optional(),
+  note: z.string().trim().max(300, "Note cannot exceed 300 characters.").optional(),
+  suggestedKcalPer100g: z.coerce.number().min(0).max(1000).optional(),
 });
 
 export const upsertBodyMetricSchema = z.object({

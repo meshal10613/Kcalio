@@ -8,12 +8,16 @@ import {
 import { UsersController } from "./users.controller";
 import type { UsersService } from "./users.service";
 import {
+  adminMonitorStatsResponseSchema,
   adminUpdateStatusBodySchema,
   adminUpdateStatusResponseSchema,
   adminUserIdParamsSchema,
   adminUsersListResponseSchema,
+  adminUsersQuerySchema,
   changePasswordBodySchema,
   changePasswordVoluntaryBodySchema,
+  publicProfileParamsSchema,
+  publicProfileResponseSchema,
   updateProfileBodySchema,
   userProfileResponseSchema,
 } from "./users.validation";
@@ -29,16 +33,49 @@ export function createUsersRoutes(
   const requireAdmin = requireRole("ADMIN");
 
   return async (app) => {
-    app.addHook("preHandler", authenticate);
+    app.get(
+      "/public/:username",
+      {
+        schema: {
+          tags: ["Users"],
+          summary: "Fetch public shareable user profile by username (non-admin only)",
+          params: publicProfileParamsSchema,
+          response: {
+            200: publicProfileResponseSchema,
+            404: errorResponseSchema,
+          },
+        },
+      },
+      controller.getPublicProfile
+    );
+
+    app.get(
+      "/admin/monitor",
+      {
+        preHandler: [authenticate, requireAdmin],
+        schema: {
+          tags: ["Users"],
+          summary: "Admin: system monitoring analytics",
+          security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+          response: {
+            200: adminMonitorStatsResponseSchema,
+            401: errorResponseSchema,
+            403: errorResponseSchema,
+          },
+        },
+      },
+      controller.getAdminMonitorStats
+    );
 
     app.get(
       "/",
       {
-        preHandler: requireAdmin,
+        preHandler: [authenticate, requireAdmin],
         schema: {
           tags: ["Users"],
-          summary: "Admin: list all registered users and active session counts",
+          summary: "Admin: list registered users and active session counts (cursor paginated)",
           security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+          querystring: adminUsersQuerySchema,
           response: {
             200: adminUsersListResponseSchema,
             401: errorResponseSchema,
@@ -52,7 +89,7 @@ export function createUsersRoutes(
     app.patch(
       "/:id/status",
       {
-        preHandler: requireAdmin,
+        preHandler: [authenticate, requireAdmin],
         schema: {
           tags: ["Users"],
           summary: "Admin: update user status (PENDING, ACTIVE, BLOCKED) and delete all user sessions",
@@ -74,6 +111,7 @@ export function createUsersRoutes(
     app.get(
       "/profile",
       {
+        preHandler: authenticate,
         schema: {
           tags: ["Users"],
           summary: "Fetch authenticated user profile",
@@ -91,6 +129,7 @@ export function createUsersRoutes(
     app.patch(
       "/profile",
       {
+        preHandler: authenticate,
         schema: {
           tags: ["Users"],
           summary: "Update user profile, body metrics, and daily calorie goal",
@@ -109,6 +148,7 @@ export function createUsersRoutes(
     app.post(
       "/change-password",
       {
+        preHandler: authenticate,
         schema: {
           tags: ["Users"],
           summary: "Complete forced password update",
@@ -127,6 +167,7 @@ export function createUsersRoutes(
     app.post(
       "/change-password-voluntary",
       {
+        preHandler: authenticate,
         schema: {
           tags: ["Users"],
           summary: "Voluntarily update account password and revoke prior sessions",

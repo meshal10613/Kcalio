@@ -1,19 +1,27 @@
 model MealLog {
-  id           String       @id @default(uuid())
-  userId       String
-  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  date         DateTime
-  period       MealPeriod
-  foodName     String
-  category     String       @default("Meals")
+  id              String       @id @default(uuid())
+  userId          String
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  foodItemId      String?
+  foodItem        FoodItem?    @relation(fields: [foodItemId], references: [id], onDelete: SetNull)
+  date            DateTime
+  eatenAt         DateTime?
+  period          MealPeriod
+  foodName        String
+  foodImageUrl    String?
+  category        String       @default("Meals")
   grams        Float
-  kcalPer100g  Float
-  totalKcal    Float
-  cookingStyle CookingStyle @default(STANDARD)
+  kcalPer100g     Float
+  totalKcal       Float
+  proteinGrams    Float?
+  carbsGrams      Float?
+  fatGrams        Float?
+  macrosEstimated Boolean      @default(false)
+  cookingStyle    CookingStyle @default(STANDARD)
   notes        String?
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 
-  @@index([userId, date])
-  @@index([userId, period])
+  @@index([userId, date, createdAt])
+  @@index([foodItemId])
 }

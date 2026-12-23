@@ -6,10 +6,14 @@ import {
   calculateMealCalories,
   calculateWorkoutCalories,
   dayRangeFromKey,
+  getTodayDateKey,
   inferFoodCategory,
   parseCalendarDate,
+  resolveMealSlot,
   toDateKey,
 } from "../src/app/lib/nutrition";
+import { updateMealBodySchema } from "../src/app/modules/meals/meals.validation";
+import { mapLegacyMealPeriod } from "../src/app/seed/migrate-slots";
 
 describe("nutrition utilities", () => {
   it("calculates meal calories with cooking style multipliers", () => {
@@ -55,5 +59,42 @@ describe("nutrition utilities", () => {
     expect(inferFoodCategory("Dudh Cha")).toBe("Beverages & Drinks");
     expect(inferFoodCategory("Guava (Peyara)")).toBe("Fruits & Snacks");
     expect(inferFoodCategory("Special Khashir Korma")).toBe("Home-Cooked Meals");
+  });
+
+  it("resolves today's date key in the user's IANA timezone and omits defaults in updateMealBodySchema", () => {
+    // 2026-12-23T21:00:00Z is 2026-12-24 03:00 in Asia/Dhaka (UTC+6)
+    const utcLateNight = new Date("2026-12-23T21:00:00.000Z");
+    expect(getTodayDateKey("UTC", utcLateNight)).toBe("2026-12-23");
+    expect(getTodayDateKey("Asia/Dhaka", utcLateNight)).toBe("2026-12-24");
+
+    // B7: PATCH without cookingStyle must NOT inject "STANDARD"
+    const parsedPatch = updateMealBodySchema.parse({ grams: 250 });
+    expect(parsedPatch).toEqual({ grams: 250 });
+    expect("cookingStyle" in parsedPatch).toBe(false);
+  });
+
+  it("maps 8 meal slots at exact boundary times in Asia/Dhaka and maps legacy 5 periods", () => {
+    // 02:59 Asia/Dhaka (UTC+6) = 20:59Z previous day
+    expect(
+      resolveMealSlot(new Date("2026-12-22T20:59:00.000Z"), "Asia/Dhaka")
+    ).toBe("MIDNIGHT_SNACK");
+    // 03:00 Asia/Dhaka (UTC+6) = 21:00Z previous day
+    expect(
+      resolveMealSlot(new Date("2026-12-22T21:00:00.000Z"), "Asia/Dhaka")
+    ).toBe("PRE_DAWN");
+    // 23:59 Asia/Dhaka (UTC+6) = 17:59Z same day
+    expect(
+      resolveMealSlot(new Date("2026-12-23T17:59:00.000Z"), "Asia/Dhaka")
+    ).toBe("SUPPER");
+    // 00:00 Asia/Dhaka (UTC+6) = 18:00Z previous day
+    expect(
+      resolveMealSlot(new Date("2026-12-23T18:00:00.000Z"), "Asia/Dhaka")
+    ).toBe("MIDNIGHT_SNACK");
+
+    expect(mapLegacyMealPeriod("MORNING")).toBe("BREAKFAST");
+    expect(mapLegacyMealPeriod("MIDDAY")).toBe("LUNCH");
+    expect(mapLegacyMealPeriod("AFTERNOON")).toBe("AFTERNOON_SNACK");
+    expect(mapLegacyMealPeriod("EVENING")).toBe("DINNER");
+    expect(mapLegacyMealPeriod("SNACK")).toBe("SUPPER");
   });
 });

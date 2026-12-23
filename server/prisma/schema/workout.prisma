@@ -1,41 +1,93 @@
+model Exercise {
+  id                     String             @id @default(uuid())
+  slug                   String             @unique
+  name                   String
+  environment            WorkoutEnvironment @default(HOME)
+  split                  WorkoutSplit       @default(FULL_BODY)
+  muscles                String
+  equipment              String             @default("bodyweight")
+  level                  String             @default("beginner")
+  measureType            WorkoutMeasureType @default(REPS)
+  defaultSets            Int                @default(3)
+  defaultReps            Int                @default(12)
+  defaultDurationSeconds Int?
+  kcalPerSet             Float              @default(16)
+  cues                   String[]           @default([])
+  animationKey           String             @default("full_body")
+  videoPath              String?
+  posterPath             String?
+  isActive               Boolean            @default(true)
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  dailyLogs DailyWorkoutLog[]
+
+  @@index([environment, isActive])
+  @@index([split, isActive])
+}
+
 model WorkoutExercise {
-  id              String       @id @default(uuid())
-  userId          String
-  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name            String
-  split           WorkoutSplit @default(FULL_BODY)
-  customSplitName String?
-  targetMuscle    String       @default("Full Body")
-  defaultSets     Int          @default(3)
-  defaultReps     Int          @default(12)
-  kcalPerSet      Float        @default(18)
-  animationKey    String       @default("full_body")
-  createdAt       DateTime     @default(now())
+  id                     String             @id @default(uuid())
+  userId                 String
+  user                   User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name                   String
+  environment            WorkoutEnvironment @default(HOME)
+  split                  WorkoutSplit       @default(FULL_BODY)
+  customSplitName        String?
+  targetMuscle           String             @default("Full Body")
+  defaultSets            Int                @default(3)
+  defaultReps            Int                @default(12)
+  measureType            WorkoutMeasureType @default(REPS)
+  defaultDurationSeconds Int?
+  kcalPerSet             Float              @default(18)
+  animationKey           String             @default("full_body")
+  createdAt              DateTime           @default(now())
 
   @@unique([userId, name])
   @@index([userId, split])
 }
 
 model DailyWorkoutLog {
-  id              String       @id @default(uuid())
+  id              String             @id @default(uuid())
   userId          String
-  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user            User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exerciseId      String?
+  exercise        Exercise?          @relation(fields: [exerciseId], references: [id], onDelete: SetNull)
   date            DateTime
-  split           WorkoutSplit @default(FULL_BODY)
+  environment     WorkoutEnvironment @default(HOME)
+  split           WorkoutSplit       @default(FULL_BODY)
   customSplitName String?
   exerciseName    String
-  targetMuscle    String       @default("Full Body")
+  targetMuscle    String             @default("Full Body")
   sets            Int
   reps            Int
+  measureType     WorkoutMeasureType @default(REPS)
+  durationSeconds Int?
   kcalPerSet      Float
   caloriesBurned  Int
-  completed       Boolean      @default(false)
+  completed       Boolean            @default(false)
   completedAt     DateTime?
-  animationKey    String       @default("full_body")
+  animationKey    String             @default("full_body")
+  videoPath       String?
+  posterPath      String?
   notes           String?
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
 
-  @@index([userId, date])
-  @@index([userId, split])
+  @@index([userId, date, createdAt])
+  @@index([exerciseId])
+}
+
+model WeeklyWorkoutSchedule {
+  id         String        @id @default(uuid())
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dayOfWeek  Int
+  split      WorkoutSplit?
+  isRestDay  Boolean       @default(false)
+  customName String?
+  updatedAt  DateTime      @updatedAt
+
+  @@unique([userId, dayOfWeek])
+  @@index([userId])
 }

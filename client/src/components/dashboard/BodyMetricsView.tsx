@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore, type FormEvent } from "react";
+import dynamic from "next/dynamic";
 import {
   Activity,
   CalendarDays,
@@ -12,15 +13,6 @@ import {
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { toast } from "sonner";
 import { AnimatedCounter } from "@/components/dashboard/AnimatedCounter";
 import { HumanArchitectureCard } from "@/components/dashboard/HumanArchitectureCard";
@@ -73,6 +65,17 @@ import type { MetricRange } from "@/types/enum";
 import type { BodyMetricLog } from "@/types/metrics";
 
 const emptySubscribe = () => () => {};
+
+const BodyMetricsChart = dynamic(
+  () =>
+    import("@/components/dashboard/BodyMetricsChart").then(
+      (mod) => mod.BodyMetricsChart
+    ),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-[250px] w-full rounded-xl" />,
+  }
+);
 
 const RANGE_OPTIONS: Array<{ value: MetricRange; label: string }> = [
   { value: "7d", label: "Last 7 Days" },
@@ -133,7 +136,7 @@ export function BodyMetricsView() {
     () => true,
     () => false
   );
-  const todayKey = getTodayDateKey();
+  const todayKey = getTodayDateKey(user?.timezone);
 
   const [range, setRange] = useState<MetricRange>("30d");
   const [date, setDate] = useState(todayKey);
@@ -524,51 +527,7 @@ export function BodyMetricsView() {
           ) : !mounted ? (
             <Skeleton className="h-[250px] w-full rounded-xl" />
           ) : (
-            <div className="h-[250px] w-full">
-              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                <AreaChart
-                  data={chartData}
-                  margin={{ top: 12, right: 16, left: 0, bottom: 4 }}
-                >
-                  <defs>
-                    <linearGradient id="weightAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    vertical={false}
-                    stroke="currentColor"
-                    className="text-border/70"
-                  />
-                  <XAxis
-                    dataKey="shortLabel"
-                    tick={{ fontSize: 11 }}
-                    stroke="currentColor"
-                    className="text-muted-foreground"
-                  />
-                  <YAxis
-                    domain={["auto", "auto"]}
-                    tick={{ fontSize: 11 }}
-                    stroke="currentColor"
-                    className="text-muted-foreground"
-                    unit=" kg"
-                    width={62}
-                  />
-                  <Tooltip content={<HistoryChartTooltip />} />
-                  <Area
-                    type="monotone"
-                    dataKey="weight"
-                    name="Weight (kg)"
-                    stroke="#10b981"
-                    strokeWidth={2.5}
-                    fill="url(#weightAreaGrad)"
-                    activeDot={{ r: 5 }}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
+            <BodyMetricsChart data={chartData} />
           )}
         </CardContent>
       </Card>

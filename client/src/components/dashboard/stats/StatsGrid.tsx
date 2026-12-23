@@ -27,9 +27,15 @@ export function StatsGrid({ stats, isLoading }: StatsGridProps) {
   const totalBadgeTone =
     netPercent > 100 ? "danger" : netPercent >= 85 ? "warning" : "positive";
 
-  const morning = stats?.subtotals.MORNING ?? 0;
-  const midday = stats?.subtotals.MIDDAY ?? 0;
-  const afternoonAndSnacks = stats?.subtotals.afternoonAndSnacks ?? 0;
+  const slotSubtotals = stats?.slotSubtotals ?? [];
+  const findSlot = (key: string) =>
+    slotSubtotals.find((s) => s.key === key)?.totalKcal ?? 0;
+  const breakfast = findSlot("BREAKFAST");
+  const lunch = findSlot("LUNCH");
+  const dinner = findSlot("DINNER");
+  const snacksAndOther = slotSubtotals
+    .filter((s) => s.key !== "BREAKFAST" && s.key !== "LUNCH")
+    .reduce((sum, s) => sum + s.totalKcal, 0);
 
   return (
     <section
@@ -69,15 +75,15 @@ export function StatsGrid({ stats, isLoading }: StatsGridProps) {
       />
 
       <StatsCard
-        title="Morning Subtotal"
-        value={morning}
-        subtitle="Ruti, egg, cha & breakfast"
+        title="Breakfast (06:00-09:00)"
+        value={breakfast}
+        subtitle="Morning slot intake"
         icon={Sunrise}
         tone="amber"
         badge={{
           label:
             totalKcal > 0
-              ? `${Math.round((morning / totalKcal) * 100)}% of day`
+              ? `${Math.round((breakfast / totalKcal) * 100)}% of day`
               : "0% of day",
           direction: "neutral",
           tone: "neutral",
@@ -86,15 +92,15 @@ export function StatsGrid({ stats, isLoading }: StatsGridProps) {
       />
 
       <StatsCard
-        title="Midday Subtotal"
-        value={midday}
-        subtitle="Rice, fish/meat curry & torkari"
+        title="Lunch (12:00-15:00)"
+        value={lunch}
+        subtitle="Midday slot intake"
         icon={Sun}
         tone="sky"
         badge={{
           label:
             totalKcal > 0
-              ? `${Math.round((midday / totalKcal) * 100)}% of day`
+              ? `${Math.round((lunch / totalKcal) * 100)}% of day`
               : "0% of day",
           direction: "neutral",
           tone: "neutral",
@@ -103,17 +109,17 @@ export function StatsGrid({ stats, isLoading }: StatsGridProps) {
       />
 
       <StatsCard
-        title="Afternoon / Snacks"
-        value={afternoonAndSnacks}
-        subtitle="Guava, muri, tea & light bites"
+        title="Dinner &amp; Snacks"
+        value={snacksAndOther}
+        subtitle="All snack, pre-dawn &amp; evening slots"
         icon={Apple}
         tone="violet"
         badge={{
           label:
-            stats?.subtotals.EVENING
-              ? `Evening: ${formatKcal(stats.subtotals.EVENING)} kcal`
+            dinner > 0
+              ? `Dinner: ${formatKcal(dinner)} kcal`
               : totalKcal > 0
-              ? `${Math.round((afternoonAndSnacks / totalKcal) * 100)}% of day`
+              ? `${Math.round((snacksAndOther / totalKcal) * 100)}% of day`
               : "0% of day",
           direction: "neutral",
           tone: "neutral",

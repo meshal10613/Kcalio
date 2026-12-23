@@ -10,7 +10,12 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  AdminFoodRequestsPanel,
+  AdminFoodsPanel,
+} from "@/components/dashboard/AdminFoodsManager";
 import { UserAvatar } from "@/components/UserAvatar";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -111,6 +116,14 @@ export function AdminUsersView() {
         </Button>
       </div>
 
+      <Tabs defaultValue="users" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="users">Users &amp; Sessions</TabsTrigger>
+          <TabsTrigger value="foods">Global Foods</TabsTrigger>
+          <TabsTrigger value="requests">Food Requests</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="users" className="mt-0">
       <Card className="border-border/70 bg-card shadow-xs">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
@@ -158,6 +171,7 @@ export function AdminUsersView() {
                           <div className="flex items-center gap-2.5">
                             <UserAvatar
                               id={u.id}
+                              role={u.role}
                               name={u.name}
                               gender={u.gender}
                               avatar={u.avatar}
@@ -283,6 +297,16 @@ export function AdminUsersView() {
           )}
         </CardContent>
       </Card>
+        </TabsContent>
+
+        <TabsContent value="foods" className="mt-0">
+          <AdminFoodsPanel />
+        </TabsContent>
+
+        <TabsContent value="requests" className="mt-0">
+          <AdminFoodRequestsPanel />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

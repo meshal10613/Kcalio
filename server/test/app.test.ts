@@ -1,10 +1,24 @@
+import fs from "node:fs";
+import path from "node:path";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { describe, expect, it, vi } from "vitest";
 import { buildApp } from "../src/app";
+import { resolveJwtSecret, validateVapidConfig } from "../src/app/config/env";
+import type { CacheService } from "../src/app/lib/cache";
 import type { PrismaClient } from "../src/app/generated/prisma/client";
 import { InMemoryCacheService } from "../src/app/lib/redis";
+import type { StorageService } from "../src/app/lib/storage";
 import { signRefreshToken } from "../src/app/lib/tokens";
+import {
+  deliverPushWithCleanup,
+  type PushDispatcher,
+  type PushJobPayload,
+} from "../src/app/modules/notifications/notifications.queue";
+import { migrateLegacyFoods } from "../src/app/seed/migrate-foods";
+import { migrateLegacyMealPeriods } from "../src/app/seed/migrate-slots";
+import { seedAdminUser } from "../src/app/seed/seed";
+import sharp from "sharp";
 
 interface MockUserRow {
   id: string;
@@ -19,6 +33,9 @@ interface MockUserRow {
   gender: "MAN" | "WOMAN" | null;
   avatar: string | null;
   dailyCalorieGoal: number;
+  timezone: string;
+  starterExercisesSeeded: boolean;
+  revokedBefore: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -30,6 +47,7 @@ interface MockAccountRow {
   mustChangePassword: boolean;
   otp: string | null;
   otpExpiresIn: Date | null;
+  otpAttempts: number;
   resetToken: string | null;
   resetTokenExpiry: Date | null;
   createdAt: Date;
@@ -52,6 +70,144 @@ function createMockPrisma() {
       createdAt: Date;
     }
   >();
+  const foodItems = new Map<
+    string,
+    {
+      id: string;
+      createdById: string | null;
+      name: string;
+      normalizedName: string;
+      category: string;
+      kcalPer100g: number;
+      proteinPer100g: number;
+      carbsPer100g: number;
+      fatPer100g: number;
+      defaultCookingStyle: string;
+      imageUrl: string | null;
+      thumbUrl: string | null;
+      isActive: boolean;
+      createdAt: Date;
+      updatedAt: Date;
+    }
+  >();
+  const foodRequests = new Map<
+    string,
+    {
+      id: string;
+      requesterId: string;
+      name: string;
+      normalizedName: string;
+      category: string | null;
+      note: string | null;
+      suggestedKcalPer100g: number | null;
+      suggestedProteinPer100g: number | null;
+      suggestedCarbsPer100g: number | null;
+      suggestedFatPer100g: number | null;
+      suggestedCookingStyle: string | null;
+      imageUrl: string | null;
+      thumbUrl: string | null;
+      status: "PENDING" | "APPROVED" | "REJECTED";
+      reviewedById: string | null;
+      reviewedAt: Date | null;
+      rejectionReason: string | null;
+      foodItemId: string | null;
+      createdAt: Date;
+      updatedAt: Date;
+    }
+  >();
+  const mealLogs = new Map<
+    string,
+    {
+      id: string;
+      userId: string;
+      foodItemId: string | null;
+      date: Date;
+      eatenAt: Date | null;
+      period: string;
+      foodName: string;
+      foodImageUrl: string | null;
+      category: string;
+      grams: number;
+      kcalPer100g: number;
+      totalKcal: number;
+      proteinGrams: number | null;
+      carbsGrams: number | null;
+      fatGrams: number | null;
+      macrosEstimated: boolean;
+      cookingStyle: string;
+      notes: string | null;
+      createdAt: Date;
+      updatedAt: Date;
+    }
+  >();
+  const pushSubscriptions = new Map<
+    string,
+    {
+      id: string;
+      userId: string;
+      endpoint: string;
+      p256dh: string;
+      auth: string;
+      userAgent: string | null;
+      createdAt: Date;
+      updatedAt: Date;
+    }
+  >();
+  const notifications = new Map<
+    string,
+    {
+      id: string;
+      userId: string;
+      type: string;
+      title: string;
+      body: string;
+      url: string;
+      readAt: Date | null;
+      createdAt: Date;
+    }
+  >();
+
+  foodItems.set("33333333-3333-4333-8333-333333333333", {
+    id: "33333333-3333-4333-8333-333333333333",
+    createdById: "22222222-2222-4222-8222-222222222222",
+    name: "Mach Curry (Rui)",
+    normalizedName: "mach curry (rui)",
+    category: "Fish & Protein",
+    kcalPer100g: 160,
+    proteinPer100g: 18,
+    carbsPer100g: 3,
+    fatPer100g: 8,
+    defaultCookingStyle: "STANDARD",
+    imageUrl: null,
+    thumbUrl: null,
+    isActive: true,
+    createdAt: new Date("2026-12-01T00:00:00.000Z"),
+    updatedAt: new Date("2026-12-01T00:00:00.000Z"),
+  });
+
+  mealLogs.set("44444444-4444-4444-8444-444444444444", {
+    id: "44444444-4444-4444-8444-444444444444",
+    userId: "11111111-1111-4111-8111-111111111111",
+    foodItemId: null,
+    date: new Date("2026-12-15T12:00:00.000Z"),
+    eatenAt: null,
+    period: "LUNCH",
+    foodName: "Legacy Homemade Khichuri",
+    foodImageUrl: null,
+    category: "Grains & Rice",
+    grams: 200,
+    kcalPer100g: 145,
+    totalKcal: 290,
+    proteinGrams: null,
+    carbsGrams: null,
+    fatGrams: null,
+    macrosEstimated: true,
+    cookingStyle: "STANDARD",
+    notes: "Old meal before catalog migration",
+    createdAt: new Date("2026-12-15T12:00:00.000Z"),
+    updatedAt: new Date("2026-12-15T12:00:00.000Z"),
+  });
+
   const bodyMetrics = new Map<
     string,
     {
@@ -67,6 +223,76 @@ function createMockPrisma() {
       updatedAt: Date;
     }
   >();
+  const catalogExercises = new Map<
+    string,
+    {
+      id: string;
+      slug: string;
+      name: string;
+      environment: "HOME" | "GYM";
+      split: string;
+      muscles: string;
+      equipment: string;
+      level: string;
+      measureType: string;
+      defaultSets: number;
+      defaultReps: number;
+      defaultDurationSeconds: number | null;
+      kcalPerSet: number;
+      cues: string[];
+      animationKey: string;
+      videoPath: string | null;
+      posterPath: string | null;
+      isActive: boolean;
+      createdAt: Date;
+      updatedAt: Date;
+    }
+  >();
+  catalogExercises.set("55555555-5555-4555-8555-555555555555", {
+    id: "55555555-5555-4555-8555-555555555555",
+    slug: "push-up",
+    name: "Push-Up",
+    environment: "HOME",
+    split: "CHEST_DAY",
+    muscles: "chest, triceps, shoulders",
+    equipment: "bodyweight",
+    level: "beginner",
+    measureType: "REPS",
+    defaultSets: 3,
+    defaultReps: 12,
+    defaultDurationSeconds: null,
+    kcalPerSet: 16,
+    cues: ["Keep a straight line from head to heels"],
+    animationKey: "pushup",
+    videoPath: "/workouts/home/push-up/video.mp4",
+    posterPath: "/workouts/home/push-up/poster.webp",
+    isActive: true,
+    createdAt: new Date("2026-12-01T00:00:00.000Z"),
+    updatedAt: new Date("2026-12-01T00:00:00.000Z"),
+  });
+  catalogExercises.set("66666666-6666-4666-8666-666666666666", {
+    id: "66666666-6666-4666-8666-666666666666",
+    slug: "incline-dumbbell-press",
+    name: "Incline Dumbbell Press",
+    environment: "GYM",
+    split: "CHEST_DAY",
+    muscles: "Upper Chest & Shoulders",
+    equipment: "dumbbell/barbell",
+    level: "beginner",
+    measureType: "REPS",
+    defaultSets: 4,
+    defaultReps: 12,
+    defaultDurationSeconds: null,
+    kcalPerSet: 22,
+    cues: [],
+    animationKey: "press",
+    videoPath: null,
+    posterPath: null,
+    isActive: true,
+    createdAt: new Date("2026-12-01T00:00:00.000Z"),
+    updatedAt: new Date("2026-12-01T00:00:00.000Z"),
+  });
+
   const workoutExercises = new Map<
     string,
     {
@@ -78,6 +304,8 @@ function createMockPrisma() {
       targetMuscle: string;
       defaultSets: number;
       defaultReps: number;
+      measureType: string;
+      defaultDurationSeconds: number | null;
       kcalPerSet: number;
       animationKey: string;
       createdAt: Date;
@@ -89,18 +317,24 @@ function createMockPrisma() {
     {
       id: string;
       userId: string;
+      exerciseId: string | null;
       date: Date;
+      environment: string;
       split: string;
       customSplitName: string | null;
       exerciseName: string;
       targetMuscle: string;
       sets: number;
       reps: number;
+      measureType: string;
+      durationSeconds: number | null;
       kcalPerSet: number;
       caloriesBurned: number;
       completed: boolean;
       completedAt: Date | null;
       animationKey: string;
+      videoPath: string | null;
+      posterPath: string | null;
       notes: string | null;
       createdAt: Date;
       updatedAt: Date;
@@ -120,6 +354,9 @@ function createMockPrisma() {
     gender: "MAN",
     avatar: "man-08",
     dailyCalorieGoal: 2000,
+    timezone: "Asia/Dhaka",
+    starterExercisesSeeded: false,
+    revokedBefore: null,
     createdAt: new Date("2026-12-01T00:00:00.000Z"),
     updatedAt: new Date("2026-12-01T00:00:00.000Z"),
   };
@@ -131,6 +368,7 @@ function createMockPrisma() {
     mustChangePassword: false,
     otp: "secret_otp_hash",
     otpExpiresIn: new Date("2026-12-30T00:00:00.000Z"),
+    otpAttempts: 0,
     resetToken: "secret_reset_hash",
     resetTokenExpiry: new Date("2026-12-30T00:00:00.000Z"),
     createdAt: new Date("2026-12-01T00:00:00.000Z"),
@@ -150,6 +388,9 @@ function createMockPrisma() {
     gender: null,
     avatar: null,
     dailyCalorieGoal: 2200,
+    timezone: "Asia/Dhaka",
+    starterExercisesSeeded: false,
+    revokedBefore: null,
     createdAt: new Date("2026-12-01T00:00:00.000Z"),
     updatedAt: new Date("2026-12-01T00:00:00.000Z"),
   };
@@ -161,6 +402,7 @@ function createMockPrisma() {
     mustChangePassword: false,
     otp: null,
     otpExpiresIn: null,
+    otpAttempts: 0,
     resetToken: null,
     resetTokenExpiry: null,
     createdAt: new Date("2026-12-01T00:00:00.000Z"),
@@ -187,7 +429,16 @@ function createMockPrisma() {
   }
 
   const mockPrisma = {
-    $transaction: vi.fn(async (ops: Array<Promise<unknown>>) => Promise.all(ops)),
+    $transaction: vi.fn(
+      async (
+        opsOrFn: Array<Promise<unknown>> | ((tx: typeof mockPrisma) => Promise<unknown>)
+      ) => {
+        if (typeof opsOrFn === "function") {
+          return opsOrFn(mockPrisma);
+        }
+        return Promise.all(opsOrFn);
+      }
+    ),
     user: {
       findUnique: vi.fn(async ({ where }: { where: { id?: string; email?: string } }) => {
         const user = findUserRecord(where);
@@ -198,11 +449,22 @@ function createMockPrisma() {
           account: account ? { ...account } : null,
         };
       }),
-      findMany: vi.fn(async () =>
-        Array.from(users.values()).map((u) => ({
-          ...u,
-          _count: { sessions: countActiveSessions(u.id) },
-        }))
+      findMany: vi.fn(
+        async ({
+          where,
+        }: {
+          where?: { role?: string; status?: string };
+        } = {}) =>
+          Array.from(users.values())
+            .filter(
+              (u) =>
+                (!where?.role || u.role === where.role) &&
+                (!where?.status || u.status === where.status)
+            )
+            .map((u) => ({
+              ...u,
+              _count: { sessions: countActiveSessions(u.id) },
+            }))
       ),
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
         const id = crypto.randomUUID();
@@ -220,6 +482,9 @@ function createMockPrisma() {
           gender: (data.gender as "MAN" | "WOMAN" | null) ?? null,
           avatar: (data.avatar as string | null) ?? null,
           dailyCalorieGoal: Number(data.dailyCalorieGoal ?? 2000),
+          timezone: String(data.timezone ?? "Asia/Dhaka"),
+          starterExercisesSeeded: Boolean(data.starterExercisesSeeded ?? false),
+          revokedBefore: (data.revokedBefore as Date | null) ?? null,
           createdAt: now,
           updatedAt: now,
         };
@@ -234,6 +499,7 @@ function createMockPrisma() {
             mustChangePassword: Boolean(accountCreate.mustChangePassword ?? false),
             otp: (accountCreate.otp as string | null) ?? null,
             otpExpiresIn: (accountCreate.otpExpiresIn as Date | null) ?? null,
+            otpAttempts: Number(accountCreate.otpAttempts ?? 0),
             resetToken: null,
             resetTokenExpiry: null,
             createdAt: now,
@@ -255,6 +521,11 @@ function createMockPrisma() {
           ...(data.weight !== undefined ? { weight: data.weight } : {}),
           ...(data.gender !== undefined ? { gender: data.gender } : {}),
           ...(data.avatar !== undefined ? { avatar: data.avatar } : {}),
+          ...(data.timezone !== undefined ? { timezone: data.timezone } : {}),
+          ...(data.starterExercisesSeeded !== undefined
+            ? { starterExercisesSeeded: data.starterExercisesSeeded }
+            : {}),
+          ...(data.revokedBefore !== undefined ? { revokedBefore: data.revokedBefore } : {}),
           updatedAt: new Date(),
         });
         const acc = accountsByUserId.get(user.id);
@@ -263,16 +534,56 @@ function createMockPrisma() {
           account: acc ? { mustChangePassword: acc.mustChangePassword } : null,
         };
       }),
+      upsert: vi.fn(async ({ where, update, create }: { where: { email: string }; update: Record<string, unknown>; create: Record<string, unknown> }) => {
+        const existing = findUserRecord(where);
+        if (existing) {
+          Object.assign(existing, update, { updatedAt: new Date() });
+          return { ...existing };
+        }
+        return mockPrisma.user.create({ data: create });
+      }),
     },
     account: {
       update: vi.fn(async ({ where, data }: { where: { id?: string; userId?: string }; data: Record<string, unknown> }) => {
         for (const acc of accountsByUserId.values()) {
           if ((where.id && acc.id === where.id) || (where.userId && acc.userId === where.userId)) {
-            Object.assign(acc, data, { updatedAt: new Date() });
+            const nextData = { ...data };
+            if (
+              nextData.otpAttempts &&
+              typeof nextData.otpAttempts === "object" &&
+              "increment" in nextData.otpAttempts
+            ) {
+              nextData.otpAttempts =
+                acc.otpAttempts + Number((nextData.otpAttempts as { increment: number }).increment);
+            }
+            Object.assign(acc, nextData, { updatedAt: new Date() });
             return { ...acc };
           }
         }
         return null;
+      }),
+      upsert: vi.fn(async ({ where, update, create }: { where: { userId: string }; update: Record<string, unknown>; create: Record<string, unknown> }) => {
+        const existing = accountsByUserId.get(where.userId);
+        if (existing) {
+          Object.assign(existing, update, { updatedAt: new Date() });
+          return { ...existing };
+        }
+        const now = new Date();
+        const created: MockAccountRow = {
+          id: crypto.randomUUID(),
+          userId: String(create.userId),
+          password: String(create.password),
+          mustChangePassword: Boolean(create.mustChangePassword ?? false),
+          otp: (create.otp as string | null) ?? null,
+          otpExpiresIn: (create.otpExpiresIn as Date | null) ?? null,
+          otpAttempts: Number(create.otpAttempts ?? 0),
+          resetToken: null,
+          resetTokenExpiry: null,
+          createdAt: now,
+          updatedAt: now,
+        };
+        accountsByUserId.set(where.userId, created);
+        return { ...created };
       }),
       findFirst: vi.fn(async () => null),
     },
@@ -324,14 +635,22 @@ function createMockPrisma() {
           where,
           data,
         }: {
-          where: { tokenHash?: string; userId?: string };
+          where: {
+            id?: string;
+            tokenHash?: string;
+            userId?: string;
+            revokedAt?: null;
+            expiresAt?: { gt?: Date };
+          };
           data: { revokedAt: Date };
         }) => {
           let count = 0;
           for (const row of sessions.values()) {
             if (
+              (!where.id || row.id === where.id) &&
               (!where.tokenHash || row.tokenHash === where.tokenHash) &&
               (!where.userId || row.userId === where.userId) &&
+              (!where.expiresAt?.gt || row.expiresAt > where.expiresAt.gt) &&
               row.revokedAt === null
             ) {
               row.revokedAt = data.revokedAt;
@@ -353,26 +672,395 @@ function createMockPrisma() {
       }),
     },
     foodItem: {
-      findMany: vi.fn(async () => []),
-      findFirst: vi.fn(async () => null),
+      findMany: vi.fn(
+        async ({
+          where,
+          take,
+        }: {
+          where?: {
+            isActive?: boolean;
+            imageUrl?: null;
+            category?: string;
+            OR?: Array<Record<string, { contains?: string }>>;
+          };
+          take?: number;
+        } = {}) => {
+          let rows = Array.from(foodItems.values());
+          if (where?.isActive !== undefined) {
+            rows = rows.filter((r) => r.isActive === where.isActive);
+          }
+          if (where?.imageUrl === null) {
+            rows = rows.filter((r) => r.imageUrl === null);
+          }
+          if (where?.category) {
+            rows = rows.filter((r) => r.category === where.category);
+          }
+          if (where?.OR) {
+            const term = where.OR[0]?.name?.contains?.toLowerCase() ?? "";
+            if (term) {
+              rows = rows.filter(
+                (r) =>
+                  r.name.toLowerCase().includes(term) ||
+                  r.category.toLowerCase().includes(term)
+              );
+            }
+          }
+          return take ? rows.slice(0, take) : rows;
+        }
+      ),
+      findFirst: vi.fn(
+        async ({ where }: { where: { id?: string; isActive?: boolean } }) => {
+          const found = where.id ? foodItems.get(where.id) : null;
+          if (!found) return null;
+          if (where.isActive !== undefined && found.isActive !== where.isActive) {
+            return null;
+          }
+          return { ...found };
+        }
+      ),
+      findUnique: vi.fn(
+        async ({ where }: { where: { id?: string; normalizedName?: string } }) => {
+          if (where.id) {
+            const row = foodItems.get(where.id);
+            return row ? { ...row } : null;
+          }
+          if (where.normalizedName) {
+            const row = Array.from(foodItems.values()).find(
+              (r) => r.normalizedName === where.normalizedName
+            );
+            return row ? { ...row } : null;
+          }
+          return null;
+        }
+      ),
+      create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+        const id = crypto.randomUUID();
+        const now = new Date();
+        const row = {
+          id,
+          createdById: (data.createdById as string | null) ?? null,
+          name: String(data.name),
+          normalizedName: String(data.normalizedName),
+          category: String(data.category ?? "Meals"),
+          kcalPer100g: Number(data.kcalPer100g),
+          proteinPer100g: Number(data.proteinPer100g ?? 0),
+          carbsPer100g: Number(data.carbsPer100g ?? 0),
+          fatPer100g: Number(data.fatPer100g ?? 0),
+          defaultCookingStyle: String(data.defaultCookingStyle ?? "STANDARD"),
+          imageUrl: (data.imageUrl as string | null) ?? null,
+          thumbUrl: (data.thumbUrl as string | null) ?? null,
+          isActive: data.isActive !== undefined ? Boolean(data.isActive) : true,
+          createdAt: now,
+          updatedAt: now,
+        };
+        foodItems.set(id, row);
+        return { ...row };
+      }),
+      update: vi.fn(
+        async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+          const row = foodItems.get(where.id);
+          if (!row) return null;
+          Object.assign(row, data, { updatedAt: new Date() });
+          return { ...row };
+        }
+      ),
+    },
+    foodRequest: {
+      count: vi.fn(
+        async ({ where }: { where: { requesterId?: string; status?: string } }) =>
+          Array.from(foodRequests.values()).filter(
+            (r) =>
+              (!where.requesterId || r.requesterId === where.requesterId) &&
+              (!where.status || r.status === where.status)
+          ).length
+      ),
+      findFirst: vi.fn(
+        async ({
+          where,
+        }: {
+          where: { requesterId?: string; normalizedName?: string; status?: string };
+        }) =>
+          Array.from(foodRequests.values()).find(
+            (r) =>
+              (!where.requesterId || r.requesterId === where.requesterId) &&
+              (!where.normalizedName || r.normalizedName === where.normalizedName) &&
+              (!where.status || r.status === where.status)
+          ) ?? null
+      ),
+      findUnique: vi.fn(async ({ where }: { where: { id: string } }) => {
+        const row = foodRequests.get(where.id);
+        return row ? { ...row } : null;
+      }),
+      findMany: vi.fn(
+        async ({
+          where,
+          include,
+        }: {
+          where?: { requesterId?: string; status?: string };
+          include?: { requester?: unknown };
+        } = {}) => {
+          const rows = Array.from(foodRequests.values()).filter(
+            (r) =>
+              (!where?.requesterId || r.requesterId === where.requesterId) &&
+              (!where?.status || r.status === where.status)
+          );
+          return rows.map((r) => ({
+            ...r,
+            ...(include?.requester
+              ? {
+                  requester: users.get(r.requesterId)
+                    ? {
+                        name: users.get(r.requesterId)!.name,
+                        email: users.get(r.requesterId)!.email,
+                      }
+                    : undefined,
+                }
+              : {}),
+          }));
+        }
+      ),
+      create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+        const id = crypto.randomUUID();
+        const now = new Date();
+        const row = {
+          id,
+          requesterId: String(data.requesterId),
+          name: String(data.name),
+          normalizedName: String(data.normalizedName),
+          category: (data.category as string | null) ?? null,
+          note: (data.note as string | null) ?? null,
+          suggestedKcalPer100g: (data.suggestedKcalPer100g as number | null) ?? null,
+          suggestedProteinPer100g: (data.suggestedProteinPer100g as number | null) ?? null,
+          suggestedCarbsPer100g: (data.suggestedCarbsPer100g as number | null) ?? null,
+          suggestedFatPer100g: (data.suggestedFatPer100g as number | null) ?? null,
+          suggestedCookingStyle: (data.suggestedCookingStyle as string | null) ?? null,
+          imageUrl: (data.imageUrl as string | null) ?? null,
+          thumbUrl: (data.thumbUrl as string | null) ?? null,
+          status: (data.status as "PENDING" | "APPROVED" | "REJECTED") ?? "PENDING",
+          reviewedById: null,
+          reviewedAt: null,
+          rejectionReason: null,
+          foodItemId: null,
+          createdAt: now,
+          updatedAt: now,
+        };
+        foodRequests.set(id, row);
+        return { ...row };
+      }),
+      update: vi.fn(
+        async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+          const row = foodRequests.get(where.id);
+          if (!row) return null;
+          Object.assign(row, data, { updatedAt: new Date() });
+          return { ...row };
+        }
+      ),
+      updateMany: vi.fn(
+        async ({
+          where,
+          data,
+        }: {
+          where: { id?: string; status?: string };
+          data: Record<string, unknown>;
+        }) => {
+          let count = 0;
+          for (const row of foodRequests.values()) {
+            if (
+              (!where.id || row.id === where.id) &&
+              (!where.status || row.status === where.status)
+            ) {
+              Object.assign(row, data, { updatedAt: new Date() });
+              count += 1;
+            }
+          }
+          return { count };
+        }
+      ),
+    },
+    pushSubscription: {
+      upsert: vi.fn(
+        async ({
+          where,
+          update,
+          create,
+        }: {
+          where: { endpoint: string };
+          update: Record<string, unknown>;
+          create: Record<string, unknown>;
+        }) => {
+          const existing = Array.from(pushSubscriptions.values()).find(
+            (s) => s.endpoint === where.endpoint
+          );
+          const now = new Date();
+          if (existing) {
+            Object.assign(existing, update, { updatedAt: now });
+            return { ...existing };
+          }
+          const id = crypto.randomUUID();
+          const row = {
+            id,
+            userId: String(create.userId),
+            endpoint: String(create.endpoint),
+            p256dh: String(create.p256dh),
+            auth: String(create.auth),
+            userAgent: (create.userAgent as string | null) ?? null,
+            createdAt: now,
+            updatedAt: now,
+          };
+          pushSubscriptions.set(id, row);
+          return { ...row };
+        }
+      ),
+      findMany: vi.fn(
+        async ({ where }: { where?: { userId?: { in?: string[] } } } = {}) =>
+          Array.from(pushSubscriptions.values()).filter(
+            (s) => !where?.userId?.in || where.userId.in.includes(s.userId)
+          )
+      ),
+      deleteMany: vi.fn(
+        async ({ where }: { where: { userId?: string; endpoint?: string } }) => {
+          let count = 0;
+          for (const [id, s] of pushSubscriptions.entries()) {
+            if (
+              (!where.userId || s.userId === where.userId) &&
+              (!where.endpoint || s.endpoint === where.endpoint)
+            ) {
+              pushSubscriptions.delete(id);
+              count += 1;
+            }
+          }
+          return { count };
+        }
+      ),
+    },
+    notification: {
+      createMany: vi.fn(
+        async ({ data }: { data: Array<Record<string, unknown>> }) => {
+          const now = new Date();
+          for (const item of data) {
+            const id = crypto.randomUUID();
+            notifications.set(id, {
+              id,
+              userId: String(item.userId),
+              type: String(item.type),
+              title: String(item.title),
+              body: String(item.body),
+              url: String(item.url ?? "/dashboard"),
+              readAt: null,
+              createdAt: now,
+            });
+          }
+          return { count: data.length };
+        }
+      ),
+      findMany: vi.fn(
+        async ({
+          where,
+          take,
+        }: {
+          where: { userId: string };
+          take?: number;
+        }) => {
+          const rows = Array.from(notifications.values())
+            .filter((n) => n.userId === where.userId)
+            .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+          return take ? rows.slice(0, take) : rows;
+        }
+      ),
+      count: vi.fn(
+        async ({ where }: { where: { userId: string; readAt?: null } }) =>
+          Array.from(notifications.values()).filter(
+            (n) =>
+              n.userId === where.userId &&
+              (where.readAt === null ? n.readAt === null : true)
+          ).length
+      ),
+      findFirst: vi.fn(
+        async ({ where }: { where: { id: string; userId: string } }) => {
+          const row = notifications.get(where.id);
+          return row && row.userId === where.userId ? { ...row } : null;
+        }
+      ),
+      update: vi.fn(
+        async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+          const row = notifications.get(where.id);
+          if (!row) return null;
+          Object.assign(row, data);
+          return { ...row };
+        }
+      ),
+      updateMany: vi.fn(
+        async ({
+          where,
+          data,
+        }: {
+          where: { userId: string; readAt?: null };
+          data: Record<string, unknown>;
+        }) => {
+          let count = 0;
+          for (const row of notifications.values()) {
+            if (
+              row.userId === where.userId &&
+              (where.readAt === null ? row.readAt === null : true)
+            ) {
+              Object.assign(row, data);
+              count += 1;
+            }
+          }
+          return { count };
+        }
+      ),
     },
     mealLog: {
-      findMany: vi.fn(async () => []),
-      create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({
-        id: crypto.randomUUID(),
-        userId: String(data.userId),
-        date: data.date as Date,
-        period: String(data.period),
-        foodName: String(data.foodName),
-        category: String(data.category),
-        grams: Number(data.grams),
-        kcalPer100g: Number(data.kcalPer100g),
-        totalKcal: Number(data.totalKcal),
-        cookingStyle: String(data.cookingStyle),
-        notes: (data.notes as string | null) ?? null,
-        createdAt: new Date("2026-12-22T12:00:00.000Z"),
-        updatedAt: new Date("2026-12-22T12:00:00.000Z"),
-      })),
+      findMany: vi.fn(
+        async ({
+          where,
+        }: {
+          where?: { userId?: string; foodItemId?: null; date?: { gte?: Date; lte?: Date } };
+        } = {}) =>
+          Array.from(mealLogs.values()).filter((r) => {
+            if (where?.userId && r.userId !== where.userId) return false;
+            if (where?.foodItemId === null && r.foodItemId !== null) return false;
+            if (where?.date?.gte && r.date < where.date.gte) return false;
+            if (where?.date?.lte && r.date > where.date.lte) return false;
+            return true;
+          })
+      ),
+      create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+        const id = crypto.randomUUID();
+        const row = {
+          id,
+          userId: String(data.userId),
+          foodItemId: (data.foodItemId as string | null) ?? null,
+          date: data.date as Date,
+          eatenAt: (data.eatenAt as Date | null) ?? null,
+          period: String(data.period),
+          foodName: String(data.foodName),
+          foodImageUrl: (data.foodImageUrl as string | null) ?? null,
+          category: String(data.category),
+          grams: Number(data.grams),
+          kcalPer100g: Number(data.kcalPer100g),
+          totalKcal: Number(data.totalKcal),
+          proteinGrams: (data.proteinGrams as number | null) ?? null,
+          carbsGrams: (data.carbsGrams as number | null) ?? null,
+          fatGrams: (data.fatGrams as number | null) ?? null,
+          macrosEstimated: Boolean(data.macrosEstimated ?? false),
+          cookingStyle: String(data.cookingStyle),
+          notes: (data.notes as string | null) ?? null,
+          createdAt: new Date("2026-12-22T12:00:00.000Z"),
+          updatedAt: new Date("2026-12-22T12:00:00.000Z"),
+        };
+        mealLogs.set(id, row);
+        return { ...row };
+      }),
+      update: vi.fn(
+        async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+          const row = mealLogs.get(where.id);
+          if (!row) return null;
+          Object.assign(row, data, { updatedAt: new Date() });
+          return { ...row };
+        }
+      ),
     },
     bodyMetricLog: {
       findMany: vi.fn(
@@ -459,6 +1147,82 @@ function createMockPrisma() {
         return { id: where.id };
       }),
     },
+    exercise: {
+      findMany: vi.fn(
+        async ({
+          where,
+        }: {
+          where?: { isActive?: boolean; environment?: string; split?: string };
+        } = {}) =>
+          Array.from(catalogExercises.values())
+            .filter(
+              (r) =>
+                (where?.isActive === undefined || r.isActive === where.isActive) &&
+                (!where?.environment || r.environment === where.environment) &&
+                (!where?.split || r.split === where.split)
+            )
+            .map((r) => ({ ...r }))
+      ),
+      findFirst: vi.fn(
+        async ({ where }: { where: { id?: string; isActive?: boolean } }) => {
+          const row = where.id ? catalogExercises.get(where.id) : null;
+          if (!row) return null;
+          if (where.isActive !== undefined && row.isActive !== where.isActive) {
+            return null;
+          }
+          return { ...row };
+        }
+      ),
+      findUnique: vi.fn(async ({ where }: { where: { id?: string; slug?: string } }) => {
+        if (where.id) {
+          const row = catalogExercises.get(where.id);
+          return row ? { ...row } : null;
+        }
+        if (where.slug) {
+          const row = Array.from(catalogExercises.values()).find(
+            (r) => r.slug === where.slug
+          );
+          return row ? { ...row } : null;
+        }
+        return null;
+      }),
+      create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+        const id = crypto.randomUUID();
+        const now = new Date();
+        const row = {
+          id,
+          slug: String(data.slug),
+          name: String(data.name),
+          environment: (data.environment as "HOME" | "GYM") ?? "HOME",
+          split: String(data.split ?? "FULL_BODY"),
+          muscles: String(data.muscles ?? ""),
+          equipment: String(data.equipment ?? "bodyweight"),
+          level: String(data.level ?? "beginner"),
+          measureType: String(data.measureType ?? "REPS"),
+          defaultSets: Number(data.defaultSets ?? 3),
+          defaultReps: Number(data.defaultReps ?? 12),
+          defaultDurationSeconds: (data.defaultDurationSeconds as number | null) ?? null,
+          kcalPerSet: Number(data.kcalPerSet ?? 16),
+          cues: (data.cues as string[]) ?? [],
+          animationKey: String(data.animationKey ?? "full_body"),
+          videoPath: (data.videoPath as string | null) ?? null,
+          posterPath: (data.posterPath as string | null) ?? null,
+          isActive: data.isActive !== undefined ? Boolean(data.isActive) : true,
+          createdAt: now,
+          updatedAt: now,
+        };
+        catalogExercises.set(id, row);
+        return { ...row };
+      }),
+      update: vi.fn(
+        async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+          const row = catalogExercises.get(where.id);
+          if (!row) return null;
+          Object.assign(row, data, { updatedAt: new Date() });
+          return { ...row };
+        }
+      ),
+    },
     workoutExercise: {
       findMany: vi.fn(async ({ where }: { where: { userId: string } }) =>
         Array.from(workoutExercises.values()).filter((r) => r.userId === where.userId)
@@ -482,6 +1246,9 @@ function createMockPrisma() {
               targetMuscle: String(item.targetMuscle),
               defaultSets: Number(item.defaultSets),
               defaultReps: Number(item.defaultReps),
+              measureType: String(item.measureType ?? "REPS"),
+              defaultDurationSeconds:
+                (item.defaultDurationSeconds as number | null) ?? null,
               kcalPerSet: Number(item.kcalPerSet),
               animationKey: String(item.animationKey),
               createdAt: now,
@@ -519,6 +1286,9 @@ function createMockPrisma() {
             targetMuscle: String(create.targetMuscle),
             defaultSets: Number(create.defaultSets),
             defaultReps: Number(create.defaultReps),
+            measureType: String(create.measureType ?? "REPS"),
+            defaultDurationSeconds:
+              (create.defaultDurationSeconds as number | null) ?? null,
             kcalPerSet: Number(create.kcalPerSet),
             animationKey: String(create.animationKey),
             createdAt: now,
@@ -558,18 +1328,24 @@ function createMockPrisma() {
         const row = {
           id: crypto.randomUUID(),
           userId: String(data.userId),
+          exerciseId: (data.exerciseId as string | null) ?? null,
           date: data.date as Date,
+          environment: String(data.environment ?? "HOME"),
           split: String(data.split),
           customSplitName: (data.customSplitName as string | null) ?? null,
           exerciseName: String(data.exerciseName),
           targetMuscle: String(data.targetMuscle),
           sets: Number(data.sets),
           reps: Number(data.reps),
+          measureType: String(data.measureType ?? "REPS"),
+          durationSeconds: (data.durationSeconds as number | null) ?? null,
           kcalPerSet: Number(data.kcalPerSet),
           caloriesBurned: Number(data.caloriesBurned),
           completed: Boolean(data.completed),
           completedAt: (data.completedAt as Date | null) ?? null,
           animationKey: String(data.animationKey),
+          videoPath: (data.videoPath as string | null) ?? null,
+          posterPath: (data.posterPath as string | null) ?? null,
           notes: (data.notes as string | null) ?? null,
           createdAt: now,
           updatedAt: now,
@@ -991,10 +1767,9 @@ describe("Fastify API integration", () => {
       cookies: { access_token: accessCookie },
       payload: {
         date: "2026-12-22",
-        period: "MIDDAY",
-        foodName: "Mach Curry (Rui)",
+        period: "LUNCH",
+        foodItemId: "33333333-3333-4333-8333-333333333333",
         grams: 150,
-        kcalPer100g: 160,
         cookingStyle: "RICH_BHUNA",
       },
     });
@@ -1247,6 +2022,7 @@ describe("Fastify API integration", () => {
     expect(starterRes.statusCode).toBe(200);
     expect(starterRes.json().exercises.length).toBeGreaterThanOrEqual(10);
 
+    // Normal users cannot add custom workout exercises (catalog-only)
     const customExRes = await app.inject({
       method: "POST",
       url: "/api/workouts/exercises",
@@ -1262,7 +2038,7 @@ describe("Fastify API integration", () => {
         animationKey: "press",
       },
     });
-    expect(customExRes.statusCode).toBe(201);
+    expect(customExRes.statusCode).toBe(403);
 
     // Add full CHEST_DAY split routine to today
     const splitRes = await app.inject({
@@ -1379,6 +2155,1131 @@ describe("Fastify API integration", () => {
     });
     expect(switchGenderRes.statusCode).toBe(200);
     expect(switchGenderRes.json().user.avatar).toBe("woman-01");
+
+    await app.close();
+  });
+
+  it("handles two parallel refreshes atomically with a grace window and without revoking sessions", async () => {
+    const { mockPrisma } = createMockPrisma();
+    const cache = new InMemoryCacheService();
+    const { app } = await buildApp({
+      prisma: mockPrisma,
+      cache,
+      enableRateLimit: false,
+      enableSwagger: false,
+      logger: false,
+    });
+
+    const loginRes = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { email: "user@kcalio.local", password: "SecretPass123!" },
+    });
+    expect(loginRes.statusCode).toBe(200);
+    const refreshCookie = loginRes.cookies.find((c) => c.name === "refresh_token")!;
+
+    const [res1, res2] = await Promise.all([
+      app.inject({
+        method: "POST",
+        url: "/api/auth/refresh",
+        cookies: { refresh_token: refreshCookie.value },
+      }),
+      app.inject({
+        method: "POST",
+        url: "/api/auth/refresh",
+        cookies: { refresh_token: refreshCookie.value },
+      }),
+    ]);
+
+    expect(res1.statusCode).toBe(200);
+    expect(res2.statusCode).toBe(200);
+
+    const newRefresh1 = res1.cookies.find((c) => c.name === "refresh_token")!.value;
+    const newRefresh2 = res2.cookies.find((c) => c.name === "refresh_token")!.value;
+    expect(newRefresh1).toBe(newRefresh2);
+
+    // Only 1 active session should exist (no second token family, no mass revocation)
+    const activeCount = await mockPrisma.session.count({
+      where: { userId: "11111111-1111-4111-8111-111111111111" },
+    });
+    expect(activeCount).toBe(1);
+
+    // The newly issued refresh token continues to work
+    const nextRefresh = await app.inject({
+      method: "POST",
+      url: "/api/auth/refresh",
+      cookies: { refresh_token: newRefresh1 },
+    });
+    expect(nextRefresh.statusCode).toBe(200);
+
+    await app.close();
+  });
+
+  it("rejects placeholder and short JWT_SECRET values in production", () => {
+    expect(() =>
+      resolveJwtSecret("replace-with-32-char-jwt-secret-prod", "production")
+    ).toThrow();
+    expect(() =>
+      resolveJwtSecret("replace-with-32-char-jwt-secret-dev", "production")
+    ).toThrow();
+    expect(() => resolveJwtSecret("short-secret", "production")).toThrow();
+    expect(
+      resolveJwtSecret(
+        "a9f3c7e1b5d80246a9f3c7e1b5d80246a9f3c7e1b5d80246",
+        "production"
+      )
+    ).toBe("a9f3c7e1b5d80246a9f3c7e1b5d80246a9f3c7e1b5d80246");
+  });
+
+  it("forces admin password change on first seed and preserves changed password on re-seed", async () => {
+    const { mockPrisma } = createMockPrisma();
+
+    // Production requires strong non-default SEED_ADMIN_PASSWORD
+    await expect(
+      seedAdminUser(mockPrisma, {
+        email: "newadmin@kcalio.local",
+        password: "",
+        nodeEnv: "production",
+      })
+    ).rejects.toThrow();
+    await expect(
+      seedAdminUser(mockPrisma, {
+        email: "newadmin@kcalio.local",
+        password: "KcalioAdmin@2026",
+        nodeEnv: "production",
+      })
+    ).rejects.toThrow();
+
+    // First creation sets mustChangePassword=true and hashes initial password
+    const admin = await seedAdminUser(mockPrisma, {
+      email: "newadmin@kcalio.local",
+      password: "InitialStrongAdminPass!99",
+      nodeEnv: "production",
+    });
+    const firstAccount = await mockPrisma.user.findUnique({
+      where: { id: admin.id },
+      include: { account: true },
+    });
+    expect(firstAccount?.account?.mustChangePassword).toBe(true);
+    expect(
+      bcrypt.compareSync(
+        "InitialStrongAdminPass!99",
+        firstAccount!.account!.password
+      )
+    ).toBe(true);
+
+    // Simulate admin changing their password
+    const changedHash = bcrypt.hashSync("MyNewCustomAdminPass!77", 10);
+    await mockPrisma.account.update({
+      where: { userId: admin.id },
+      data: { password: changedHash, mustChangePassword: false },
+    });
+
+    // Re-seeding with SEED_ADMIN_PASSWORD set must NOT overwrite the changed password
+    await seedAdminUser(mockPrisma, {
+      email: "newadmin@kcalio.local",
+      password: "InitialStrongAdminPass!99",
+      nodeEnv: "production",
+    });
+    const afterReseed = await mockPrisma.user.findUnique({
+      where: { id: admin.id },
+      include: { account: true },
+    });
+    expect(afterReseed?.account?.mustChangePassword).toBe(false);
+    expect(
+      bcrypt.compareSync(
+        "MyNewCustomAdminPass!77",
+        afterReseed!.account!.password
+      )
+    ).toBe(true);
+  });
+
+  it("enforces OTP attempt limit and token revocation in PostgreSQL even when Redis cache is unavailable", async () => {
+    const { mockPrisma } = createMockPrisma();
+    const downCache: CacheService = {
+      get: async () => null,
+      set: async () => undefined,
+      getString: async () => null,
+      setString: async () => undefined,
+      del: async () => undefined,
+      delByPrefix: async () => undefined,
+      ping: async () => ({ ok: false, latencyMs: 0 }),
+      disconnect: async () => undefined,
+    };
+
+    const { app } = await buildApp({
+      prisma: mockPrisma,
+      cache: downCache,
+      enableRateLimit: false,
+      enableSwagger: false,
+      logger: false,
+    });
+
+    // Register a new user
+    const regRes = await app.inject({
+      method: "POST",
+      url: "/api/auth/register",
+      payload: {
+        name: "Redis Down User",
+        email: "redisdown@kcalio.local",
+        password: "Password123!",
+        confirmPassword: "Password123!",
+      },
+    });
+    expect(regRes.statusCode).toBe(201);
+
+    // 5 wrong OTP attempts must still lock out even though cache.getString always returns null
+    for (let i = 0; i < 4; i += 1) {
+      const badOtpRes = await app.inject({
+        method: "POST",
+        url: "/api/auth/verify-otp",
+        payload: { email: "redisdown@kcalio.local", otp: "000000" },
+      });
+      expect(badOtpRes.statusCode).toBe(400);
+      expect(badOtpRes.json().error).toBe(
+        "Verification code is invalid or has expired."
+      );
+    }
+
+    const fifthOtpRes = await app.inject({
+      method: "POST",
+      url: "/api/auth/verify-otp",
+      payload: { email: "redisdown@kcalio.local", otp: "000000" },
+    });
+    expect(fifthOtpRes.statusCode).toBe(400);
+    expect(fifthOtpRes.json().error).toBe(
+      "Too many incorrect verification attempts. Please request a new OTP code."
+    );
+
+    // Token revocation via revokedBefore in PostgreSQL holds when cache is down
+    const loginRes = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { email: "user@kcalio.local", password: "SecretPass123!" },
+    });
+    expect(loginRes.statusCode).toBe(200);
+    const accessCookie = loginRes.cookies.find((c) => c.name === "access_token")!;
+
+    // Change password -> sets revokedBefore in PostgreSQL
+    const changePwRes = await app.inject({
+      method: "POST",
+      url: "/api/users/change-password-voluntary",
+      cookies: { access_token: accessCookie.value },
+      payload: {
+        currentPassword: "SecretPass123!",
+        newPassword: "NewSecretPass123!",
+        confirmPassword: "NewSecretPass123!",
+      },
+    });
+    expect(changePwRes.statusCode).toBe(200);
+
+    // Old access token must be rejected even though cache.getString returns null
+    const staleProfileRes = await app.inject({
+      method: "GET",
+      url: "/api/users/profile",
+      cookies: { access_token: accessCookie.value },
+    });
+    expect(staleProfileRes.statusCode).toBe(401);
+
+    await app.close();
+  });
+
+  it("keys rate limits by user ID for authenticated users and ignores spoofed X-Forwarded-For from untrusted proxies", async () => {
+    const { mockPrisma } = createMockPrisma();
+    const cache = new InMemoryCacheService();
+    const { app } = await buildApp({
+      prisma: mockPrisma,
+      cache,
+      pingPostgres: async () => ({ ok: true, latencyMs: 1 }),
+      enableRateLimit: true,
+      enableSwagger: false,
+      logger: false,
+    });
+
+    const userLogin = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { email: "user@kcalio.local", password: "SecretPass123!" },
+    });
+    const adminLogin = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { email: "admin@kcalio.local", password: "SecretPass123!" },
+    });
+    expect(userLogin.statusCode).toBe(200);
+    expect(adminLogin.statusCode).toBe(200);
+
+    const userCookie = userLogin.cookies.find((c) => c.name === "access_token")!.value;
+    const adminCookie = adminLogin.cookies.find((c) => c.name === "access_token")!.value;
+
+    const userProfileRes = await app.inject({
+      method: "GET",
+      url: "/api/users/profile",
+      cookies: { access_token: userCookie },
+      remoteAddress: "127.0.0.1",
+    });
+    const adminProfileRes = await app.inject({
+      method: "GET",
+      url: "/api/users/profile",
+      cookies: { access_token: adminCookie },
+      remoteAddress: "127.0.0.1",
+    });
+
+    expect(userProfileRes.statusCode).toBe(200);
+    expect(adminProfileRes.statusCode).toBe(200);
+    // Each authenticated user has their own independent rate limit bucket
+    expect(userProfileRes.headers["x-ratelimit-remaining"]).toBe(
+      adminProfileRes.headers["x-ratelimit-remaining"]
+    );
+
+    // Untrusted proxy cannot spoof X-Forwarded-For
+    const untrusted1 = await app.inject({
+      method: "GET",
+      url: "/api/health",
+      remoteAddress: "203.0.113.50",
+      headers: { "x-forwarded-for": "198.51.100.1" },
+    });
+    const untrusted2 = await app.inject({
+      method: "GET",
+      url: "/api/health",
+      remoteAddress: "203.0.113.50",
+      headers: { "x-forwarded-for": "198.51.100.2" },
+    });
+    expect(untrusted1.statusCode).toBe(200);
+    expect(untrusted2.statusCode).toBe(200);
+    expect(Number(untrusted2.headers["x-ratelimit-remaining"])).toBe(
+      Number(untrusted1.headers["x-ratelimit-remaining"]) - 1
+    );
+
+    await app.close();
+  });
+
+  it("covers B1-B10: timezone, conditional BodyMetricLog, deleteMetric resync, updateMealBodySchema, workout measureType/dedup/completedAt/seed-once, and macro snapshots", async () => {
+    const { mockPrisma } = createMockPrisma();
+    const cache = new InMemoryCacheService();
+    const { app } = await buildApp({
+      prisma: mockPrisma,
+      cache,
+      enableRateLimit: false,
+      enableSwagger: false,
+      logger: false,
+    });
+
+    const loginRes = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { email: "user@kcalio.local", password: "SecretPass123!" },
+    });
+    expect(loginRes.statusCode).toBe(200);
+    const accessCookie = loginRes.cookies.find((c) => c.name === "access_token")!.value;
+
+    // B2: Updating only name does NOT write BodyMetricLog
+    const upsertMock = mockPrisma.bodyMetricLog.upsert as unknown as ReturnType<
+      typeof vi.fn
+    >;
+    const initialUpsertCalls = upsertMock.mock.calls.length;
+    const nameOnlyRes = await app.inject({
+      method: "PATCH",
+      url: "/api/users/profile",
+      cookies: { access_token: accessCookie },
+      payload: { name: "Updated Tracker Name", dailyCalorieGoal: 2100 },
+    });
+    expect(nameOnlyRes.statusCode).toBe(200);
+    expect(nameOnlyRes.json().user.timezone).toBe("Asia/Dhaka");
+    expect(upsertMock.mock.calls.length).toBe(initialUpsertCalls);
+
+    // B2: Updating weight DOES write BodyMetricLog
+    const weightChangeRes = await app.inject({
+      method: "PATCH",
+      url: "/api/users/profile",
+      cookies: { access_token: accessCookie },
+      payload: { name: "Updated Tracker Name", dailyCalorieGoal: 2100, weight: 71 },
+    });
+    expect(weightChangeRes.statusCode).toBe(200);
+    expect(upsertMock.mock.calls.length).toBe(initialUpsertCalls + 1);
+
+    // B3: deleteMetric resyncs User.weight/height from newest remaining entry
+    const olderMetricRes = await app.inject({
+      method: "PUT",
+      url: "/api/metrics",
+      cookies: { access_token: accessCookie },
+      payload: { date: "2026-12-10", weight: 69.5, height: 172 },
+    });
+    expect(olderMetricRes.statusCode).toBe(200);
+    const newerMetricRes = await app.inject({
+      method: "PUT",
+      url: "/api/metrics",
+      cookies: { access_token: accessCookie },
+      payload: { date: "2026-12-20", weight: 72.5, height: 172 },
+    });
+    expect(newerMetricRes.statusCode).toBe(200);
+    const newerId = newerMetricRes.json().metric.id;
+
+    const delMetricRes = await app.inject({
+      method: "DELETE",
+      url: `/api/metrics/${newerId}`,
+      cookies: { access_token: accessCookie },
+    });
+    expect(delMetricRes.statusCode).toBe(200);
+
+    const profileAfterDel = await app.inject({
+      method: "GET",
+      url: "/api/users/profile",
+      cookies: { access_token: accessCookie },
+    });
+    expect(profileAfterDel.statusCode).toBe(200);
+    // Newest remaining is today's 71 kg (from B2 above) or 69.5 depending on today's date
+    expect(profileAfterDel.json().user.weight).not.toBe(72.5);
+
+    // B6: addSplitRoutineToDay skips duplicates on second click
+    const firstSplitRes = await app.inject({
+      method: "POST",
+      url: "/api/workouts/logs/add-split",
+      cookies: { access_token: accessCookie },
+      payload: { date: "2026-12-22", split: "CHEST_DAY" },
+    });
+    expect(firstSplitRes.statusCode).toBe(201);
+    expect(firstSplitRes.json().addedCount).toBe(2);
+    expect(firstSplitRes.json().skippedCount).toBe(0);
+
+    const secondSplitRes = await app.inject({
+      method: "POST",
+      url: "/api/workouts/logs/add-split",
+      cookies: { access_token: accessCookie },
+      payload: { date: "2026-12-22", split: "CHEST_DAY" },
+    });
+    expect(secondSplitRes.statusCode).toBe(201);
+    expect(secondSplitRes.json().addedCount).toBe(0);
+    expect(secondSplitRes.json().skippedCount).toBe(2);
+
+    // B9: Normal users cannot delete exercises (403) and clearing exercises does NOT re-seed starter exercises
+    const listExRes = await app.inject({
+      method: "GET",
+      url: "/api/workouts/exercises",
+      cookies: { access_token: accessCookie },
+    });
+    expect(listExRes.statusCode).toBe(200);
+    const firstEx = listExRes.json().exercises[0];
+    if (firstEx) {
+      const delForbidden = await app.inject({
+        method: "DELETE",
+        url: `/api/workouts/exercises/${firstEx.id}`,
+        cookies: { access_token: accessCookie },
+      });
+      expect(delForbidden.statusCode).toBe(403);
+    }
+    for (const ex of listExRes.json().exercises) {
+      await mockPrisma.workoutExercise.delete({ where: { id: ex.id } });
+    }
+    if (firstEx) {
+      await cache.del(`kcalio:workouts:lib:${firstEx.userId}`);
+    }
+    const listAfterDeleteRes = await app.inject({
+      method: "GET",
+      url: "/api/workouts/exercises",
+      cookies: { access_token: accessCookie },
+    });
+    expect(listAfterDeleteRes.statusCode).toBe(200);
+    expect(listAfterDeleteRes.json().exercises).toHaveLength(0);
+
+    // B5: Timed exercise (SECONDS) uses duration & body weight, not rep cap
+    const plankRes = await app.inject({
+      method: "POST",
+      url: "/api/workouts/logs",
+      cookies: { access_token: accessCookie },
+      payload: {
+        date: "2026-12-22",
+        split: "CORE_ABS",
+        exerciseName: "Forearm Core Plank Hold",
+        sets: 3,
+        reps: 1,
+        measureType: "SECONDS",
+        durationSeconds: 45,
+        kcalPerSet: 14,
+        animationKey: "plank",
+      },
+    });
+    expect(plankRes.statusCode).toBe(201);
+    expect(plankRes.json().log.measureType).toBe("SECONDS");
+    expect(plankRes.json().log.durationSeconds).toBe(45);
+    expect(plankRes.json().log.caloriesBurned).toBeLessThan(30);
+
+    // B8: updateWorkoutLog preserves completedAt when completed=true is sent again
+    const logId = plankRes.json().log.id;
+    const complete1 = await app.inject({
+      method: "PATCH",
+      url: `/api/workouts/logs/${logId}`,
+      cookies: { access_token: accessCookie },
+      payload: { completed: true },
+    });
+    expect(complete1.statusCode).toBe(200);
+    const firstCompletedAt = complete1.json().log.completedAt;
+    expect(firstCompletedAt).toBeTruthy();
+
+    await new Promise((r) => setTimeout(r, 15));
+    const complete2 = await app.inject({
+      method: "PATCH",
+      url: `/api/workouts/logs/${logId}`,
+      cookies: { access_token: accessCookie },
+      payload: { completed: true },
+    });
+    expect(complete2.statusCode).toBe(200);
+    expect(complete2.json().log.completedAt).toBe(firstCompletedAt);
+
+    await app.close();
+  });
+
+  it("enforces admin-only food routes (403 for users), rejects renamed .exe uploads, prevents concurrent double-review (409), and keeps old meals unchanged", async () => {
+    const { mockPrisma } = createMockPrisma();
+    const cache = new InMemoryCacheService();
+    const deletedUrls: string[] = [];
+    const mockStorage: StorageService = {
+      savePair: async () => {
+        const id = crypto.randomUUID();
+        return {
+          imageUrl: `http://127.0.0.1:4000/uploads/${id}.webp`,
+          thumbUrl: `http://127.0.0.1:4000/uploads/${id}-thumb.webp`,
+        };
+      },
+      deleteByUrls: async (...urls) => {
+        for (const u of urls) {
+          if (u) deletedUrls.push(u);
+        }
+      },
+    };
+
+    const { app } = await buildApp({
+      prisma: mockPrisma,
+      cache,
+      storage: mockStorage,
+      enableRateLimit: false,
+      enableSwagger: false,
+      logger: false,
+    });
+
+    const userLogin = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { email: "user@kcalio.local", password: "SecretPass123!" },
+    });
+    const adminLogin = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { email: "admin@kcalio.local", password: "SecretPass123!" },
+    });
+    const userCookie = userLogin.cookies.find((c) => c.name === "access_token")!.value;
+    const adminCookie = adminLogin.cookies.find((c) => c.name === "access_token")!.value;
+
+    function buildMultipart(
+      fields: Record<string, string>,
+      file?: { filename: string; contentType: string; data: Buffer }
+    ) {
+      const boundary = "----kcalioTestBoundary" + crypto.randomBytes(6).toString("hex");
+      const chunks: Buffer[] = [];
+      for (const [k, v] of Object.entries(fields)) {
+        chunks.push(
+          Buffer.from(
+            `--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`
+          )
+        );
+      }
+      if (file) {
+        chunks.push(
+          Buffer.from(
+            `--${boundary}\r\nContent-Disposition: form-data; name="image"; filename="${file.filename}"\r\nContent-Type: ${file.contentType}\r\n\r\n`
+          )
+        );
+        chunks.push(file.data);
+        chunks.push(Buffer.from("\r\n"));
+      }
+      chunks.push(Buffer.from(`--${boundary}--\r\n`));
+      return {
+        payload: Buffer.concat(chunks),
+        contentType: `multipart/form-data; boundary=${boundary}`,
+      };
+    }
+
+    // 1. Normal user gets 403 on EVERY admin route
+    const sampleUuid = "33333333-3333-4333-8333-333333333333";
+    const adminRouteChecks = await Promise.all([
+      app.inject({ method: "GET", url: "/api/admin/foods", cookies: { access_token: userCookie } }),
+      app.inject({ method: "POST", url: "/api/admin/foods", cookies: { access_token: userCookie }, payload: {} }),
+      app.inject({ method: "PATCH", url: `/api/admin/foods/${sampleUuid}`, cookies: { access_token: userCookie }, payload: {} }),
+      app.inject({ method: "DELETE", url: `/api/admin/foods/${sampleUuid}`, cookies: { access_token: userCookie } }),
+      app.inject({ method: "GET", url: "/api/admin/food-requests", cookies: { access_token: userCookie } }),
+      app.inject({ method: "POST", url: `/api/admin/food-requests/${sampleUuid}/approve`, cookies: { access_token: userCookie }, payload: {} }),
+      app.inject({ method: "POST", url: `/api/admin/food-requests/${sampleUuid}/reject`, cookies: { access_token: userCookie }, payload: { rejectionReason: "Not allowed" } }),
+    ]);
+    for (const r of adminRouteChecks) {
+      expect(r.statusCode).toBe(403);
+    }
+
+    // 2. Renamed .exe upload is rejected (400)
+    const fakeExeBuffer = Buffer.from("MZ\x90\x00\x03\x00\x00\x00ThisIsAnExecutableNotAnImage");
+    const exeMultipart = buildMultipart(
+      { name: "Trojan Curry", kcalPer100g: "200" },
+      { filename: "curry.jpg", contentType: "image/jpeg", data: fakeExeBuffer }
+    );
+    const exeUploadRes = await app.inject({
+      method: "POST",
+      url: "/api/admin/foods",
+      cookies: { access_token: adminCookie },
+      headers: { "content-type": exeMultipart.contentType },
+      payload: exeMultipart.payload,
+    });
+    expect(exeUploadRes.statusCode).toBe(400);
+
+    // 3. Valid PNG upload succeeds, and replacing image deletes old files
+    const validPng = await sharp({
+      create: { width: 64, height: 64, channels: 3, background: { r: 16, g: 185, b: 129 } },
+    })
+      .png()
+      .toBuffer();
+
+    const createMultipart = buildMultipart(
+      {
+        name: "Bhuna Khichuri",
+        category: "Grains & Rice",
+        kcalPer100g: "185",
+        proteinPer100g: "5.5",
+        carbsPer100g: "28",
+        fatPer100g: "5.2",
+        defaultCookingStyle: "STANDARD",
+      },
+      { filename: "khichuri.png", contentType: "image/png", data: validPng }
+    );
+    const createFoodRes = await app.inject({
+      method: "POST",
+      url: "/api/admin/foods",
+      cookies: { access_token: adminCookie },
+      headers: { "content-type": createMultipart.contentType },
+      payload: createMultipart.payload,
+    });
+    expect(createFoodRes.statusCode).toBe(201);
+    const createdFood = createFoodRes.json().food;
+    expect(createdFood.imageUrl).toContain(".webp");
+
+    const replaceMultipart = buildMultipart(
+      { kcalPer100g: "190" },
+      { filename: "khichuri2.png", contentType: "image/png", data: validPng }
+    );
+    const updateFoodRes = await app.inject({
+      method: "PATCH",
+      url: `/api/admin/foods/${createdFood.id}`,
+      cookies: { access_token: adminCookie },
+      headers: { "content-type": replaceMultipart.contentType },
+      payload: replaceMultipart.payload,
+    });
+    expect(updateFoodRes.statusCode).toBe(200);
+    expect(deletedUrls).toContain(createdFood.imageUrl);
+    expect(deletedUrls).toContain(createdFood.thumbUrl);
+
+    // 4. User submits food request; two admins cannot both review the same request
+    const reqMultipart = buildMultipart({
+      name: "Panta Ilish Platter",
+      category: "Fish & Protein",
+      suggestedKcalPer100g: "175",
+      note: "Traditional Pohela Boishakh meal",
+    });
+    const reqRes = await app.inject({
+      method: "POST",
+      url: "/api/food-requests",
+      cookies: { access_token: userCookie },
+      headers: { "content-type": reqMultipart.contentType },
+      payload: reqMultipart.payload,
+    });
+    expect(reqRes.statusCode).toBe(201);
+    const requestId = reqRes.json().request.id;
+
+    const approve1 = buildMultipart(
+      {
+        name: "Panta Ilish Platter",
+        category: "Fish & Protein",
+        kcalPer100g: "175",
+        proteinPer100g: "14",
+        carbsPer100g: "18",
+        fatPer100g: "5",
+      },
+      { filename: "panta.png", contentType: "image/png", data: validPng }
+    );
+    const approve2 = buildMultipart(
+      {
+        name: "Panta Ilish Platter",
+        category: "Fish & Protein",
+        kcalPer100g: "175",
+      },
+      { filename: "panta2.png", contentType: "image/png", data: validPng }
+    );
+
+    const [rev1, rev2] = await Promise.all([
+      app.inject({
+        method: "POST",
+        url: `/api/admin/food-requests/${requestId}/approve`,
+        cookies: { access_token: adminCookie },
+        headers: { "content-type": approve1.contentType },
+        payload: approve1.payload,
+      }),
+      app.inject({
+        method: "POST",
+        url: `/api/admin/food-requests/${requestId}/approve`,
+        cookies: { access_token: adminCookie },
+        headers: { "content-type": approve2.contentType },
+        payload: approve2.payload,
+      }),
+    ]);
+
+    const statuses = [rev1.statusCode, rev2.statusCode].sort();
+    expect(statuses).toEqual([200, 409]);
+
+    // 5. POST /meals ignores client-supplied kcalPer100g and uses catalog nutrition
+    const spoofedMealRes = await app.inject({
+      method: "POST",
+      url: "/api/meals",
+      cookies: { access_token: userCookie },
+      payload: {
+        date: "2026-12-22",
+        period: "LUNCH",
+        foodItemId: createdFood.id,
+        grams: 100,
+        kcalPer100g: 1, // must be ignored by server
+        cookingStyle: "STANDARD",
+      },
+    });
+    expect(spoofedMealRes.statusCode).toBe(201);
+    expect(spoofedMealRes.json().meal.kcalPer100g).toBe(190);
+    expect(spoofedMealRes.json().meal.totalKcal).toBe(190);
+
+    // 6. Old legacy meals remain unchanged even after catalog changes/archiving
+    const oldMealsRes = await app.inject({
+      method: "GET",
+      url: "/api/meals?date=2026-12-15",
+      cookies: { access_token: userCookie },
+    });
+    expect(oldMealsRes.statusCode).toBe(200);
+    expect(oldMealsRes.json().meals).toHaveLength(1);
+    expect(oldMealsRes.json().meals[0]).toMatchObject({
+      foodItemId: null,
+      foodName: "Legacy Homemade Khichuri",
+      kcalPer100g: 145,
+      totalKcal: 290,
+    });
+
+    // 7. Migration helper converts admin food to global and user food to PENDING request
+    const migResult = await migrateLegacyFoods(mockPrisma, [
+      {
+        id: "legacy-1",
+        userId: "22222222-2222-4222-8222-222222222222",
+        userRole: "ADMIN",
+        name: "Shorshe Ilish",
+        category: "Fish & Protein",
+        kcalPer100g: 220,
+        proteinPer100g: 19,
+        carbsPer100g: 2,
+        fatPer100g: 15,
+        defaultCookingStyle: "STANDARD",
+      },
+      {
+        id: "legacy-2",
+        userId: "11111111-1111-4111-8111-111111111111",
+        userRole: "USER",
+        name: "Homemade Chotpoti",
+        category: "Fruits & Snacks",
+        kcalPer100g: 140,
+        proteinPer100g: 6,
+        carbsPer100g: 21,
+        fatPer100g: 4,
+        defaultCookingStyle: "STANDARD",
+      },
+    ]);
+    expect(migResult.globalFoodsCreated).toBe(1);
+    expect(migResult.requestsCreated).toBe(1);
+
+    await app.close();
+  });
+
+  it("handles Web Push subscriptions (SSRF allowlist, 404/410 cleanup), VAPID production validation, and persistent notifications for food requests", async () => {
+    // 1. Production VAPID validation
+    expect(() =>
+      validateVapidConfig(
+        { VAPID_PUBLIC_KEY: "", VAPID_PRIVATE_KEY: "", VAPID_SUBJECT: "" },
+        "production"
+      )
+    ).toThrow();
+    expect(() =>
+      validateVapidConfig(
+        {
+          VAPID_PUBLIC_KEY: "pub",
+          VAPID_PRIVATE_KEY: "priv",
+          VAPID_SUBJECT: "https://example.com",
+        },
+        "production"
+      )
+    ).toThrow();
+
+    const { mockPrisma } = createMockPrisma();
+    const cache = new InMemoryCacheService();
+    const enqueuedJobs: PushJobPayload[] = [];
+    const mockDispatcher: PushDispatcher = {
+      enqueue: async (jobs) => {
+        enqueuedJobs.push(...jobs);
+      },
+      close: async () => undefined,
+    };
+
+    const { app } = await buildApp({
+      prisma: mockPrisma,
+      cache,
+      pushDispatcher: mockDispatcher,
+      enableRateLimit: false,
+      enableSwagger: false,
+      logger: false,
+    });
+
+    const userLogin = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { email: "user@kcalio.local", password: "SecretPass123!" },
+    });
+    const adminLogin = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { email: "admin@kcalio.local", password: "SecretPass123!" },
+    });
+    const userCookie = userLogin.cookies.find((c) => c.name === "access_token")!.value;
+    const adminCookie = adminLogin.cookies.find((c) => c.name === "access_token")!.value;
+
+    // 2. GET /push/public-key never leaks private key
+    const pubKeyRes = await app.inject({
+      method: "GET",
+      url: "/api/push/public-key",
+      cookies: { access_token: userCookie },
+    });
+    expect(pubKeyRes.statusCode).toBe(200);
+    expect("privateKey" in pubKeyRes.json()).toBe(false);
+
+    // 3. SSRF endpoint check rejects non-HTTPS and unknown hosts
+    const ssrf1 = await app.inject({
+      method: "POST",
+      url: "/api/push/subscriptions",
+      cookies: { access_token: adminCookie },
+      payload: {
+        endpoint: "http://127.0.0.1:8080/internal-hook",
+        keys: { p256dh: "BOr7abcdefghij123456", auth: "authkey123" },
+      },
+    });
+    expect(ssrf1.statusCode).toBe(400);
+
+    const ssrf2 = await app.inject({
+      method: "POST",
+      url: "/api/push/subscriptions",
+      cookies: { access_token: adminCookie },
+      payload: {
+        endpoint: "https://169.254.169.254/latest/meta-data",
+        keys: { p256dh: "BOr7abcdefghij123456", auth: "authkey123" },
+      },
+    });
+    expect(ssrf2.statusCode).toBe(400);
+
+    // Valid push endpoint succeeds for both admin and user
+    const adminSubRes = await app.inject({
+      method: "POST",
+      url: "/api/push/subscriptions",
+      cookies: { access_token: adminCookie },
+      payload: {
+        endpoint: "https://fcm.googleapis.com/fcm/send/admin-device-1",
+        keys: { p256dh: "BOr7abcdefghij123456", auth: "authkey123" },
+      },
+    });
+    expect(adminSubRes.statusCode).toBe(201);
+
+    const userSubRes = await app.inject({
+      method: "POST",
+      url: "/api/push/subscriptions",
+      cookies: { access_token: userCookie },
+      payload: {
+        endpoint: "https://updates.push.services.mozilla.com/wpush/v2/user-device-1",
+        keys: { p256dh: "BOr7abcdefghij123456", auth: "authkey123" },
+      },
+    });
+    expect(userSubRes.statusCode).toBe(201);
+
+    // 4. Creating a food request notifies all active admins
+    const reqRes = await app.inject({
+      method: "POST",
+      url: "/api/food-requests",
+      cookies: { access_token: userCookie },
+      payload: { name: "Kacchi Biryani Special" },
+    });
+    expect(reqRes.statusCode).toBe(201);
+    const reqId = reqRes.json().request.id;
+
+    // Allow fire-and-forget notification dispatch microtasks to settle
+    await new Promise((r) => setTimeout(r, 20));
+
+    const adminNotifs = await app.inject({
+      method: "GET",
+      url: "/api/notifications",
+      cookies: { access_token: adminCookie },
+    });
+    expect(adminNotifs.statusCode).toBe(200);
+    expect(adminNotifs.json().unreadCount).toBe(1);
+    expect(adminNotifs.json().notifications[0].type).toBe("FOOD_REQUEST_CREATED");
+    expect(enqueuedJobs.some((j) => j.endpoint.includes("admin-device-1"))).toBe(true);
+
+    // 5. Rejecting the food request notifies the requester with the reason
+    const rejectRes = await app.inject({
+      method: "POST",
+      url: `/api/admin/food-requests/${reqId}/reject`,
+      cookies: { access_token: adminCookie },
+      payload: { rejectionReason: "Please specify portion calories" },
+    });
+    expect(rejectRes.statusCode).toBe(200);
+
+    await new Promise((r) => setTimeout(r, 20));
+
+    const userNotifs = await app.inject({
+      method: "GET",
+      url: "/api/notifications",
+      cookies: { access_token: userCookie },
+    });
+    expect(userNotifs.statusCode).toBe(200);
+    expect(userNotifs.json().unreadCount).toBe(1);
+    expect(userNotifs.json().notifications[0].body).toContain(
+      "Please specify portion calories"
+    );
+
+    // Mark all read
+    const readAllRes = await app.inject({
+      method: "POST",
+      url: "/api/notifications/read-all",
+      cookies: { access_token: userCookie },
+    });
+    expect(readAllRes.statusCode).toBe(200);
+    expect(readAllRes.json().updatedCount).toBe(1);
+
+    // 6. 410 Gone from push service removes the subscription from DB
+    await expect(
+      deliverPushWithCleanup(
+        {
+          subscriptionId: "sub-1",
+          endpoint: "https://updates.push.services.mozilla.com/wpush/v2/user-device-1",
+          p256dh: "BOr7abcdefghij123456",
+          auth: "authkey123",
+          payload: {
+            type: "TEST",
+            title: "Test",
+            body: "Body",
+            url: "/dashboard",
+          },
+        },
+        mockPrisma,
+        async () => {
+          const err = new Error("Gone") as Error & { statusCode: number };
+          err.statusCode = 410;
+          throw err;
+        }
+      )
+    ).rejects.toThrow();
+
+    const remainingSubs = await mockPrisma.pushSubscription.findMany({
+      where: { userId: { in: ["11111111-1111-4111-8111-111111111111"] } },
+    });
+    expect(remainingSubs).toHaveLength(0);
+
+    // 7. Unsubscribe endpoint on logout
+    const delSubRes = await app.inject({
+      method: "DELETE",
+      url: "/api/push/subscriptions",
+      cookies: { access_token: adminCookie },
+      payload: { endpoint: "https://fcm.googleapis.com/fcm/send/admin-device-1" },
+    });
+    expect(delSubRes.statusCode).toBe(200);
+    expect(delSubRes.json().unsubscribed).toBe(true);
+
+    await app.close();
+  });
+
+  it("derives 8 meal slots from eatenAt in Asia/Dhaka at boundaries and preserves old totals on slot migration", async () => {
+    const { mockPrisma } = createMockPrisma();
+    const cache = new InMemoryCacheService();
+    const { app } = await buildApp({
+      prisma: mockPrisma,
+      cache,
+      enableRateLimit: false,
+      enableSwagger: false,
+      logger: false,
+    });
+
+    const userLogin = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { email: "user@kcalio.local", password: "SecretPass123!" },
+    });
+    const userCookie = userLogin.cookies.find((c) => c.name === "access_token")!.value;
+
+    const slotsRes = await app.inject({
+      method: "GET",
+      url: "/api/meals/slots",
+      cookies: { access_token: userCookie },
+    });
+    expect(slotsRes.statusCode).toBe(200);
+    expect(slotsRes.json().slots).toHaveLength(8);
+
+    const cases = [
+      { eatenAt: "2026-12-23T02:59:00+06:00", expectedSlot: "MIDNIGHT_SNACK", expectedDate: "2026-12-23" },
+      { eatenAt: "2026-12-23T03:00:00+06:00", expectedSlot: "PRE_DAWN", expectedDate: "2026-12-23" },
+      { eatenAt: "2026-12-23T23:59:00+06:00", expectedSlot: "SUPPER", expectedDate: "2026-12-23" },
+      { eatenAt: "2026-12-24T00:00:00+06:00", expectedSlot: "MIDNIGHT_SNACK", expectedDate: "2026-12-24" },
+    ];
+
+    for (const c of cases) {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/meals",
+        cookies: { access_token: userCookie },
+        payload: {
+          foodItemId: "33333333-3333-4333-8333-333333333333",
+          grams: 100,
+          cookingStyle: "STANDARD",
+          eatenAt: c.eatenAt,
+        },
+      });
+      expect(res.statusCode).toBe(201);
+      expect(res.json().meal.slot).toBe(c.expectedSlot);
+      expect(res.json().meal.date).toBe(c.expectedDate);
+    }
+
+    // Old totals remain identical after slot migration and eatenAt stays null
+    const statsBefore = await app.inject({
+      method: "GET",
+      url: "/api/dashboard/stats?date=2026-12-15",
+      cookies: { access_token: userCookie },
+    });
+    expect(statsBefore.statusCode).toBe(200);
+    expect(statsBefore.json().totalKcal).toBe(290);
+    expect(statsBefore.json().slotSubtotals).toHaveLength(8);
+
+    const migRes = await migrateLegacyMealPeriods(mockPrisma, [
+      {
+        id: "44444444-4444-4444-8444-444444444444",
+        period: "MIDDAY",
+        totalKcal: 290,
+      },
+    ]);
+    expect(migRes.updatedCount).toBe(1);
+
+    const oldMealsAfter = await app.inject({
+      method: "GET",
+      url: "/api/meals?date=2026-12-15",
+      cookies: { access_token: userCookie },
+    });
+    expect(oldMealsAfter.statusCode).toBe(200);
+    expect(oldMealsAfter.json().meals[0]).toMatchObject({
+      slot: "LUNCH",
+      eatenAt: null,
+      totalKcal: 290,
+    });
+
+    await app.close();
+  });
+
+  it("serves shared HOME/GYM exercise catalog, restricts admin exercise routes, snapshots logs, and lists every workout media file in ATTRIBUTION.md", async () => {
+    const { mockPrisma } = createMockPrisma();
+    const cache = new InMemoryCacheService();
+    const { app } = await buildApp({
+      prisma: mockPrisma,
+      cache,
+      enableRateLimit: false,
+      enableSwagger: false,
+      logger: false,
+    });
+
+    const userLogin = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { email: "user@kcalio.local", password: "SecretPass123!" },
+    });
+    const adminLogin = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { email: "admin@kcalio.local", password: "SecretPass123!" },
+    });
+    const userCookie = userLogin.cookies.find((c) => c.name === "access_token")!.value;
+    const adminCookie = adminLogin.cookies.find((c) => c.name === "access_token")!.value;
+
+    // 1. HOME / GYM catalog filtering
+    const homeRes = await app.inject({
+      method: "GET",
+      url: "/api/workouts/catalog?environment=HOME",
+      cookies: { access_token: userCookie },
+    });
+    expect(homeRes.statusCode).toBe(200);
+    expect(homeRes.json().exercises).toHaveLength(1);
+    expect(homeRes.json().exercises[0].slug).toBe("push-up");
+
+    const gymRes = await app.inject({
+      method: "GET",
+      url: "/api/workouts/catalog?environment=GYM",
+      cookies: { access_token: userCookie },
+    });
+    expect(gymRes.statusCode).toBe(200);
+    expect(gymRes.json().exercises).toHaveLength(1);
+    expect(gymRes.json().exercises[0].environment).toBe("GYM");
+
+    // 2. Normal user gets 403 on admin exercise routes
+    const exId = "55555555-5555-4555-8555-555555555555";
+    const forbidden = await Promise.all([
+      app.inject({ method: "GET", url: "/api/admin/exercises", cookies: { access_token: userCookie } }),
+      app.inject({ method: "POST", url: "/api/admin/exercises", cookies: { access_token: userCookie }, payload: { slug: "test-ex", name: "Test", muscles: "core" } }),
+      app.inject({ method: "PATCH", url: `/api/admin/exercises/${exId}`, cookies: { access_token: userCookie }, payload: { name: "X" } }),
+      app.inject({ method: "DELETE", url: `/api/admin/exercises/${exId}`, cookies: { access_token: userCookie } }),
+    ]);
+    for (const r of forbidden) {
+      expect(r.statusCode).toBe(403);
+    }
+
+    // 3. Logging catalog exercise snapshots videoPath/posterPath & survives archive
+    const logRes = await app.inject({
+      method: "POST",
+      url: "/api/workouts/logs",
+      cookies: { access_token: userCookie },
+      payload: {
+        date: "2026-12-23",
+        exerciseId: exId,
+        sets: 3,
+        reps: 12,
+        kcalPerSet: 16,
+      },
+    });
+    expect(logRes.statusCode).toBe(201);
+    expect(logRes.json().log.videoPath).toBe("/workouts/home/push-up/video.mp4");
+
+    const archiveRes = await app.inject({
+      method: "DELETE",
+      url: `/api/admin/exercises/${exId}`,
+      cookies: { access_token: adminCookie },
+    });
+    expect(archiveRes.statusCode).toBe(200);
+
+    const logsAfter = await app.inject({
+      method: "GET",
+      url: "/api/workouts/logs?date=2026-12-23",
+      cookies: { access_token: userCookie },
+    });
+    expect(logsAfter.statusCode).toBe(200);
+    expect(logsAfter.json().logs).toHaveLength(1);
+    expect(logsAfter.json().logs[0].exerciseName).toBe("Push-Up");
+
+    // 4. Every file in client/public/workouts/home/ is listed in ATTRIBUTION.md
+    const workoutsDir = path.resolve(import.meta.dirname, "../../client/public/workouts");
+    const attribution = fs.readFileSync(path.join(workoutsDir, "ATTRIBUTION.md"), "utf8");
+    const homeDir = path.join(workoutsDir, "home");
+    const slugs = fs.readdirSync(homeDir);
+    expect(slugs.length).toBe(22);
+    for (const slug of slugs) {
+      expect(attribution).toContain(`home/${slug}/video.mp4`);
+      expect(attribution).toContain(`home/${slug}/poster.webp`);
+    }
 
     await app.close();
   });

@@ -1,13 +1,18 @@
 import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
+import { AuthRetryState } from "@/components/auth/AuthRetryState";
 import { UserInitializer } from "@/components/UserInitializer";
-import { getServerAuthUser } from "@/lib/server-api";
+import { getServerAuthState } from "@/lib/server-api";
 
 async function ProtectedAuthGuard({ children }: { children: ReactNode }) {
-  const user = await getServerAuthUser();
-  if (!user) {
+  const auth = await getServerAuthState();
+  if (auth.status === "transient_error") {
+    return <AuthRetryState httpStatus={auth.httpStatus} />;
+  }
+  if (auth.status !== "authenticated") {
     redirect("/login");
   }
+  const user = auth.user;
   if (user.mustChangePassword) {
     redirect("/change-password");
   }

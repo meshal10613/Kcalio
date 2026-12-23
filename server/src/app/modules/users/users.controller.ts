@@ -55,9 +55,12 @@ export class UsersController {
     return reply.code(200).send({ message: result.message });
   };
 
-  listUsersAdmin = async (_request: FastifyRequest, reply: FastifyReply) => {
-    const users = await this.usersService.listUsersAdmin();
-    return reply.code(200).send({ users });
+  listUsersAdmin = async (
+    request: FastifyRequest<{ Querystring: { cursor?: string; limit?: number } }>,
+    reply: FastifyReply
+  ) => {
+    const result = await this.usersService.listUsersAdmin(request.query);
+    return reply.code(200).send(result);
   };
 
   updateUserStatusAdmin = async (
@@ -72,6 +75,24 @@ export class UsersController {
       request.params.id,
       request.body.status
     );
+    return reply.code(200).send(result);
+  };
+
+  getPublicProfile = async (
+    request: FastifyRequest<{ Params: { username: string } }>,
+    reply: FastifyReply
+  ) => {
+    const result = await this.usersService.getPublicProfileByUsername(
+      request.params.username
+    );
+    return reply.code(200).send(result);
+  };
+
+  getAdminMonitorStats = async (
+    _request: FastifyRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.usersService.getAdminMonitorStats();
     return reply.code(200).send(result);
   };
 }

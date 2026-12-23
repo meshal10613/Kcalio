@@ -141,12 +141,14 @@ pnpm build
 pnpm typecheck
 pnpm lint
 pnpm build
+pnpm test:e2e   # Runs Playwright E2E suite (client/e2e/kcalio.spec.ts)
 ```
 
 ## Documentation Index
 
 - [Architecture Guide](./ARCHITECTURE.md)
 - [API Reference](./API.md)
+- [Migration & Rollback Runbook](./MIGRATIONS.md)
 - [Contributing Guide](./CONTRIBUTING.md)
 - [Security Policy](./SECURITY.md)
 - [Code of Conduct](./CODE_OF_CONDUCT.md)

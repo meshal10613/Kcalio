@@ -21,12 +21,40 @@ export const messageResponseSchema = z.object({
   message: z.string(),
 });
 
+export const dailyStreaksSchema = z.object({
+  workoutStreak: z.number().int(),
+  calorieStreak: z.number().int(),
+  perfectDayStreak: z.number().int(),
+  todayStatus: z.object({
+    date: z.string(),
+    workoutCompleted: z.boolean(),
+    calorieWithinGoal: z.boolean(),
+    perfectDay: z.boolean(),
+    totalPlannedWorkouts: z.number().int(),
+    completedWorkouts: z.number().int(),
+    totalIntakeKcal: z.number().int(),
+    dailyCalorieGoal: z.number().int(),
+  }),
+});
+
+export const milestoneBadgeSchema = z.object({
+  key: z.string(),
+  title: z.string(),
+  description: z.string(),
+  category: z.enum(["workout", "calorie", "perfect", "metrics"]),
+  tier: z.enum(["bronze", "silver", "gold"]),
+  earned: z.boolean(),
+  earnedAt: z.string().nullable(),
+});
+
 export const userProfileDtoSchema = z.object({
   id: z.string(),
   name: z.string(),
+  username: z.string().nullable().optional(),
   email: z.string().email(),
   role: roleSchema,
   status: userStatusSchema,
+  isProfilePublic: z.boolean().optional(),
   phoneNumber: z.string().nullable(),
   dateOfBirth: z.string().nullable(),
   age: z.number().int().nullable(),
@@ -35,8 +63,11 @@ export const userProfileDtoSchema = z.object({
   gender: genderSchema.nullable(),
   avatar: avatarIdSchema.nullable(),
   dailyCalorieGoal: z.number().int(),
+  timezone: z.string(),
   mustChangePassword: z.boolean(),
   needsOnboarding: z.boolean(),
+  streaks: dailyStreaksSchema.nullable().optional(),
+  badges: z.array(milestoneBadgeSchema).optional(),
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
 });

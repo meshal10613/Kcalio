@@ -1,7 +1,11 @@
 import { baseApi } from "@/store/api/baseApi";
 import { clearUser, setUser, updateUserFields } from "@/store/userSlice";
 import type { UserStatus } from "@/types/enum";
-import type { AdminUserSummary, UserProfile } from "@/types/user";
+import type {
+  AdminMonitorStats,
+  AdminUserSummary,
+  UserProfile,
+} from "@/types/user";
 
 export interface RegisterRequest {
   name: string;
@@ -66,6 +70,8 @@ export interface ChangePasswordVoluntaryRequest {
 
 export interface UpdateProfileRequest {
   name: string;
+  username?: string | null;
+  isProfilePublic?: boolean;
   dailyCalorieGoal: number;
   phoneNumber?: string | null;
   dateOfBirth?: string | null;
@@ -253,6 +259,11 @@ export const authApi = baseApi.injectEndpoints({
       providesTags: ["AdminUsers"],
     }),
 
+    getAdminMonitorStats: builder.query<AdminMonitorStats, void>({
+      query: () => "/users/admin/monitor",
+      providesTags: ["AdminMonitor"],
+    }),
+
     updateUserStatus: builder.mutation<
       AdminUpdateStatusResponse,
       AdminUpdateStatusRequest
@@ -280,5 +291,6 @@ export const {
   useGetProfileQuery,
   useUpdateProfileMutation,
   useGetAdminUsersQuery,
+  useGetAdminMonitorStatsQuery,
   useUpdateUserStatusMutation,
 } = authApi;

@@ -13,7 +13,10 @@ export const upsertBodyMetricBodySchema = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must use YYYY-MM-DD format.")
     .refine((val) => isValidCalendarDate(val), "Invalid calendar date.")
-    .refine((val) => val <= getTodayDateKey(), "Date cannot be in the future."),
+    .refine(
+      (val) => val <= getTodayDateKey("Pacific/Kiritimati"),
+      "Date cannot be in the future."
+    ),
   weight: z.coerce
     .number()
     .min(METRIC_LIMITS.WEIGHT_MIN, "Weight must be at least 20 kg.")

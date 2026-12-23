@@ -1,0 +1,835 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import {
+  Archive,
+  CheckCircle2,
+  Loader2,
+  Pencil,
+  Plus,
+  Search,
+  UtensilsCrossed,
+  XCircle,
+} from "lucide-react";
+import { toast } from "sonner";
+import { FoodImage } from "@/components/dashboard/FoodImage";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import {
+  useApproveFoodRequestMutation,
+  useArchiveAdminFoodMutation,
+  useCreateAdminFoodMutation,
+  useGetAdminFoodRequestsQuery,
+  useGetAdminFoodsQuery,
+  useRejectFoodRequestMutation,
+  useUpdateAdminFoodMutation,
+} from "@/store/api/mealsApi";
+import type { CookingStyle } from "@/types/enum";
+import type {
+  FoodItemDTO,
+  FoodRequestDTO,
+  FoodRequestStatus,
+} from "@/types/food";
+
+export function AdminFoodsPanel() {
+  const [search, setSearch] = useState("");
+  const [needsImage, setNeedsImage] = useState(false);
+  const [includeArchived, setIncludeArchived] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingFood, setEditingFood] = useState<FoodItemDTO | null>(null);
+
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState("Home-Cooked Meals");
+  const [kcal, setKcal] = useState("150");
+  const [protein, setProtein] = useState("8");
+  const [carbs, setCarbs] = useState("15");
+  const [fat, setFat] = useState("5");
+  const [cookingStyle, setCookingStyle] = useState<CookingStyle>("STANDARD");
+  const [imageFile, setImageFile] = useState<File | null>(null);
+
+  const { data, isLoading } = useGetAdminFoodsQuery({
+    search: search.trim() || undefined,
+    needsImage,
+    includeArchived,
+    limit: 50,
+  });
+
+  const [createFood, { isLoading: isCreating }] = useCreateAdminFoodMutation();
+  const [updateFood, { isLoading: isUpdating }] = useUpdateAdminFoodMutation();
+  const [archiveFood] = useArchiveAdminFoodMutation();
+
+  const foods = data?.foods ?? [];
+
+  function openCreate() {
+    setEditingFood(null);
+    setName("");
+    setCategory("Home-Cooked Meals");
+    setKcal("150");
+    setProtein("8");
+    setCarbs("15");
+    setFat("5");
+    setCookingStyle("STANDARD");
+    setImageFile(null);
+    setDialogOpen(true);
+  }
+
+  function openEdit(food: FoodItemDTO) {
+    setEditingFood(food);
+    setName(food.name);
+    setCategory(food.category);
+    setKcal(String(food.kcalPer100g));
+    setProtein(String(food.proteinPer100g));
+    setCarbs(String(food.carbsPer100g));
+    setFat(String(food.fatPer100g));
+    setCookingStyle(food.defaultCookingStyle);
+    setImageFile(null);
+    setDialogOpen(true);
+  }
+
+  async function handleSaveFood(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editingFood && !imageFile) {
+      toast.error("Please select an image (JPEG, PNG, or WebP) for the new food.");
+      return;
+    }
+
+    const fd = new FormData();
+    fd.append("name", name.trim());
+    fd.append("category", category.trim());
+    fd.append("kcalPer100g", kcal);
+    fd.append("proteinPer100g", protein);
+    fd.append("carbsPer100g", carbs);
+    fd.append("fatPer100g", fat);
+    fd.append("defaultCookingStyle", cookingStyle);
+    if (imageFile) {
+      fd.append("image", imageFile);
+    }
+
+    try {
+      if (editingFood) {
+        await updateFood({ id: editingFood.id, formData: fd }).unwrap();
+        toast.success(`Updated ${name}.`);
+      } else {
+        await createFood(fd).unwrap();
+        toast.success(`Added ${name} to global catalog.`);
+      }
+      setDialogOpen(false);
+    } catch (err: unknown) {
+      const msg =
+        (err as { data?: { error?: string } })?.data?.error ||
+        "Failed to save food item.";
+      toast.error(msg);
+    }
+  }
+
+  async function handleArchive(food: FoodItemDTO) {
+    try {
+      await archiveFood(food.id).unwrap();
+      toast.success(`Archived ${food.name}.`);
+    } catch (err: unknown) {
+      const msg =
+        (err as { data?: { error?: string } })?.data?.error ||
+        "Could not archive food.";
+      toast.error(msg);
+    }
+  }
+
+  return (
+    <Card className="border-border/70 bg-card shadow-xs">
+      <CardHeader className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <UtensilsCrossed className="size-4 text-primary" aria-hidden="true" />
+            Global Food Catalog ({foods.length})
+          </CardTitle>
+          <CardDescription>
+            Create, edit, upload WebP images, or archive global catalog foods.
+          </CardDescription>
+        </div>
+
+        <Button type="button" size="sm" onClick={openCreate} className="gap-1.5">
+          <Plus className="size-4" aria-hidden="true" />
+          Add Food
+        </Button>
+      </CardHeader>
+
+      <CardContent className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-55 flex-1">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search catalog foods..."
+              className="pl-8"
+            />
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant={needsImage ? "default" : "outline"}
+            onClick={() => setNeedsImage((v) => !v)}
+          >
+            Needs image
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={includeArchived ? "default" : "outline"}
+            onClick={() => setIncludeArchived((v) => !v)}
+          >
+            Include archived
+          </Button>
+        </div>
+
+        {isLoading ? (
+          <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
+            <Loader2 className="mr-2 size-4 animate-spin" />
+            Loading catalog...
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Food</TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead className="text-right">kcal / 100g</TableHead>
+                  <TableHead className="text-right">Macros (P/C/F)</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {foods.map((food) => (
+                  <TableRow key={food.id}>
+                    <TableCell>
+                      <div className="flex items-center gap-2.5">
+                        <FoodImage
+                          src={food.thumbUrl ?? food.imageUrl}
+                          alt={food.name}
+                          className="size-10"
+                        />
+                        <div>
+                          <p className="font-medium text-foreground">
+                            {food.name}
+                          </p>
+                          {!food.imageUrl && (
+                            <span className="text-[11px] text-amber-600 dark:text-amber-400">
+                              Needs image
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      {food.category}
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-xs">
+                      {food.kcalPer100g}
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-xs text-muted-foreground">
+                      {food.proteinPer100g} / {food.carbsPer100g} /{" "}
+                      {food.fatPer100g}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={food.isActive ? "secondary" : "outline"}>
+                        {food.isActive ? "Active" : "Archived"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          onClick={() => openEdit(food)}
+                        >
+                          <Pencil className="mr-1 size-3" aria-hidden="true" />
+                          Edit
+                        </Button>
+                        {food.isActive && (
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            onClick={() => handleArchive(food)}
+                          >
+                            <Archive className="mr-1 size-3" aria-hidden="true" />
+                            Archive
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </CardContent>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {editingFood ? `Edit ${editingFood.name}` : "Add Global Food"}
+            </DialogTitle>
+            <DialogDescription>
+              Images are validated, stripped of EXIF metadata, and stored as
+              1200px &amp; 320px WebP.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveFood} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="admin-food-name">Name</Label>
+              <Input
+                id="admin-food-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="admin-food-category">Category</Label>
+                <Input
+                  id="admin-food-category"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="admin-food-style">Default Style</Label>
+                <Select
+                  value={cookingStyle}
+                  onValueChange={(v) => setCookingStyle(v as CookingStyle)}
+                >
+                  <SelectTrigger id="admin-food-style">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="LIGHT_JHOL">Light Jhol</SelectItem>
+                    <SelectItem value="STANDARD">Standard</SelectItem>
+                    <SelectItem value="RICH_BHUNA">Rich Bhuna</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-4 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="admin-food-kcal">kcal/100g</Label>
+                <Input
+                  id="admin-food-kcal"
+                  type="number"
+                  min={0}
+                  max={1000}
+                  value={kcal}
+                  onChange={(e) => setKcal(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="admin-food-protein">Protein (g)</Label>
+                <Input
+                  id="admin-food-protein"
+                  type="number"
+                  step="0.1"
+                  min={0}
+                  max={100}
+                  value={protein}
+                  onChange={(e) => setProtein(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="admin-food-carbs">Carbs (g)</Label>
+                <Input
+                  id="admin-food-carbs"
+                  type="number"
+                  step="0.1"
+                  min={0}
+                  max={100}
+                  value={carbs}
+                  onChange={(e) => setCarbs(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="admin-food-fat">Fat (g)</Label>
+                <Input
+                  id="admin-food-fat"
+                  type="number"
+                  step="0.1"
+                  min={0}
+                  max={100}
+                  value={fat}
+                  onChange={(e) => setFat(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="admin-food-image">
+                Food Image {editingFood ? "(optional to replace)" : "(required)"}
+              </Label>
+              <Input
+                id="admin-food-image"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
+              />
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isCreating || isUpdating}>
+                {(isCreating || isUpdating) && (
+                  <Loader2 className="mr-2 size-4 animate-spin" />
+                )}
+                {editingFood ? "Save Changes" : "Create Food"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </Card>
+  );
+}
+
+export function AdminFoodRequestsPanel() {
+  const [statusFilter, setStatusFilter] = useState<FoodRequestStatus>("PENDING");
+  const [approvingReq, setApprovingReq] = useState<FoodRequestDTO | null>(null);
+  const [rejectingReq, setRejectingReq] = useState<FoodRequestDTO | null>(null);
+
+  const [finalName, setFinalName] = useState("");
+  const [finalCategory, setFinalCategory] = useState("Home-Cooked Meals");
+  const [finalKcal, setFinalKcal] = useState("150");
+  const [finalProtein, setFinalProtein] = useState("8");
+  const [finalCarbs, setFinalCarbs] = useState("15");
+  const [finalFat, setFinalFat] = useState("5");
+  const [finalStyle, setFinalStyle] = useState<CookingStyle>("STANDARD");
+  const [finalImage, setFinalImage] = useState<File | null>(null);
+  const [rejectionReason, setRejectionReason] = useState("");
+
+  const { data, isLoading } = useGetAdminFoodRequestsQuery({
+    status: statusFilter,
+    limit: 50,
+  });
+  const [approveRequest, { isLoading: isApproving }] =
+    useApproveFoodRequestMutation();
+  const [rejectRequest, { isLoading: isRejecting }] =
+    useRejectFoodRequestMutation();
+
+  const requests = data?.requests ?? [];
+
+  function openApprove(req: FoodRequestDTO) {
+    setApprovingReq(req);
+    setFinalName(req.name);
+    setFinalCategory(req.category || "Home-Cooked Meals");
+    setFinalKcal(String(req.suggestedKcalPer100g ?? 150));
+    setFinalProtein(String(req.suggestedProteinPer100g ?? 8));
+    setFinalCarbs(String(req.suggestedCarbsPer100g ?? 15));
+    setFinalFat(String(req.suggestedFatPer100g ?? 5));
+    setFinalStyle(req.suggestedCookingStyle ?? "STANDARD");
+    setFinalImage(null);
+  }
+
+  async function handleApproveSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!approvingReq) return;
+    if (!approvingReq.imageUrl && !finalImage) {
+      toast.error("An image is required to publish this food.");
+      return;
+    }
+
+    const fd = new FormData();
+    fd.append("name", finalName.trim());
+    fd.append("category", finalCategory.trim());
+    fd.append("kcalPer100g", finalKcal);
+    fd.append("proteinPer100g", finalProtein);
+    fd.append("carbsPer100g", finalCarbs);
+    fd.append("fatPer100g", finalFat);
+    fd.append("defaultCookingStyle", finalStyle);
+    if (finalImage) {
+      fd.append("image", finalImage);
+    }
+
+    try {
+      await approveRequest({ id: approvingReq.id, formData: fd }).unwrap();
+      toast.success(`Approved and published "${finalName}".`);
+      setApprovingReq(null);
+    } catch (err: unknown) {
+      const msg =
+        (err as { data?: { error?: string } })?.data?.error ||
+        "Could not approve food request.";
+      toast.error(msg);
+    }
+  }
+
+  async function handleRejectSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!rejectingReq) return;
+    try {
+      await rejectRequest({
+        id: rejectingReq.id,
+        rejectionReason: rejectionReason.trim(),
+      }).unwrap();
+      toast.success(`Rejected "${rejectingReq.name}".`);
+      setRejectingReq(null);
+      setRejectionReason("");
+    } catch (err: unknown) {
+      const msg =
+        (err as { data?: { error?: string } })?.data?.error ||
+        "Could not reject food request.";
+      toast.error(msg);
+    }
+  }
+
+  return (
+    <Card className="border-border/70 bg-card shadow-xs">
+      <CardHeader className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <CardTitle className="text-base">
+            Food Addition Requests ({requests.length})
+          </CardTitle>
+          <CardDescription>
+            Review user-submitted foods. Approving publishes directly to the
+            global catalog.
+          </CardDescription>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {(["PENDING", "APPROVED", "REJECTED"] as const).map((status) => (
+            <Button
+              key={status}
+              type="button"
+              size="sm"
+              variant={statusFilter === status ? "default" : "outline"}
+              onClick={() => setStatusFilter(status)}
+            >
+              {status}
+            </Button>
+          ))}
+        </div>
+      </CardHeader>
+
+      <CardContent>
+        {isLoading ? (
+          <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
+            <Loader2 className="mr-2 size-4 animate-spin" />
+            Loading requests...
+          </div>
+        ) : requests.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+            No {statusFilter.toLowerCase()} food requests.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {requests.map((req) => (
+              <div
+                key={req.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3"
+              >
+                <div className="flex items-center gap-3">
+                  <FoodImage
+                    src={req.thumbUrl ?? req.imageUrl}
+                    alt={req.name}
+                    className="size-11"
+                  />
+                  <div>
+                    <p className="font-semibold text-foreground">{req.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      By {req.requesterName ?? "User"} (
+                      {req.requesterEmail ?? req.requesterId})
+                      {req.suggestedKcalPer100g != null
+                        ? ` · Suggested ${req.suggestedKcalPer100g} kcal/100g`
+                        : ""}
+                    </p>
+                    {req.note && (
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Note: {req.note}
+                      </p>
+                    )}
+                    {req.rejectionReason && (
+                      <p className="mt-0.5 text-xs text-rose-600 dark:text-rose-400">
+                        Rejected: {req.rejectionReason}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {req.status === "PENDING" ? (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="gap-1 border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300"
+                      onClick={() => openApprove(req)}
+                    >
+                      <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                      Approve
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="gap-1 border-rose-500/40 text-rose-700 hover:bg-rose-500/10 dark:text-rose-300"
+                      onClick={() => {
+                        setRejectingReq(req);
+                        setRejectionReason("");
+                      }}
+                    >
+                      <XCircle className="size-3.5" aria-hidden="true" />
+                      Reject
+                    </Button>
+                  </div>
+                ) : (
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      req.status === "APPROVED"
+                        ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        : "border-rose-500/30 bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                    )}
+                  >
+                    {req.status}
+                  </Badge>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+
+      {/* Approve Request Modal */}
+      <Dialog
+        open={Boolean(approvingReq)}
+        onOpenChange={(next) => !next && setApprovingReq(null)}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Approve &amp; Publish Food</DialogTitle>
+            <DialogDescription>
+              Verify the final nutrition values and image before publishing to
+              the global catalog.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleApproveSubmit} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="approve-name">Final Name</Label>
+              <Input
+                id="approve-name"
+                value={finalName}
+                onChange={(e) => setFinalName(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="approve-category">Category</Label>
+                <Input
+                  id="approve-category"
+                  value={finalCategory}
+                  onChange={(e) => setFinalCategory(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="approve-style">Default Style</Label>
+                <Select
+                  value={finalStyle}
+                  onValueChange={(v) => setFinalStyle(v as CookingStyle)}
+                >
+                  <SelectTrigger id="approve-style">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="LIGHT_JHOL">Light Jhol</SelectItem>
+                    <SelectItem value="STANDARD">Standard</SelectItem>
+                    <SelectItem value="RICH_BHUNA">Rich Bhuna</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-4 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="approve-kcal">kcal/100g</Label>
+                <Input
+                  id="approve-kcal"
+                  type="number"
+                  min={0}
+                  max={1000}
+                  value={finalKcal}
+                  onChange={(e) => setFinalKcal(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="approve-protein">Protein</Label>
+                <Input
+                  id="approve-protein"
+                  type="number"
+                  step="0.1"
+                  min={0}
+                  max={100}
+                  value={finalProtein}
+                  onChange={(e) => setFinalProtein(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="approve-carbs">Carbs</Label>
+                <Input
+                  id="approve-carbs"
+                  type="number"
+                  step="0.1"
+                  min={0}
+                  max={100}
+                  value={finalCarbs}
+                  onChange={(e) => setFinalCarbs(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="approve-fat">Fat</Label>
+                <Input
+                  id="approve-fat"
+                  type="number"
+                  step="0.1"
+                  min={0}
+                  max={100}
+                  value={finalFat}
+                  onChange={(e) => setFinalFat(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="approve-image">
+                Food Image{" "}
+                {approvingReq?.imageUrl
+                  ? "(optional — request already has an image)"
+                  : "(required)"}
+              </Label>
+              <Input
+                id="approve-image"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => setFinalImage(e.target.files?.[0] ?? null)}
+              />
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setApprovingReq(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isApproving}>
+                {isApproving && (
+                  <Loader2 className="mr-2 size-4 animate-spin" />
+                )}
+                Approve &amp; Publish
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reject Request Modal */}
+      <Dialog
+        open={Boolean(rejectingReq)}
+        onOpenChange={(next) => !next && setRejectingReq(null)}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reject Food Request</DialogTitle>
+            <DialogDescription>
+              Provide a clear reason for rejecting &ldquo;{rejectingReq?.name}
+              &rdquo;.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleRejectSubmit} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="reject-reason">Rejection Reason</Label>
+              <Textarea
+                id="reject-reason"
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+                placeholder="e.g. Duplicate of existing catalog item or missing nutrition info"
+                rows={3}
+                minLength={3}
+                maxLength={300}
+                required
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setRejectingReq(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant="destructive" disabled={isRejecting}>
+                {isRejecting && (
+                  <Loader2 className="mr-2 size-4 animate-spin" />
+                )}
+                Reject Request
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </Card>
+  );
+}

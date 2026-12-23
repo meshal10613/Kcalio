@@ -1,8 +1,17 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { BookmarkPlus, Flame, Loader2 } from "lucide-react";
+import {
+  Check,
+  Loader2,
+  PlusCircle,
+  Search,
+  Send,
+  Sparkles,
+} from "lucide-react";
 import { toast } from "sonner";
+import { FoodImage } from "@/components/dashboard/FoodImage";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,28 +30,31 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Slider } from "@/components/ui/slider";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
   COOKING_STYLE_META,
-  MEAL_PERIOD_META,
-  MEAL_PERIOD_ORDER,
   calculateMealCalories,
   cn,
   formatKcal,
-  inferFoodCategory,
+  getCurrentSlotKey,
 } from "@/lib/utils";
-import { createMealSchema } from "@/lib/validations";
+import { createFoodRequestSchema, createMealSchema } from "@/lib/validations";
+import { useAppSelector } from "@/store";
 import {
-  useAddFoodMutation,
   useAddMealMutation,
+  useCreateFoodRequestMutation,
+  useGetFoodsQuery,
+  useGetMealSlotsQuery,
+  useGetMyFoodRequestsQuery,
   useUpdateMealMutation,
 } from "@/store/api/mealsApi";
 import type { CookingStyle, MealPeriod } from "@/types/enum";
-import type { FoodItemDTO } from "@/types/food";
+import type { FoodItemDTO, FoodRequestStatus } from "@/types/food";
 import type { MealLogDTO } from "@/types/meal";
 
 export interface MealModalPrefill {
+  foodItemId?: string;
   foodName?: string;
   category?: string;
   grams?: number;
@@ -53,10 +65,11 @@ export interface MealModalPrefill {
 
 interface MealEntryModalProps {
   open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onClose?: () => void;
+  onOpenChange?: (open: boolean) => void;
   selectedDate: string;
   foods: FoodItemDTO[];
-  editingMeal?: MealLogDTO | null;
+  editingMeal: MealLogDTO | null;
   prefill?: MealModalPrefill | null;
 }
 
@@ -66,7 +79,16 @@ const COOKING_STYLES: CookingStyle[] = [
   "RICH_BHUNA",
 ];
 
-function MealEntryForm({
+const REQUEST_STATUS_STYLE: Record<FoodRequestStatus, string> = {
+  PENDING:
+    "border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-300",
+  APPROVED:
+    "border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+  REJECTED:
+    "border-rose-500/30 bg-rose-500/15 text-rose-700 dark:text-rose-300",
+};
+
+function MealEntryModalForm({
   onClose,
   selectedDate,
   foods,
@@ -76,96 +98,145 @@ function MealEntryForm({
   onClose: () => void;
   selectedDate: string;
   foods: FoodItemDTO[];
-  editingMeal?: MealLogDTO | null;
+  editingMeal: MealLogDTO | null;
   prefill?: MealModalPrefill | null;
 }) {
   const isEditing = Boolean(editingMeal);
+  const [activeTab, setActiveTab] = useState<"log" | "request" | "mine">("log");
 
+  const initialMatchedFood =
+    (editingMeal?.foodItemId
+      ? foods.find((f) => f.id === editingMeal.foodItemId)
+      : undefined) ??
+    (prefill?.foodItemId
+      ? foods.find((f) => f.id === prefill.foodItemId)
+      : undefined) ??
+    foods.find(
+      (f) =>
+        f.name.toLowerCase() ===
+        (editingMeal?.foodName ?? prefill?.foodName ?? "").toLowerCase()
+    ) ??
+    null;
+
+  const user = useAppSelector((state) => state.user.user);
+  const { data: slotsData } = useGetMealSlotsQuery();
+  const slots = slotsData?.slots ?? [];
+
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedFood, setSelectedFood] = useState<FoodItemDTO | null>(
+    initialMatchedFood
+  );
   const [date, setDate] = useState(editingMeal?.date ?? selectedDate);
   const [period, setPeriod] = useState<MealPeriod>(
-    editingMeal?.period ?? prefill?.period ?? "MIDDAY"
-  );
-  const [foodName, setFoodName] = useState(
-    editingMeal?.foodName ?? prefill?.foodName ?? ""
-  );
-  const [category, setCategory] = useState(
-    editingMeal?.category ?? prefill?.category ?? "Home-Cooked Meals"
+    editingMeal?.slot ??
+      editingMeal?.period ??
+      prefill?.period ??
+      getCurrentSlotKey(slots, user?.timezone)
   );
   const [grams, setGrams] = useState<number>(
     editingMeal?.grams ?? prefill?.grams ?? 150
   );
-  const [kcalPer100g, setKcalPer100g] = useState<number>(
-    editingMeal?.kcalPer100g ?? prefill?.kcalPer100g ?? 130
-  );
   const [cookingStyle, setCookingStyle] = useState<CookingStyle>(
-    editingMeal?.cookingStyle ?? prefill?.cookingStyle ?? "STANDARD"
+    editingMeal?.cookingStyle ??
+      prefill?.cookingStyle ??
+      initialMatchedFood?.defaultCookingStyle ??
+      "STANDARD"
   );
   const [notes, setNotes] = useState(editingMeal?.notes ?? "");
-  const [saveAsPreset, setSaveAsPreset] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Request Food state
+  const [reqName, setReqName] = useState("");
+  const [reqCategory, setReqCategory] = useState("");
+  const [reqKcal, setReqKcal] = useState("");
+  const [reqNote, setReqNote] = useState("");
+  const [reqImage, setReqImage] = useState<File | null>(null);
+  const [reqError, setReqError] = useState<string | null>(null);
+
+  const { data: searchedFoodsData, isFetching: isSearching } = useGetFoodsQuery(
+    searchTerm.trim() ? { search: searchTerm.trim(), limit: 30 } : { limit: 30 }
+  );
+  const { data: myRequestsData, isLoading: isLoadingMyRequests } =
+    useGetMyFoodRequestsQuery();
 
   const [addMeal, { isLoading: isAdding }] = useAddMealMutation();
   const [updateMeal, { isLoading: isUpdating }] = useUpdateMealMutation();
-  const [addFood] = useAddFoodMutation();
+  const [createFoodRequest, { isLoading: isSubmittingRequest }] =
+    useCreateFoodRequestMutation();
 
+  const catalogFoods = searchedFoodsData?.foods ?? foods;
+  const activeKcalPer100g =
+    selectedFood?.kcalPer100g ?? editingMeal?.kcalPer100g ?? 0;
+  const liveKcal = calculateMealCalories(grams, activeKcalPer100g, cookingStyle);
   const isSubmitting = isAdding || isUpdating;
-  const liveKcal = calculateMealCalories(grams, kcalPer100g, cookingStyle);
 
-  function handleSelectPreset(presetName: string) {
-    if (presetName === "__custom__") {
-      return;
-    }
-    const found = foods.find((f) => f.name === presetName);
-    if (found) {
-      setFoodName(found.name);
-      setCategory(found.category);
-      setKcalPer100g(found.kcalPer100g);
-      setCookingStyle(found.defaultCookingStyle);
-    }
+  function handlePickFood(food: FoodItemDTO) {
+    setSelectedFood(food);
+    setCookingStyle(food.defaultCookingStyle);
+    setErrorMsg(null);
   }
 
-  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  function handleOpenRequestWithSearch() {
+    setReqName(searchTerm.trim());
+    setReqError(null);
+    setActiveTab("request");
+  }
+
+  async function handleSubmitMeal(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErrorMsg(null);
 
-    const resolvedCategory = category.trim() || inferFoodCategory(foodName);
+    if (isEditing && editingMeal) {
+      try {
+        await updateMeal({
+          id: editingMeal.id,
+          date,
+          period,
+          ...(selectedFood ? { foodItemId: selectedFood.id } : {}),
+          grams,
+          cookingStyle,
+          notes: notes.trim() || undefined,
+        }).unwrap();
+        toast.success(
+          `Updated ${selectedFood?.name ?? editingMeal.foodName} (${formatKcal(liveKcal)} kcal)`
+        );
+        onClose();
+      } catch (err: unknown) {
+        const msg =
+          (err as { data?: { error?: string } })?.data?.error ||
+          "Failed to update meal entry.";
+        setErrorMsg(msg);
+        toast.error(msg);
+      }
+      return;
+    }
+
+    if (!selectedFood) {
+      setErrorMsg("Please select a food from the catalog.");
+      return;
+    }
+
     const parsed = createMealSchema.safeParse({
       date,
       period,
-      foodName,
-      category: resolvedCategory,
+      foodItemId: selectedFood.id,
       grams,
-      kcalPer100g,
       cookingStyle,
       notes: notes.trim() || undefined,
     });
 
     if (!parsed.success) {
-      setErrorMsg(parsed.error.issues[0]?.message || "Please check meal inputs.");
+      setErrorMsg(
+        parsed.error.issues[0]?.message || "Please check meal inputs."
+      );
       return;
     }
 
     try {
-      if (isEditing && editingMeal) {
-        await updateMeal({
-          id: editingMeal.id,
-          ...parsed.data,
-        }).unwrap();
-        toast.success(`Updated ${parsed.data.foodName} (${formatKcal(liveKcal)} kcal)`);
-      } else {
-        await addMeal(parsed.data).unwrap();
-        if (saveAsPreset) {
-          await addFood({
-            name: parsed.data.foodName,
-            category: resolvedCategory,
-            kcalPer100g: parsed.data.kcalPer100g,
-            defaultCookingStyle: parsed.data.cookingStyle,
-          }).unwrap();
-        }
-        toast.success(
-          `Added ${parsed.data.foodName} (${formatKcal(liveKcal)} kcal)`
-        );
-      }
+      await addMeal(parsed.data).unwrap();
+      toast.success(
+        `Added ${selectedFood.name} (${formatKcal(liveKcal)} kcal)`
+      );
       onClose();
     } catch (err: unknown) {
       const msg =
@@ -176,262 +247,490 @@ function MealEntryForm({
     }
   }
 
+  async function handleSubmitFoodRequest(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setReqError(null);
+
+    const parsed = createFoodRequestSchema.safeParse({
+      name: reqName,
+      category: reqCategory.trim() || undefined,
+      note: reqNote.trim() || undefined,
+      suggestedKcalPer100g: reqKcal.trim() ? Number(reqKcal) : undefined,
+    });
+
+    if (!parsed.success) {
+      setReqError(
+        parsed.error.issues[0]?.message || "Please check your request fields."
+      );
+      return;
+    }
+
+    const fd = new FormData();
+    fd.append("name", parsed.data.name);
+    if (parsed.data.category) fd.append("category", parsed.data.category);
+    if (parsed.data.note) fd.append("note", parsed.data.note);
+    if (parsed.data.suggestedKcalPer100g !== undefined) {
+      fd.append(
+        "suggestedKcalPer100g",
+        String(parsed.data.suggestedKcalPer100g)
+      );
+    }
+    if (reqImage) {
+      fd.append("image", reqImage);
+    }
+
+    try {
+      await createFoodRequest(fd).unwrap();
+      toast.success(
+        `Submitted request for "${parsed.data.name}". An admin will review it soon.`
+      );
+      setReqName("");
+      setReqCategory("");
+      setReqKcal("");
+      setReqNote("");
+      setReqImage(null);
+      setActiveTab("mine");
+    } catch (err: unknown) {
+      const msg =
+        (err as { data?: { error?: string } })?.data?.error ||
+        "Could not submit food request.";
+      setReqError(msg);
+      toast.error(msg);
+    }
+  }
+
+  const myRequests = myRequestsData?.requests ?? [];
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {errorMsg && (
-        <div
-          role="alert"
-          className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-        >
-          {errorMsg}
-        </div>
-      )}
-
-      {foods.length > 0 && (
-        <div className="space-y-1.5">
-          <Label htmlFor="meal-preset-select">Quick-Fill from Food Library</Label>
-          <Select onValueChange={handleSelectPreset}>
-            <SelectTrigger id="meal-preset-select" className="h-9 w-full">
-              <SelectValue placeholder="Pick a Bangladeshi or saved preset..." />
-            </SelectTrigger>
-            <SelectContent>
-              {foods.map((item) => (
-                <SelectItem key={item.id} value={item.name}>
-                  {item.name} — {item.kcalPer100g} kcal/100g
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor="meal-date-input">Date</Label>
-          <Input
-            id="meal-date-input"
-            type="date"
-            required
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="h-9"
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="meal-period-select">Meal Period</Label>
-          <Select
-            value={period}
-            onValueChange={(val) => setPeriod(val as MealPeriod)}
-          >
-            <SelectTrigger id="meal-period-select" className="h-9 w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {MEAL_PERIOD_ORDER.map((p) => (
-                <SelectItem key={p} value={p}>
-                  {MEAL_PERIOD_META[p].label} ({MEAL_PERIOD_META[p].timeHint})
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor="meal-food-name">Food Name</Label>
-          <Input
-            id="meal-food-name"
-            required
-            placeholder="e.g. Mach Curry (Rui)"
-            value={foodName}
-            onChange={(e) => {
-              const val = e.target.value;
-              setFoodName(val);
-              if (!isEditing && val.trim().length > 2) {
-                setCategory(inferFoodCategory(val));
-              }
-            }}
-            className="h-9"
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="meal-category">Food Category</Label>
-          <Input
-            id="meal-category"
-            placeholder="e.g. Fish & Protein"
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className="h-9"
-          />
-        </div>
-      </div>
-
-      <div className="space-y-2 rounded-lg border border-border/70 bg-muted/30 p-3">
-        <div className="flex items-center justify-between">
-          <Label htmlFor="meal-grams">Portion Weight (g)</Label>
-          <span className="font-mono text-xs font-semibold text-primary">
-            {grams}g
-          </span>
-        </div>
-        <Slider
-          aria-label="Portion grams slider"
-          min={10}
-          max={500}
-          step={5}
-          value={[Math.min(500, Math.max(10, grams))]}
-          onValueChange={([v]) => setGrams(v)}
-        />
-        <div className="grid grid-cols-2 gap-3 pt-1">
-          <div className="space-y-1">
-            <Label htmlFor="meal-grams" className="text-xs">
-              Grams
-            </Label>
-            <Input
-              id="meal-grams"
-              type="number"
-              min={1}
-              max={5000}
-              required
-              value={grams}
-              onChange={(e) => setGrams(Math.max(1, Number(e.target.value) || 0))}
-              className="h-8 font-mono"
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="meal-kcal-per-100g" className="text-xs">
-              kcal / 100g
-            </Label>
-            <Input
-              id="meal-kcal-per-100g"
-              type="number"
-              min={0}
-              max={1000}
-              required
-              value={kcalPer100g}
-              onChange={(e) =>
-                setKcalPer100g(Math.max(0, Number(e.target.value) || 0))
-              }
-              className="h-8 font-mono"
-            />
-          </div>
-        </div>
-      </div>
-
-      <div className="space-y-1.5">
-        <span className="block text-sm font-medium">Cooking Oil Richness</span>
-        <div className="grid grid-cols-3 gap-2">
-          {COOKING_STYLES.map((style) => {
-            const meta = COOKING_STYLE_META[style];
-            const active = cookingStyle === style;
-            return (
-              <button
-                key={style}
-                type="button"
-                onClick={() => setCookingStyle(style)}
-                className={cn(
-                  "rounded-lg border px-2.5 py-2 text-center text-xs transition-colors",
-                  active
-                    ? "border-primary bg-primary/10 font-semibold text-primary"
-                    : "border-border bg-background text-muted-foreground hover:bg-muted/50"
-                )}
-              >
-                {meta.shortLabel}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="space-y-1.5">
-        <Label htmlFor="meal-notes">Notes (optional)</Label>
-        <Textarea
-          id="meal-notes"
-          rows={2}
-          placeholder="e.g. 1 cup steamed rice with light gravy"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-        />
-      </div>
-
+    <Tabs
+      value={activeTab}
+      onValueChange={(v) => setActiveTab(v as "log" | "request" | "mine")}
+      className="space-y-4"
+    >
       {!isEditing && (
-        <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
-          <input
-            type="checkbox"
-            checked={saveAsPreset}
-            onChange={(e) => setSaveAsPreset(e.target.checked)}
-            className="size-4 rounded border-border accent-primary"
-          />
-          <BookmarkPlus className="size-3.5 text-primary" aria-hidden="true" />
-          Also save &ldquo;{foodName || "this food"}&rdquo; to personal food presets
-        </label>
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="log">Log Meal</TabsTrigger>
+          <TabsTrigger value="request">Request Food</TabsTrigger>
+          <TabsTrigger value="mine">
+            My Requests ({myRequests.length})
+          </TabsTrigger>
+        </TabsList>
       )}
 
-      <div className="flex items-center justify-between rounded-lg border border-primary/25 bg-primary/8 px-3.5 py-2.5">
-        <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-          <Flame className="size-4 text-primary" aria-hidden="true" />
-          Calculated Meal Total
-        </span>
-        <span className="text-lg font-bold text-primary tabular-nums">
-          {formatKcal(liveKcal)} kcal
-        </span>
-      </div>
-
-      <DialogFooter className="mt-2">
-        <Button type="button" variant="outline" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? (
-            <>
-              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-              Saving...
-            </>
-          ) : isEditing ? (
-            "Save Changes"
-          ) : (
-            "Add Meal Entry"
+      <TabsContent value="log" className="mt-0">
+        <form onSubmit={handleSubmitMeal} className="space-y-4">
+          {errorMsg && (
+            <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
+              {errorMsg}
+            </div>
           )}
-        </Button>
-      </DialogFooter>
-    </form>
+
+          {/* Searchable Global Catalog Picker */}
+          <div className="space-y-2">
+            <Label htmlFor="food-search">Search Global Food Catalog</Label>
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                id="food-search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search rice, ilish, dal, chicken..."
+                className="pl-8"
+              />
+            </div>
+
+            <div className="max-h-44 space-y-1.5 overflow-y-auto rounded-lg border border-border/70 bg-muted/20 p-2">
+              {isSearching && catalogFoods.length === 0 ? (
+                <div className="flex items-center justify-center py-6 text-xs text-muted-foreground">
+                  <Loader2 className="mr-2 size-4 animate-spin" />
+                  Searching catalog...
+                </div>
+              ) : catalogFoods.length === 0 ? (
+                <div className="flex flex-col items-center gap-2 py-4 text-center">
+                  <p className="text-xs text-muted-foreground">
+                    No matching foods found in the catalog.
+                  </p>
+                  {!isEditing && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleOpenRequestWithSearch}
+                      className="gap-1.5"
+                    >
+                      <PlusCircle className="size-3.5" aria-hidden="true" />
+                      Request this food
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                catalogFoods.map((food) => {
+                  const isSelected = selectedFood?.id === food.id;
+                  return (
+                    <button
+                      key={food.id}
+                      type="button"
+                      onClick={() => handlePickFood(food)}
+                      className={cn(
+                        "flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left transition-colors",
+                        isSelected
+                          ? "border-primary bg-primary/10"
+                          : "border-transparent bg-card hover:border-border"
+                      )}
+                    >
+                      <FoodImage
+                        src={food.thumbUrl ?? food.imageUrl}
+                        alt={food.name}
+                        className="size-9"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-foreground">
+                          {food.name}
+                        </p>
+                        <p className="truncate text-[11px] text-muted-foreground">
+                          {food.category} · {food.kcalPer100g} kcal/100g · P{" "}
+                          {food.proteinPer100g}g / C {food.carbsPer100g}g / F{" "}
+                          {food.fatPer100g}g
+                        </p>
+                      </div>
+                      {isSelected && (
+                        <Check
+                          className="size-4 shrink-0 text-primary"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          {selectedFood ? (
+            <div className="flex items-center gap-3 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2">
+              <FoodImage
+                src={selectedFood.thumbUrl ?? selectedFood.imageUrl}
+                alt={selectedFood.name}
+                className="size-10"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-foreground">
+                  {selectedFood.name}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {selectedFood.kcalPer100g} kcal per 100g · Server-verified
+                  nutrition
+                </p>
+              </div>
+            </div>
+          ) : isEditing && editingMeal ? (
+            <div className="flex items-center gap-3 rounded-lg border border-border/70 bg-muted/30 px-3 py-2">
+              <FoodImage
+                src={editingMeal.foodImageUrl}
+                alt={editingMeal.foodName}
+                className="size-10"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-foreground">
+                  {editingMeal.foodName}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Historical snapshot ({editingMeal.kcalPer100g} kcal/100g)
+                </p>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="meal-date">Date</Label>
+              <Input
+                id="meal-date"
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="meal-period">Meal Slot</Label>
+              <Select
+                value={period}
+                onValueChange={(v) => setPeriod(v as MealPeriod)}
+              >
+                <SelectTrigger id="meal-period">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {slots.map((s) => (
+                    <SelectItem key={s.key} value={s.key}>
+                      {s.label} ({s.timeRange})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="meal-grams">Portion Size (grams)</Label>
+              <Input
+                id="meal-grams"
+                type="number"
+                min={1}
+                max={5000}
+                value={grams}
+                onChange={(e) =>
+                  setGrams(Math.max(1, Number(e.target.value) || 0))
+                }
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="meal-style">Cooking Style</Label>
+              <Select
+                value={cookingStyle}
+                onValueChange={(v) => setCookingStyle(v as CookingStyle)}
+              >
+                <SelectTrigger id="meal-style">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {COOKING_STYLES.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {COOKING_STYLE_META[s].label} (×
+                      {COOKING_STYLE_META[s].multiplier})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="meal-notes">Notes (optional)</Label>
+            <Textarea
+              id="meal-notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="e.g. Homemade with mustard oil"
+              rows={2}
+              maxLength={300}
+            />
+          </div>
+
+          <div className="flex items-center justify-between rounded-xl border border-primary/25 bg-primary/8 px-3.5 py-2.5">
+            <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
+              Calculated Meal Calories
+            </span>
+            <span className="text-lg font-bold tracking-tight text-foreground tabular-nums">
+              {formatKcal(liveKcal)} kcal
+            </span>
+          </div>
+
+          <DialogFooter className="pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              disabled={isSubmitting}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting && (
+                <Loader2 className="mr-2 size-4 animate-spin" />
+              )}
+              {isEditing ? "Save Changes" : "Add Meal"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </TabsContent>
+
+      <TabsContent value="request" className="mt-0">
+        <form onSubmit={handleSubmitFoodRequest} className="space-y-3.5">
+          {reqError && (
+            <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
+              {reqError}
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="req-food-name">Food Name</Label>
+            <Input
+              id="req-food-name"
+              value={reqName}
+              onChange={(e) => setReqName(e.target.value)}
+              placeholder="e.g. Kacchi Biryani (Mutton)"
+              required
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="req-category">Category (optional)</Label>
+              <Input
+                id="req-category"
+                value={reqCategory}
+                onChange={(e) => setReqCategory(e.target.value)}
+                placeholder="e.g. Grains & Rice"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="req-kcal">Suggested kcal/100g (optional)</Label>
+              <Input
+                id="req-kcal"
+                type="number"
+                min={0}
+                max={1000}
+                value={reqKcal}
+                onChange={(e) => setReqKcal(e.target.value)}
+                placeholder="e.g. 210"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="req-image">Photo (optional, JPEG/PNG/WebP)</Label>
+            <Input
+              id="req-image"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(e) => setReqImage(e.target.files?.[0] ?? null)}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="req-note">Note for Admin (optional)</Label>
+            <Textarea
+              id="req-note"
+              value={reqNote}
+              onChange={(e) => setReqNote(e.target.value)}
+              placeholder="Serving details, brand, or recipe notes"
+              rows={2}
+              maxLength={300}
+            />
+          </div>
+
+          <DialogFooter className="pt-1">
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isSubmittingRequest} className="gap-1.5">
+              {isSubmittingRequest ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Send className="size-4" aria-hidden="true" />
+              )}
+              Submit Request
+            </Button>
+          </DialogFooter>
+        </form>
+      </TabsContent>
+
+      <TabsContent value="mine" className="mt-0 space-y-3">
+        {isLoadingMyRequests ? (
+          <div className="flex items-center justify-center py-8 text-xs text-muted-foreground">
+            <Loader2 className="mr-2 size-4 animate-spin" />
+            Loading your requests...
+          </div>
+        ) : myRequests.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
+            You haven&apos;t requested any foods yet.
+          </div>
+        ) : (
+          <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+            {myRequests.map((req) => (
+              <div
+                key={req.id}
+                className="flex items-start gap-3 rounded-xl border border-border/70 bg-muted/20 p-3"
+              >
+                <FoodImage
+                  src={req.thumbUrl ?? req.imageUrl}
+                  alt={req.name}
+                  className="size-10"
+                />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="truncate text-sm font-semibold text-foreground">
+                      {req.name}
+                    </p>
+                    <Badge
+                      variant="outline"
+                      className={cn("text-[10px]", REQUEST_STATUS_STYLE[req.status])}
+                    >
+                      {req.status}
+                    </Badge>
+                  </div>
+                  {req.category && (
+                    <p className="text-[11px] text-muted-foreground">
+                      {req.category}
+                      {req.suggestedKcalPer100g != null
+                        ? ` · Suggested ${req.suggestedKcalPer100g} kcal/100g`
+                        : ""}
+                    </p>
+                  )}
+                  {req.rejectionReason && (
+                    <p className="rounded-md bg-rose-500/10 px-2 py-1 text-xs text-rose-700 dark:text-rose-300">
+                      Reason: {req.rejectionReason}
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </TabsContent>
+    </Tabs>
   );
 }
 
 export function MealEntryModal({
   open,
+  onClose,
   onOpenChange,
   selectedDate,
   foods,
   editingMeal,
   prefill,
 }: MealEntryModalProps) {
-  const formKey = `${open ? "open" : "closed"}-${editingMeal?.id ?? "new"}-${
-    prefill?.foodName ?? ""
-  }-${prefill?.grams ?? ""}-${prefill?.cookingStyle ?? ""}-${selectedDate}`;
+  const modalKey = `${editingMeal?.id ?? "new"}-${prefill?.foodName ?? ""}-${selectedDate}-${open}`;
+  const handleClose = () => {
+    onClose?.();
+    onOpenChange?.(false);
+  };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
+    <Dialog open={open} onOpenChange={(next) => !next && handleClose()}>
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            {editingMeal ? "Edit Meal Entry" : "Log a Meal Entry"}
+            {editingMeal ? "Edit Meal Entry" : "Log a Meal or Request Food"}
           </DialogTitle>
           <DialogDescription>
-            Adjust portion grams and oil richness for an accurate calorie total.
+            Choose a verified food from the global catalog, or request a new
+            food to be reviewed by an administrator.
           </DialogDescription>
         </DialogHeader>
 
-        <MealEntryForm
-          key={formKey}
-          onClose={() => onOpenChange(false)}
-          selectedDate={selectedDate}
-          foods={foods}
-          editingMeal={editingMeal}
-          prefill={prefill}
-        />
+        {open && (
+          <MealEntryModalForm
+            key={modalKey}
+            onClose={handleClose}
+            selectedDate={selectedDate}
+            foods={foods}
+            editingMeal={editingMeal}
+            prefill={prefill}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );

@@ -2,10 +2,11 @@ export { cn } from "cn";
 import type {
   CookingStyle,
   Gender,
-  MealPeriod,
+  MealSlotKey,
   WorkoutAnimationKey,
   WorkoutSplit,
 } from "@/types/enum";
+import type { MealSlotDefinition } from "@/types/meal";
 
 export const COOKING_STYLE_META: Record<
   CookingStyle,
@@ -43,24 +44,33 @@ export const COOKING_STYLE_META: Record<
   },
 };
 
-export const MEAL_PERIOD_META: Record<
-  MealPeriod,
-  { label: string; timeHint: string; order: number }
-> = {
-  MORNING: { label: "Morning", timeHint: "Breakfast / Cha", order: 1 },
-  MIDDAY: { label: "Midday", timeHint: "Lunch / Bhat & Curry", order: 2 },
-  AFTERNOON: { label: "Afternoon", timeHint: "Bikel / Fruits", order: 3 },
-  EVENING: { label: "Evening", timeHint: "Dinner / Ruti & Dal", order: 4 },
-  SNACK: { label: "Snack", timeHint: "Late / Extra", order: 5 },
-};
-
-export const MEAL_PERIOD_ORDER: MealPeriod[] = [
-  "MORNING",
-  "MIDDAY",
-  "AFTERNOON",
-  "EVENING",
-  "SNACK",
-];
+export function getCurrentSlotKey(
+  slots: readonly MealSlotDefinition[],
+  timeZone?: string | null,
+  now: Date = new Date()
+): MealSlotKey {
+  if (slots.length === 0) return "LUNCH";
+  const tz =
+    timeZone ||
+    (typeof Intl !== "undefined"
+      ? Intl.DateTimeFormat().resolvedOptions().timeZone
+      : undefined) ||
+    "Asia/Dhaka";
+  let hour = 12;
+  try {
+    const hourStr = new Intl.DateTimeFormat("en-GB", {
+      timeZone: tz,
+      hour: "2-digit",
+      hour12: false,
+    }).format(now);
+    const parsed = Number(hourStr);
+    hour = parsed === 24 ? 0 : parsed;
+  } catch {
+    hour = now.getHours();
+  }
+  const match = slots.find((s) => hour >= s.startHour && hour < s.endHour);
+  return match ? match.key : slots[0]!.key;
+}
 
 export function calculateMealCalories(
   grams: number,
@@ -107,12 +117,28 @@ export function toDateKey(input: Date | string): string {
   return `${year}-${month}-${day}`;
 }
 
-export function getTodayDateKey(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+export function getTodayDateKey(timeZone?: string | null): string {
+  const tz =
+    timeZone ||
+    (typeof Intl !== "undefined"
+      ? Intl.DateTimeFormat().resolvedOptions().timeZone
+      : undefined) ||
+    "Asia/Dhaka";
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+  } catch {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Dhaka",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+  }
 }
 
 export function inferFoodCategory(foodName: string): string {
@@ -419,9 +445,26 @@ export const WORKOUT_ANIMATION_OPTIONS: Array<{
 export function calculateWorkoutCalories(
   sets: number,
   reps: number,
-  kcalPerSet: number
+  kcalPerSet: number,
+  options?: {
+    measureType?: "REPS" | "SECONDS";
+    durationSeconds?: number | null;
+    bodyWeightKg?: number | null;
+    met?: number | null;
+  }
 ): number {
   const safeSets = Math.max(0, Number(sets) || 0);
+  if (options?.measureType === "SECONDS") {
+    const durationSec = Math.max(1, Number(options.durationSeconds ?? reps) || 30);
+    const totalHours = (safeSets * durationSec) / 3600;
+    const weightKg =
+      options.bodyWeightKg && options.bodyWeightKg > 0 ? options.bodyWeightKg : 70;
+    const met =
+      options.met && options.met > 0
+        ? options.met
+        : Math.max(3.0, Math.min(10.0, (Number(kcalPerSet) || 16) / 4));
+    return Math.round(met * weightKg * totalHours);
+  }
   const safeReps = Math.max(1, Number(reps) || 12);
   const safeKcalPerSet = Math.max(0, Number(kcalPerSet) || 0);
   const repVolumeMultiplier = Math.max(0.5, Math.min(2.5, safeReps / 12));

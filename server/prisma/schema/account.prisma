@@ -6,6 +6,7 @@ model Account {
   mustChangePassword Boolean   @default(false)
   otp                String?
   otpExpiresIn       DateTime?
+  otpAttempts        Int       @default(0)
   resetToken         String?
   resetTokenExpiry   DateTime?
   createdAt          DateTime  @default(now())

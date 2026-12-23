@@ -1,8 +1,10 @@
 import { z } from "zod";
-import { isValidBirthDate } from "../../lib/nutrition";
+import { isValidBirthDate, isValidTimeZone } from "../../lib/nutrition";
 import {
   avatarIdSchema,
+  dailyStreaksSchema,
   genderSchema,
+  milestoneBadgeSchema,
   roleSchema,
   strongPasswordSchema,
   userProfileDtoSchema,
@@ -10,12 +12,21 @@ import {
 } from "../auth/auth.validation";
 import { USERS_LIMITS } from "./users.constant";
 
+export const usernameSchema = z
+  .string()
+  .trim()
+  .min(3, "Username must be at least 3 characters.")
+  .max(30, "Username cannot exceed 30 characters.")
+  .regex(/^\S+$/, "Username cannot contain spaces.");
+
 export const updateProfileBodySchema = z.object({
   name: z
     .string()
     .trim()
     .min(USERS_LIMITS.NAME_MIN, "Name must be at least 2 characters.")
     .max(USERS_LIMITS.NAME_MAX, "Name cannot exceed 80 characters."),
+  username: usernameSchema.nullable().optional(),
+  isProfilePublic: z.boolean().optional(),
   dailyCalorieGoal: z.coerce
     .number()
     .int("Daily calorie goal must be a whole number.")
@@ -65,6 +76,11 @@ export const updateProfileBodySchema = z.object({
     .optional(),
   gender: genderSchema.nullable().optional(),
   avatar: avatarIdSchema.nullable().optional(),
+  timezone: z
+    .string()
+    .trim()
+    .refine((val) => isValidTimeZone(val), "Invalid IANA timezone identifier.")
+    .optional(),
 });
 
 export const changePasswordBodySchema = z
@@ -123,12 +139,79 @@ export const adminUserItemSchema = z.object({
   updatedAt: z.string().optional(),
 });
 
+export const adminUsersQuerySchema = z.object({
+  cursor: z.string().uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
 export const adminUsersListResponseSchema = z.object({
   users: z.array(adminUserItemSchema),
+  nextCursor: z.string().nullable().optional(),
 });
 
 export const adminUpdateStatusResponseSchema = z.object({
   message: z.string(),
   deletedSessions: z.number().int(),
   user: adminUserItemSchema,
+});
+
+export const publicProfileParamsSchema = z.object({
+  username: z.string().trim().min(1).max(40),
+});
+
+export const publicProfileResponseSchema = z.object({
+  profile: z.object({
+    name: z.string(),
+    username: z.string(),
+    avatar: avatarIdSchema.nullable(),
+    gender: genderSchema.nullable(),
+    dailyCalorieGoal: z.number().int(),
+    streaks: dailyStreaksSchema.nullable(),
+    badges: z.array(milestoneBadgeSchema),
+    stats: z.object({
+      totalWorkoutsCompleted: z.number().int(),
+      totalMealsLogged: z.number().int(),
+      memberSince: z.string(),
+    }),
+  }),
+});
+
+export const adminMonitorStatsResponseSchema = z.object({
+  overview: z.object({
+    totalUsers: z.number().int(),
+    activeUsers: z.number().int(),
+    pendingUsers: z.number().int(),
+    blockedUsers: z.number().int(),
+    totalGlobalFoods: z.number().int(),
+    pendingFoodRequests: z.number().int(),
+    totalExercises: z.number().int(),
+    totalMealsLoggedToday: z.number().int(),
+    totalWorkoutsCompletedToday: z.number().int(),
+  }),
+  usersByStatus: z.array(
+    z.object({
+      status: z.string(),
+      count: z.number().int(),
+    })
+  ),
+  requestsByStatus: z.array(
+    z.object({
+      status: z.string(),
+      count: z.number().int(),
+    })
+  ),
+  dailyActivity: z.array(
+    z.object({
+      date: z.string(),
+      label: z.string(),
+      mealsLogged: z.number().int(),
+      workoutsCompleted: z.number().int(),
+    })
+  ),
+  topFoodCategories: z.array(
+    z.object({
+      category: z.string(),
+      count: z.number().int(),
+    })
+  ),
 });

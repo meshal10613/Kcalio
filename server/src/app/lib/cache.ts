@@ -11,17 +11,20 @@ export interface CacheService {
 
 export const cacheKeys = {
   userProfile: (userId: string) => `kcalio:user:profile:${userId}`,
-  foodsList: (userId: string) => `kcalio:foods:list:${userId}`,
-  dashboardStatsPrefix: (userId: string) => `kcalio:dashboard:stats:${userId}:`,
-  dashboardStats: (userId: string, dateKey: string) =>
-    `kcalio:dashboard:stats:${userId}:${dateKey}`,
-  bodyMetricsPrefix: (userId: string) => `kcalio:metrics:${userId}:`,
-  bodyMetrics: (userId: string, range: string) =>
-    `kcalio:metrics:${userId}:${range}`,
+  foodsCatalogVersion: () => `kcalio:v:foods`,
+  foodsCatalog: (queryKey: string, version = "0") =>
+    `kcalio:foods:catalog:v${version}:${queryKey}`,
+  dashboardStatsVersion: (userId: string) => `kcalio:v:dash:${userId}`,
+  dashboardStats: (userId: string, dateKey: string, version = "0") =>
+    `kcalio:dashboard:stats:${userId}:v${version}:${dateKey}`,
+  bodyMetricsVersion: (userId: string) => `kcalio:v:metrics:${userId}`,
+  bodyMetrics: (userId: string, range: string, version = "0") =>
+    `kcalio:metrics:${userId}:v${version}:${range}`,
   workoutsLibrary: (userId: string) => `kcalio:workouts:lib:${userId}`,
   revokedAccessJti: (jti: string) => `kcalio:auth:revoked-jti:${jti}`,
   revokedBefore: (userId: string) => `kcalio:auth:revoked-before:${userId}`,
   otpAttempts: (userId: string) => `kcalio:auth:otp-attempts:${userId}`,
+  refreshGrace: (sessionId: string) => `kcalio:auth:refresh-grace:${sessionId}`,
 } as const;
 
 export const CACHE_TTL = {
@@ -29,4 +32,24 @@ export const CACHE_TTL = {
   FOODS_LIST_SECONDS: 600,
   DASHBOARD_STATS_SECONDS: 300,
   OTP_ATTEMPTS_SECONDS: 900,
+  REFRESH_GRACE_SECONDS: 10,
+  VERSION_SECONDS: 86400,
 } as const;
+
+export async function getCacheVersion(
+  cache: CacheService,
+  versionKey: string
+): Promise<string> {
+  return (await cache.getString(versionKey)) ?? "0";
+}
+
+export async function bumpCacheVersion(
+  cache: CacheService,
+  versionKey: string
+): Promise<void> {
+  await cache.setString(
+    versionKey,
+    `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    CACHE_TTL.VERSION_SECONDS
+  );
+}

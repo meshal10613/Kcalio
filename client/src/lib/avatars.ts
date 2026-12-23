@@ -1,4 +1,4 @@
-import type { Gender } from "@/types/enum";
+import type { Gender, Role } from "@/types/enum";
 
 export interface AvatarOption {
   id: string;
@@ -85,9 +85,13 @@ export function getDefaultAvatarIdForGender(gender: Gender): string {
 
 export function resolveUserAvatarSrc(user: {
   id?: string | null;
+  role?: Role | null;
   gender?: Gender | null;
   avatar?: string | null;
 }): string | null {
+  if (user.role === "ADMIN") {
+    return "/l.webp";
+  }
   if (user.avatar) {
     const selected = AVATAR_MAP.get(user.avatar);
     if (selected && (!user.gender || selected.gender === user.gender)) {

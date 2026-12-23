@@ -4,9 +4,121 @@ export type UserStatus = "PENDING" | "ACTIVE" | "BLOCKED";
 
 export type Gender = "MAN" | "WOMAN";
 
-export type MealPeriod = "MORNING" | "MIDDAY" | "AFTERNOON" | "EVENING" | "SNACK";
+export type MealPeriod =
+  | "MIDNIGHT_SNACK"
+  | "PRE_DAWN"
+  | "BREAKFAST"
+  | "MORNING_SNACK"
+  | "LUNCH"
+  | "AFTERNOON_SNACK"
+  | "DINNER"
+  | "SUPPER";
+
+export type MealSlotKey = MealPeriod;
+
+export interface MealSlotDefinition {
+  key: MealSlotKey;
+  label: string;
+  startHour: number;
+  endHour: number;
+  timeRange: string;
+  color: string;
+}
+
+export const MEAL_SLOTS: readonly MealSlotDefinition[] = [
+  {
+    key: "MIDNIGHT_SNACK",
+    label: "Midnight snack",
+    startHour: 0,
+    endHour: 3,
+    timeRange: "00:00-03:00",
+    color: "#6366f1",
+  },
+  {
+    key: "PRE_DAWN",
+    label: "Pre-dawn / Sehri",
+    startHour: 3,
+    endHour: 6,
+    timeRange: "03:00-06:00",
+    color: "#8b5cf6",
+  },
+  {
+    key: "BREAKFAST",
+    label: "Breakfast",
+    startHour: 6,
+    endHour: 9,
+    timeRange: "06:00-09:00",
+    color: "#f59e0b",
+  },
+  {
+    key: "MORNING_SNACK",
+    label: "Mid-morning snack",
+    startHour: 9,
+    endHour: 12,
+    timeRange: "09:00-12:00",
+    color: "#14b8a6",
+  },
+  {
+    key: "LUNCH",
+    label: "Lunch",
+    startHour: 12,
+    endHour: 15,
+    timeRange: "12:00-15:00",
+    color: "#0ea5e9",
+  },
+  {
+    key: "AFTERNOON_SNACK",
+    label: "Afternoon snack",
+    startHour: 15,
+    endHour: 18,
+    timeRange: "15:00-18:00",
+    color: "#10b981",
+  },
+  {
+    key: "DINNER",
+    label: "Dinner",
+    startHour: 18,
+    endHour: 21,
+    timeRange: "18:00-21:00",
+    color: "#f97316",
+  },
+  {
+    key: "SUPPER",
+    label: "Late supper",
+    startHour: 21,
+    endHour: 24,
+    timeRange: "21:00-24:00",
+    color: "#ec4899",
+  },
+] as const;
+
+export const MEAL_SLOT_KEYS = MEAL_SLOTS.map((s) => s.key) as [
+  MealSlotKey,
+  ...MealSlotKey[],
+];
+
+export const LEGACY_MEAL_PERIOD_MAP: Record<string, MealSlotKey> = {
+  MORNING: "BREAKFAST",
+  MIDDAY: "LUNCH",
+  AFTERNOON: "AFTERNOON_SNACK",
+  EVENING: "DINNER",
+  SNACK: "SUPPER",
+};
 
 export type CookingStyle = "LIGHT_JHOL" | "STANDARD" | "RICH_BHUNA";
+
+export type WorkoutMeasureType = "REPS" | "SECONDS";
+
+export const DEFAULT_TIMEZONE = "Asia/Dhaka";
+
+export function isValidTimeZone(timeZone: string): boolean {
+  try {
+    Intl.DateTimeFormat("en-CA", { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export type WorkoutSplit =
   | "CHEST_DAY"
@@ -27,21 +139,29 @@ export const COOKING_STYLE_MULTIPLIER: Record<CookingStyle, number> = {
   RICH_BHUNA: 1.22,
 };
 
-export const MEAL_PERIOD_LABELS: Record<MealPeriod, string> = {
-  MORNING: "Morning",
-  MIDDAY: "Midday",
-  AFTERNOON: "Afternoon",
-  EVENING: "Evening",
-  SNACK: "Snack",
-};
+export const MEAL_PERIOD_LABELS: Record<MealPeriod, string> = Object.fromEntries(
+  MEAL_SLOTS.map((s) => [s.key, s.label])
+) as Record<MealPeriod, string>;
 
-export const MEAL_PERIOD_ORDER: MealPeriod[] = [
-  "MORNING",
-  "MIDDAY",
-  "AFTERNOON",
-  "EVENING",
-  "SNACK",
-];
+export const MEAL_PERIOD_ORDER: MealPeriod[] = MEAL_SLOTS.map((s) => s.key);
+
+export function resolveMealSlot(
+  eatenAt: Date = new Date(),
+  timeZone: string = DEFAULT_TIMEZONE
+): MealSlotKey {
+  const tz = isValidTimeZone(timeZone) ? timeZone : DEFAULT_TIMEZONE;
+  const hourStr = new Intl.DateTimeFormat("en-GB", {
+    timeZone: tz,
+    hour: "2-digit",
+    hour12: false,
+  }).format(eatenAt);
+  const parsedHour = Number(hourStr);
+  const hour = parsedHour === 24 ? 0 : parsedHour;
+  const matched = MEAL_SLOTS.find(
+    (s) => hour >= s.startHour && hour < s.endHour
+  );
+  return matched ? matched.key : "MIDNIGHT_SNACK";
+}
 
 export const CHART_PALETTE = [
   "#10b981",
@@ -100,14 +220,46 @@ export function calculateMealCalories(
   return Math.round((safeGrams / 100) * safeKcal * multiplier);
 }
 
+export interface WorkoutCaloriesOptions {
+  sets: number;
+  reps?: number | null;
+  durationSeconds?: number | null;
+  measureType?: WorkoutMeasureType | null;
+  kcalPerSet: number;
+  bodyWeightKg?: number | null;
+  met?: number | null;
+}
+
 export function calculateWorkoutCalories(
-  sets: number,
-  reps: number,
-  kcalPerSet: number
+  setsOrOptions: number | WorkoutCaloriesOptions,
+  reps?: number,
+  kcalPerSet?: number
 ): number {
-  const safeSets = Math.max(0, Number(sets) || 0);
-  const safeReps = Math.max(1, Number(reps) || 12);
-  const safeKcalPerSet = Math.max(0, Number(kcalPerSet) || 0);
+  const opts: WorkoutCaloriesOptions =
+    typeof setsOrOptions === "object"
+      ? setsOrOptions
+      : {
+          sets: setsOrOptions,
+          reps,
+          measureType: "REPS",
+          kcalPerSet: kcalPerSet ?? 0,
+        };
+
+  const safeSets = Math.max(0, Number(opts.sets) || 0);
+  if (opts.measureType === "SECONDS") {
+    const durationSec = Math.max(1, Number(opts.durationSeconds ?? opts.reps) || 30);
+    const totalHours = (safeSets * durationSec) / 3600;
+    const weightKg =
+      opts.bodyWeightKg && opts.bodyWeightKg > 0 ? opts.bodyWeightKg : 70;
+    const met =
+      opts.met && opts.met > 0
+        ? opts.met
+        : Math.max(3.0, Math.min(10.0, (Number(opts.kcalPerSet) || 16) / 4));
+    return Math.round(met * weightKg * totalHours);
+  }
+
+  const safeReps = Math.max(1, Number(opts.reps) || 12);
+  const safeKcalPerSet = Math.max(0, Number(opts.kcalPerSet) || 0);
   const repVolumeMultiplier = Math.max(0.5, Math.min(2.5, safeReps / 12));
   return Math.round(safeSets * safeKcalPerSet * repVolumeMultiplier);
 }
@@ -164,12 +316,17 @@ export function toDateKey(input: Date | string): string {
   return `${year}-${month}-${day}`;
 }
 
-export function getTodayDateKey(): string {
-  const now = new Date();
-  const year = now.getUTCFullYear();
-  const month = String(now.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(now.getUTCDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+export function getTodayDateKey(
+  timeZone: string = DEFAULT_TIMEZONE,
+  now: Date = new Date()
+): string {
+  const tz = isValidTimeZone(timeZone) ? timeZone : DEFAULT_TIMEZONE;
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: tz,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
 }
 
 export function dayRangeFromKey(dateKey: string): { start: Date; end: Date } {

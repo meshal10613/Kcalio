@@ -19,6 +19,7 @@ import {
   type AvatarId,
 } from "../../lib/avatars";
 import {
+  DEFAULT_TIMEZONE,
   calculateAge,
   toDateKey,
   type Gender,
@@ -48,26 +49,31 @@ import type {
 } from "./auth.interface";
 
 export function toUserProfileDTO(user: UserDtoSource): UserProfileDTO {
-  const needsOnboarding =
-    !user.phoneNumber ||
-    !user.dateOfBirth ||
-    user.height === null ||
-    user.height === undefined ||
-    user.weight === null ||
-    user.weight === undefined ||
-    !user.gender;
+  const isAdmin = user.role === "ADMIN";
+  const needsOnboarding = isAdmin
+    ? false
+    : !user.phoneNumber ||
+      !user.dateOfBirth ||
+      user.height === null ||
+      user.height === undefined ||
+      user.weight === null ||
+      user.weight === undefined ||
+      !user.gender;
 
-  const normalizedAvatar =
-    user.avatar && (ALL_AVATAR_IDS as readonly string[]).includes(user.avatar)
+  const normalizedAvatar = isAdmin
+    ? null
+    : user.avatar && (ALL_AVATAR_IDS as readonly string[]).includes(user.avatar)
       ? (user.avatar as AvatarId)
       : null;
 
   return {
     id: user.id,
     name: user.name,
+    username: isAdmin ? (user.username ?? "Kcalio") : (user.username ?? null),
     email: user.email,
     role: user.role as Role,
     status: (user.status as UserStatus) ?? "PENDING",
+    isProfilePublic: isAdmin ? false : Boolean(user.isProfilePublic ?? true),
     phoneNumber: user.phoneNumber ?? null,
     dateOfBirth: user.dateOfBirth ? toDateKey(user.dateOfBirth) : null,
     age: calculateAge(user.dateOfBirth),
@@ -76,6 +82,7 @@ export function toUserProfileDTO(user: UserDtoSource): UserProfileDTO {
     gender: (user.gender as Gender | null) ?? null,
     avatar: normalizedAvatar,
     dailyCalorieGoal: user.dailyCalorieGoal,
+    timezone: user.timezone || DEFAULT_TIMEZONE,
     mustChangePassword: Boolean(user.account?.mustChangePassword ?? false),
     needsOnboarding,
     createdAt: user.createdAt?.toISOString(),
@@ -84,10 +91,90 @@ export function toUserProfileDTO(user: UserDtoSource): UserProfileDTO {
 }
 
 export class AuthService {
+  private readonly refreshGraceFallback = new Map<
+    string,
+    { result: AuthSessionResult; expiresAtMs: number }
+  >();
+
   constructor(
     private readonly prisma: PrismaClient,
     private readonly cache: CacheService
   ) {}
+
+  private async getRefreshGrace(
+    sessionId: string
+  ): Promise<AuthSessionResult | null> {
+    const cached = await this.cache.get<AuthSessionResult>(
+      cacheKeys.refreshGrace(sessionId)
+    );
+    if (cached) {
+      return cached;
+    }
+
+    const fallback = this.refreshGraceFallback.get(sessionId);
+    if (!fallback) {
+      return null;
+    }
+    if (Date.now() > fallback.expiresAtMs) {
+      this.refreshGraceFallback.delete(sessionId);
+      return null;
+    }
+    return fallback.result;
+  }
+
+  private async setRefreshGrace(
+    sessionId: string,
+    result: AuthSessionResult
+  ): Promise<void> {
+    const expiresAtMs = Date.now() + AUTH_CONSTANTS.REFRESH_GRACE_WINDOW_MS;
+    this.refreshGraceFallback.set(sessionId, { result, expiresAtMs });
+    if (this.refreshGraceFallback.size > 1000) {
+      const now = Date.now();
+      for (const [key, entry] of this.refreshGraceFallback.entries()) {
+        if (now > entry.expiresAtMs) {
+          this.refreshGraceFallback.delete(key);
+        }
+      }
+    }
+    await this.cache.set(
+      cacheKeys.refreshGrace(sessionId),
+      result,
+      CACHE_TTL.REFRESH_GRACE_SECONDS
+    );
+  }
+
+  private async waitForRefreshGrace(
+    sessionId: string
+  ): Promise<AuthSessionResult | null> {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const graced = await this.getRefreshGrace(sessionId);
+      if (graced) {
+        return graced;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    return null;
+  }
+
+  private async revokeAllUserSessions(userId: string): Promise<void> {
+    const revokedAtMs = Date.now();
+    const accessTtl = parseExpiryToSeconds(env.ACCESS_TOKEN_EXPIRES_IN, 3600);
+    await Promise.all([
+      this.prisma.session.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date(revokedAtMs) },
+      }),
+      this.prisma.user.update({
+        where: { id: userId },
+        data: { revokedBefore: new Date(revokedAtMs) },
+      }),
+      this.cache.setString(
+        cacheKeys.revokedBefore(userId),
+        String(revokedAtMs),
+        accessTtl
+      ),
+    ]);
+  }
 
   async issueDualTokenSession(
     user: IssueTokenUserPayload,
@@ -166,6 +253,10 @@ export class AuthService {
         this.prisma.session.deleteMany({
           where: { userId: user.id },
         }),
+        this.prisma.user.update({
+          where: { id: user.id },
+          data: { revokedBefore: new Date(revokedAtMs) },
+        }),
         this.cache.setString(
           cacheKeys.revokedBefore(user.id),
           String(revokedAtMs),
@@ -193,6 +284,7 @@ export class AuthService {
       data: {
         otp: hashedOtp,
         otpExpiresIn: otpExpiry,
+        otpAttempts: 0,
       },
     });
 
@@ -352,6 +444,7 @@ export class AuthService {
     accountId: string,
     storedOtp: string | null,
     storedExpiry: Date | null,
+    storedAttempts: number,
     rawOtp: string
   ): Promise<void> {
     if (!storedOtp || !storedExpiry || storedExpiry <= new Date()) {
@@ -362,15 +455,19 @@ export class AuthService {
     }
 
     const attemptsKey = cacheKeys.otpAttempts(userId);
-    const currentAttempts = Number(
+    const cachedAttempts = Number(
       (await this.cache.getString(attemptsKey)) ?? "0"
+    );
+    const currentAttempts = Math.max(
+      storedAttempts,
+      Number.isFinite(cachedAttempts) ? cachedAttempts : 0
     );
 
     if (currentAttempts >= AUTH_CONSTANTS.MAX_OTP_ATTEMPTS) {
       await Promise.all([
         this.prisma.account.update({
           where: { id: accountId },
-          data: { otp: null, otpExpiresIn: null },
+          data: { otp: null, otpExpiresIn: null, otpAttempts: 0 },
         }),
         this.cache.del(attemptsKey),
       ]);
@@ -382,12 +479,18 @@ export class AuthService {
 
     const hashedOtp = hashToken(rawOtp);
     if (!safeDigestEqual(storedOtp, hashedOtp)) {
-      const nextAttempts = currentAttempts + 1;
+      const updatedAccount = await this.prisma.account.update({
+        where: { id: accountId },
+        data: { otpAttempts: { increment: 1 } },
+        select: { otpAttempts: true },
+      });
+      const nextAttempts = Math.max(currentAttempts + 1, updatedAccount?.otpAttempts ?? 0);
+
       if (nextAttempts >= AUTH_CONSTANTS.MAX_OTP_ATTEMPTS) {
         await Promise.all([
           this.prisma.account.update({
             where: { id: accountId },
-            data: { otp: null, otpExpiresIn: null },
+            data: { otp: null, otpExpiresIn: null, otpAttempts: 0 },
           }),
           this.cache.del(attemptsKey),
         ]);
@@ -408,7 +511,13 @@ export class AuthService {
       );
     }
 
-    await this.cache.del(attemptsKey);
+    await Promise.all([
+      this.prisma.account.update({
+        where: { id: accountId },
+        data: { otpAttempts: 0 },
+      }),
+      this.cache.del(attemptsKey),
+    ]);
   }
 
   async verifyOtp(
@@ -426,6 +535,7 @@ export class AuthService {
             id: true,
             otp: true,
             otpExpiresIn: true,
+            otpAttempts: true,
             mustChangePassword: true,
           },
         },
@@ -451,6 +561,7 @@ export class AuthService {
       user.account.id,
       user.account.otp,
       user.account.otpExpiresIn,
+      user.account.otpAttempts,
       otp
     );
 
@@ -482,6 +593,7 @@ export class AuthService {
         data: {
           otp: null,
           otpExpiresIn: null,
+          otpAttempts: 0,
         },
       }),
     ]);
@@ -544,23 +656,6 @@ export class AuthService {
       throw new UnauthorizedError(AUTH_MESSAGES.INVALID_REFRESH_TOKEN);
     }
 
-    if (existingSession.revokedAt !== null) {
-      const revokedAtMs = Date.now();
-      const accessTtl = parseExpiryToSeconds(env.ACCESS_TOKEN_EXPIRES_IN, 3600);
-      await Promise.all([
-        this.prisma.session.updateMany({
-          where: { userId: existingSession.userId, revokedAt: null },
-          data: { revokedAt: new Date(revokedAtMs) },
-        }),
-        this.cache.setString(
-          cacheKeys.revokedBefore(existingSession.userId),
-          String(revokedAtMs),
-          accessTtl
-        ),
-      ]);
-      throw new UnauthorizedError(AUTH_MESSAGES.REVOKED_REFRESH_TOKEN);
-    }
-
     if (existingSession.expiresAt <= new Date()) {
       throw new UnauthorizedError(AUTH_MESSAGES.INVALID_REFRESH_TOKEN);
     }
@@ -582,10 +677,39 @@ export class AuthService {
       throw new UnauthorizedError(AUTH_MESSAGES.OTP_REQUIRED);
     }
 
-    await this.prisma.session.update({
-      where: { id: existingSession.id },
-      data: { revokedAt: new Date() },
+    if (existingSession.revokedAt !== null) {
+      const withinGrace =
+        Date.now() - existingSession.revokedAt.getTime() <=
+        AUTH_CONSTANTS.REFRESH_GRACE_WINDOW_MS;
+      if (withinGrace) {
+        const graced = await this.waitForRefreshGrace(existingSession.id);
+        if (graced) {
+          return graced;
+        }
+      }
+      await this.revokeAllUserSessions(existingSession.userId);
+      throw new UnauthorizedError(AUTH_MESSAGES.REVOKED_REFRESH_TOKEN);
+    }
+
+    const now = new Date();
+    const rotated = await this.prisma.session.updateMany({
+      where: {
+        id: existingSession.id,
+        tokenHash,
+        revokedAt: null,
+        expiresAt: { gt: now },
+      },
+      data: { revokedAt: now },
     });
+
+    if (rotated.count === 0) {
+      const graced = await this.waitForRefreshGrace(existingSession.id);
+      if (graced) {
+        return graced;
+      }
+      await this.revokeAllUserSessions(existingSession.userId);
+      throw new UnauthorizedError(AUTH_MESSAGES.REVOKED_REFRESH_TOKEN);
+    }
 
     const profile = toUserProfileDTO(existingSession.user);
     const tokens = await this.issueDualTokenSession(
@@ -599,13 +723,18 @@ export class AuthService {
       userAgent
     );
 
-    await this.cache.set(
-      cacheKeys.userProfile(profile.id),
-      profile,
-      CACHE_TTL.USER_PROFILE_SECONDS
-    );
+    const result: AuthSessionResult = { user: profile, tokens };
 
-    return { user: profile, tokens };
+    await Promise.all([
+      this.setRefreshGrace(existingSession.id, result),
+      this.cache.set(
+        cacheKeys.userProfile(profile.id),
+        profile,
+        CACHE_TTL.USER_PROFILE_SECONDS
+      ),
+    ]);
+
+    return result;
   }
 
   async logout(
@@ -676,6 +805,7 @@ export class AuthService {
         resetTokenExpiry: expiry,
         otp: hashedOtp,
         otpExpiresIn: otpExpiry,
+        otpAttempts: 0,
       },
     });
 
@@ -763,8 +893,13 @@ export class AuthService {
           resetTokenExpiry: null,
           otp: null,
           otpExpiresIn: null,
+          otpAttempts: 0,
           mustChangePassword: false,
         },
+      }),
+      this.prisma.user.update({
+        where: { id: userId },
+        data: { revokedBefore: new Date(revokedAtMs) },
       }),
       this.prisma.session.updateMany({
         where: { userId, revokedAt: null },
@@ -838,6 +973,7 @@ export class AuthService {
             id: true,
             otp: true,
             otpExpiresIn: true,
+            otpAttempts: true,
           },
         },
       },
@@ -852,6 +988,7 @@ export class AuthService {
       user.account.id,
       user.account.otp,
       user.account.otpExpiresIn,
+      user.account.otpAttempts,
       otp
     );
 

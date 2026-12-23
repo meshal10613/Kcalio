@@ -44,22 +44,40 @@ Checks PostgreSQL (`SELECT 1`) and Redis (`PING`) readiness. Returns `200` when 
 | `POST` | `/api/users/change-password` | Required | Completes forced password update (`mustChangePassword`) and rotates tokens. |
 | `POST` | `/api/users/change-password-voluntary` | Required | Verifies `currentPassword`, updates password, revokes prior sessions, and issues fresh cookies. |
 
-## Foods (`/api/foods`)
+## Foods & Food Requests (`/api/foods`, `/api/food-requests`, `/api/admin/foods`, `/api/admin/food-requests`)
 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
-| `GET` | `/api/foods` | Required | Returns `{ foods }` ordered by category and name. Cached in Redis. |
-| `POST` | `/api/foods` | Required | Upserts a personal food preset (`name`, `category`, `kcalPer100g`, `proteinPer100g`, `carbsPer100g`, `fatPer100g`, `defaultCookingStyle`). Returns `201 { food }`. |
-| `DELETE` | `/api/foods/:id` | Required | Deletes a user-owned food preset and invalidates caches. |
+| `GET` | `/api/foods?search&category&cursor&limit` | Required | Paginated global active food catalog (`{ foods, nextCursor }`). |
+| `POST` | `/api/food-requests` | Required | Submits a food request (multipart, optional image, max 5 pending per user, duplicate-checked). |
+| `GET` | `/api/food-requests/mine` | Required | Lists the current user's food requests with status and `rejectionReason`. |
+| `POST` | `/api/admin/foods` | Admin (`ADMIN`) | Creates a global food item (multipart with required image). |
+| `PATCH` | `/api/admin/foods/:id` | Admin (`ADMIN`) | Updates a global food item (multipart). |
+| `DELETE` | `/api/admin/foods/:id` | Admin (`ADMIN`) | Archives a global food item (`isActive = false`). |
+| `GET` | `/api/admin/food-requests?status&cursor&limit` | Admin (`ADMIN`) | Lists food requests by status (`PENDING`, `APPROVED`, `REJECTED`). |
+| `POST` | `/api/admin/food-requests/:id/approve` | Admin (`ADMIN`) | Transactional `PENDING`-guarded approval publishing to global `FoodItem` and notifying requester (`409` on double-review). |
+| `POST` | `/api/admin/food-requests/:id/reject` | Admin (`ADMIN`) | Transactional `PENDING`-guarded rejection with required `rejectionReason` and requester notification. |
 
 ## Meals (`/api/meals`)
 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
-| `GET` | `/api/meals` | Required | Lists meal logs for `?date=YYYY-MM-DD` (defaults to today) or `?from=YYYY-MM-DD&to=YYYY-MM-DD`. |
-| `POST` | `/api/meals` | Required | Creates a meal log entry and calculates `totalKcal` server-side using the cooking-style multiplier (`LIGHT_JHOL` `0.88x`, `STANDARD` `1.0x`, `RICH_BHUNA` `1.22x`). Returns `201 { meal }`. |
-| `PATCH` | `/api/meals/:id` | Required | Updates an owned meal entry, recalculates `totalKcal`, and invalidates dashboard caches. |
+| `GET` | `/api/meals/slots` | Public | Returns the canonical 8-slot daily schedule (`MIDNIGHT_SNACK` through `SUPPER`, 3-hour ranges). |
+| `GET` | `/api/meals` | Required | Lists meal logs for `?date=YYYY-MM-DD` (defaults to today in `User.timezone`) or `?from=YYYY-MM-DD&to=YYYY-MM-DD`. |
+| `POST` | `/api/meals` | Required | Logs `{ foodItemId, grams, cookingStyle, slot?, eatenAt?, date? }`. Server reads nutrition from `FoodItem`, snapshots kcal/macros, and derives date/slot from `eatenAt` in `User.timezone`. |
+| `PATCH` | `/api/meals/:id` | Required | Updates an owned meal entry, recalculates `totalKcal` and macro snapshots, and invalidates dashboard caches. |
 | `DELETE` | `/api/meals/:id` | Required | Deletes an owned meal entry and invalidates dashboard caches. |
+
+## Notifications & Web Push (`/api/notifications`, `/api/push`)
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/push/public-key` | Required | Returns the VAPID public key (`{ publicKey }`). |
+| `POST` | `/api/push/subscriptions` | Required | Registers a browser push subscription (HTTPS known push service endpoints only). |
+| `DELETE` | `/api/push/subscriptions` | Required | Unregisters a device push subscription (used on logout). |
+| `GET` | `/api/notifications?cursor&limit` | Required | Lists paginated in-app notifications and `unreadCount`. |
+| `PATCH` | `/api/notifications/:id/read` | Required | Marks a single notification as read. |
+| `POST` | `/api/notifications/read-all` | Required | Marks all notifications for the current user as read. |
 
 ## Dashboard (`/api/dashboard`)
 

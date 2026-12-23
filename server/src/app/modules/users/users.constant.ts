@@ -1,9 +1,11 @@
 export const USER_PUBLIC_SELECT = {
   id: true,
   name: true,
+  username: true,
   email: true,
   role: true,
   status: true,
+  isProfilePublic: true,
   phoneNumber: true,
   dateOfBirth: true,
   height: true,
@@ -11,6 +13,7 @@ export const USER_PUBLIC_SELECT = {
   gender: true,
   avatar: true,
   dailyCalorieGoal: true,
+  timezone: true,
   createdAt: true,
   updatedAt: true,
   account: {

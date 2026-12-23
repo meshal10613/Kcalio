@@ -1,13 +1,19 @@
-import { CACHE_TTL, cacheKeys, type CacheService } from "../../lib/cache";
+import {
+  CACHE_TTL,
+  bumpCacheVersion,
+  cacheKeys,
+  getCacheVersion,
+  type CacheService,
+} from "../../lib/cache";
 import {
   CHART_PALETTE,
-  MEAL_PERIOD_LABELS,
-  MEAL_PERIOD_ORDER,
+  DEFAULT_TIMEZONE,
+  MEAL_SLOTS,
   getTodayDateKey,
   inferFoodCategory,
   parseCalendarDate,
   toDateKey,
-  type MealPeriod,
+  type MealSlotKey,
 } from "../../lib/nutrition";
 import type { PrismaClient } from "../../generated/prisma/client";
 import {
@@ -60,8 +66,20 @@ export class DashboardService {
   ) {}
 
   async getStats(userId: string, requestedDate?: string): Promise<DashboardStatsResponse> {
-    const targetDateKey = toDateKey(parseCalendarDate(requestedDate || getTodayDateKey()));
-    const cacheKey = cacheKeys.dashboardStats(userId, targetDateKey);
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { dailyCalorieGoal: true, timezone: true },
+    });
+    const targetDateKey = toDateKey(
+      parseCalendarDate(
+        requestedDate || getTodayDateKey(user?.timezone ?? DEFAULT_TIMEZONE)
+      )
+    );
+    const version = await getCacheVersion(
+      this.cache,
+      cacheKeys.dashboardStatsVersion(userId)
+    );
+    const cacheKey = cacheKeys.dashboardStats(userId, targetDateKey, version);
 
     const cached = await this.cache.get<DashboardStatsResponse>(cacheKey);
     if (cached) {
@@ -72,39 +90,46 @@ export class DashboardService {
     const windowEnd = parseCalendarDate(targetDateKey);
     const { start, end } = buildUtcBounds(windowStart, windowEnd);
 
-    const [user, windowMeals, foodPresets, windowWorkouts] = await Promise.all([
-      this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { dailyCalorieGoal: true },
-      }),
+    const [windowMeals, windowWorkouts] = await Promise.all([
       this.prisma.mealLog.findMany({
         where: {
           userId,
           date: { gte: start, lte: end },
         },
-        orderBy: [{ date: "asc" }, { createdAt: "asc" }],
-      }),
-      this.prisma.foodItem.findMany({
-        where: { userId },
         select: {
-          name: true,
-          kcalPer100g: true,
-          proteinPer100g: true,
-          carbsPer100g: true,
-          fatPer100g: true,
+          date: true,
+          period: true,
+          foodName: true,
+          category: true,
+          totalKcal: true,
+          proteinGrams: true,
+          carbsGrams: true,
+          fatGrams: true,
+          macrosEstimated: true,
         },
+        orderBy: [{ date: "asc" }, { createdAt: "asc" }],
       }),
       this.prisma.dailyWorkoutLog.findMany({
         where: {
           userId,
           date: { gte: start, lte: end },
         },
+        select: {
+          date: true,
+          caloriesBurned: true,
+          completed: true,
+        },
         orderBy: [{ date: "asc" }, { createdAt: "asc" }],
       }),
     ]);
 
     const dailyCalorieGoal = user?.dailyCalorieGoal ?? DEFAULT_DAILY_CALORIE_GOAL;
-    const foodMap = new Map(foodPresets.map((f) => [f.name.toLowerCase(), f]));
+
+    const createEmptySlotTotals = (): Record<MealSlotKey, number> =>
+      Object.fromEntries(MEAL_SLOTS.map((s) => [s.key, 0])) as Record<
+        MealSlotKey,
+        number
+      >;
 
     const dayTotalsMap = new Map<string, DailyTrendPoint>();
     for (let offset = DASHBOARD_TREND_LOOKBACK_DAYS; offset <= 0; offset += 1) {
@@ -122,11 +147,7 @@ export class DashboardService {
         totalKcal: 0,
         burnedKcal: 0,
         goal: dailyCalorieGoal,
-        morning: 0,
-        midday: 0,
-        afternoon: 0,
-        evening: 0,
-        snack: 0,
+        slotTotals: createEmptySlotTotals(),
       });
     }
 
@@ -141,48 +162,34 @@ export class DashboardService {
 
       const kcal = Math.round(meal.totalKcal);
       point.totalKcal += kcal;
-      switch (meal.period as MealPeriod) {
-        case "MORNING":
-          point.morning += kcal;
-          break;
-        case "MIDDAY":
-          point.midday += kcal;
-          break;
-        case "AFTERNOON":
-          point.afternoon += kcal;
-          break;
-        case "EVENING":
-          point.evening += kcal;
-          break;
-        case "SNACK":
-          point.snack += kcal;
-          break;
-      }
+      const slotKey = meal.period as MealSlotKey;
+      point.slotTotals[slotKey] = (point.slotTotals[slotKey] ?? 0) + kcal;
     }
 
     const previousDateKey = toDateKey(shiftCalendarDate(targetDateKey, -1));
     const previousDayTotalKcal = dayTotalsMap.get(previousDateKey)?.totalKcal ?? 0;
 
-    const subtotals = {
-      MORNING: 0,
-      MIDDAY: 0,
-      AFTERNOON: 0,
-      EVENING: 0,
-      SNACK: 0,
-      afternoonAndSnacks: 0,
-    };
+    const slotSubtotalMap = new Map<
+      MealSlotKey,
+      { totalKcal: number; mealCount: number }
+    >(MEAL_SLOTS.map((s) => [s.key, { totalKcal: 0, mealCount: 0 }]));
 
     let proteinGrams = 0;
     let carbsGrams = 0;
     let fatGrams = 0;
+    let hasEstimatedMacros = false;
 
     const categoryAgg = new Map<string, { kcal: number; count: number }>();
     const uniqueFoods = new Map<string, { key: string; label: string; color: string }>();
 
     for (const meal of selectedDayMeals) {
       const kcal = Math.round(meal.totalKcal);
-      const period = meal.period as MealPeriod;
-      subtotals[period] += kcal;
+      const slotKey = meal.period as MealSlotKey;
+      const slotEntry = slotSubtotalMap.get(slotKey);
+      if (slotEntry) {
+        slotEntry.totalKcal += kcal;
+        slotEntry.mealCount += 1;
+      }
 
       const category = meal.category || inferFoodCategory(meal.foodName);
       const existingCat = categoryAgg.get(category) ?? { kcal: 0, count: 0 };
@@ -190,13 +197,19 @@ export class DashboardService {
       existingCat.count += 1;
       categoryAgg.set(category, existingCat);
 
-      const matchedFood = foodMap.get(meal.foodName.toLowerCase());
-      if (matchedFood) {
-        const factor = meal.grams / 100;
-        proteinGrams += matchedFood.proteinPer100g * factor;
-        carbsGrams += matchedFood.carbsPer100g * factor;
-        fatGrams += matchedFood.fatPer100g * factor;
+      if (
+        meal.proteinGrams != null &&
+        meal.carbsGrams != null &&
+        meal.fatGrams != null
+      ) {
+        proteinGrams += meal.proteinGrams;
+        carbsGrams += meal.carbsGrams;
+        fatGrams += meal.fatGrams;
+        if (meal.macrosEstimated) {
+          hasEstimatedMacros = true;
+        }
       } else {
+        hasEstimatedMacros = true;
         proteinGrams +=
           (kcal * MACRO_FALLBACK_RATIOS.PROTEIN_KCAL_SHARE) /
           MACRO_FALLBACK_RATIOS.KCAL_PER_GRAM_PROTEIN_CARBS;
@@ -218,22 +231,30 @@ export class DashboardService {
       }
     }
 
-    subtotals.afternoonAndSnacks = subtotals.AFTERNOON + subtotals.SNACK;
+    const slotSubtotals = MEAL_SLOTS.map((slot) => {
+      const agg = slotSubtotalMap.get(slot.key) ?? {
+        totalKcal: 0,
+        mealCount: 0,
+      };
+      return {
+        key: slot.key,
+        label: slot.label,
+        timeRange: slot.timeRange,
+        color: slot.color,
+        totalKcal: agg.totalKcal,
+        mealCount: agg.mealCount,
+      };
+    });
 
-    const totalKcal =
-      subtotals.MORNING +
-      subtotals.MIDDAY +
-      subtotals.AFTERNOON +
-      subtotals.EVENING +
-      subtotals.SNACK;
+    const totalKcal = slotSubtotals.reduce((sum, s) => sum + s.totalKcal, 0);
     const remainingKcal = dailyCalorieGoal - totalKcal;
     const percentOfGoal =
       dailyCalorieGoal > 0 ? Math.round((totalKcal / dailyCalorieGoal) * 100) : 0;
 
     const foodKeys = Array.from(uniqueFoods.values());
 
-    const stackedRows = MEAL_PERIOD_ORDER.map((period) => {
-      const periodMeals = selectedDayMeals.filter((m) => m.period === period);
+    const stackedRows = MEAL_SLOTS.map((slot) => {
+      const periodMeals = selectedDayMeals.filter((m) => m.period === slot.key);
       const byFood = new Map<string, number>();
       for (const meal of periodMeals) {
         byFood.set(
@@ -245,9 +266,11 @@ export class DashboardService {
       const segments: StackedMealPeriodRow["segments"] = [];
 
       const row: StackedMealPeriodRow = {
-        period,
-        label: MEAL_PERIOD_LABELS[period],
-        totalKcal: subtotals[period],
+        slot: slot.key,
+        label: slot.label,
+        timeRange: slot.timeRange,
+        color: slot.color,
+        totalKcal: slotSubtotalMap.get(slot.key)?.totalKcal ?? 0,
         segments,
       };
 
@@ -314,11 +337,13 @@ export class DashboardService {
       previousDayTotalKcal,
       remainingKcal,
       percentOfGoal,
-      subtotals,
+      slots: [...MEAL_SLOTS],
+      slotSubtotals,
       macrosEstimate: {
         proteinGrams: Math.round(proteinGrams),
         carbsGrams: Math.round(carbsGrams),
         fatGrams: Math.round(fatGrams),
+        estimated: hasEstimatedMacros,
       },
       stackedPeriods: {
         rows: stackedRows,

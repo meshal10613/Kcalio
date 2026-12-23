@@ -1,24 +1,46 @@
 model User {
-  id               String     @id @default(uuid())
-  name             String
-  email            String     @unique
-  role             Role       @default(USER)
-  status           UserStatus @default(PENDING)
-  phoneNumber      String?
-  dateOfBirth      DateTime?
-  height           Float?
-  weight           Float?
-  gender           Gender?
-  avatar           String?
-  dailyCalorieGoal Int        @default(2000)
-  createdAt        DateTime   @default(now())
-  updatedAt        DateTime   @updatedAt
+  id                     String     @id @default(uuid())
+  name                   String
+  username               String?    @unique
+  email                  String     @unique
+  role                   Role       @default(USER)
+  status                 UserStatus @default(PENDING)
+  isProfilePublic        Boolean    @default(true)
+  phoneNumber            String?
+  dateOfBirth            DateTime?
+  height                 Float?
+  weight                 Float?
+  gender                 Gender?
+  avatar                 String?
+  dailyCalorieGoal       Int        @default(2000)
+  timezone               String     @default("Asia/Dhaka")
+  starterExercisesSeeded Boolean    @default(false)
+  revokedBefore          DateTime?
+  createdAt              DateTime   @default(now())
+  updatedAt              DateTime   @updatedAt
 
-  account          Account?
-  sessions         Session[]
-  foodItems        FoodItem[]
-  mealLogs         MealLog[]
-  bodyMetricLogs   BodyMetricLog[]
-  workoutExercises WorkoutExercise[]
-  workoutLogs      DailyWorkoutLog[]
+  account              Account?
+  sessions             Session[]
+  createdFoodItems     FoodItem[]              @relation("CreatedFoodItems")
+  foodRequests         FoodRequest[]           @relation("RequestedFoods")
+  reviewedFoodRequests FoodRequest[]           @relation("ReviewedFoods")
+  mealLogs             MealLog[]
+  bodyMetricLogs       BodyMetricLog[]
+  workoutExercises     WorkoutExercise[]
+  workoutLogs          DailyWorkoutLog[]
+  weeklySchedules      WeeklyWorkoutSchedule[]
+  badges               UserBadge[]
+  pushSubscriptions    PushSubscription[]
+  notifications        Notification[]
+}
+
+model UserBadge {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badgeKey  String
+  earnedAt  DateTime @default(now())
+
+  @@unique([userId, badgeKey])
+  @@index([userId])
 }

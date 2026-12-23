@@ -1,4 +1,5 @@
-import type { MealPeriod } from "@/types/enum";
+import type { MealSlotKey } from "@/types/enum";
+import type { MealSlotDefinition } from "@/types/meal";
 
 export interface PeriodStackedSegment {
   key: string;
@@ -8,11 +9,22 @@ export interface PeriodStackedSegment {
 }
 
 export interface StackedMealPeriodRow {
-  period: MealPeriod;
+  slot: MealSlotKey;
   label: string;
+  timeRange: string;
+  color: string;
   totalKcal: number;
   segments: PeriodStackedSegment[];
   [foodKey: string]: string | number | PeriodStackedSegment[];
+}
+
+export interface SlotSubtotalItem {
+  key: MealSlotKey;
+  label: string;
+  timeRange: string;
+  color: string;
+  totalKcal: number;
+  mealCount: number;
 }
 
 export interface CategoryBreakdownItem {
@@ -29,11 +41,7 @@ export interface DailyTrendPoint {
   totalKcal: number;
   burnedKcal: number;
   goal: number;
-  morning: number;
-  midday: number;
-  afternoon: number;
-  evening: number;
-  snack: number;
+  slotTotals: Record<string, number>;
 }
 
 export interface DashboardStatsResponse {
@@ -49,18 +57,13 @@ export interface DashboardStatsResponse {
   previousDayTotalKcal: number;
   remainingKcal: number;
   percentOfGoal: number;
-  subtotals: {
-    MORNING: number;
-    MIDDAY: number;
-    AFTERNOON: number;
-    EVENING: number;
-    SNACK: number;
-    afternoonAndSnacks: number;
-  };
+  slots: MealSlotDefinition[];
+  slotSubtotals: SlotSubtotalItem[];
   macrosEstimate: {
     proteinGrams: number;
     carbsGrams: number;
     fatGrams: number;
+    estimated?: boolean;
   };
   stackedPeriods: {
     rows: StackedMealPeriodRow[];

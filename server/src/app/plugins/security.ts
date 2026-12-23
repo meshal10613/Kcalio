@@ -67,7 +67,7 @@ export async function registerSecurityPlugins(app: FastifyInstance): Promise<voi
             },
           }
         : false,
-    crossOriginResourcePolicy: { policy: "same-site" },
+    crossOriginResourcePolicy: { policy: "cross-origin" },
     hsts:
       env.NODE_ENV === "production" && env.COOKIE_SECURE_RESOLVED
         ? { maxAge: 31536000, includeSubDomains: true }

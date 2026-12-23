@@ -1,6 +1,11 @@
 import bcrypt from "bcryptjs";
 import { env } from "../../config/env";
-import { CACHE_TTL, cacheKeys, type CacheService } from "../../lib/cache";
+import {
+  CACHE_TTL,
+  bumpCacheVersion,
+  cacheKeys,
+  type CacheService,
+} from "../../lib/cache";
 import { sendPasswordChangedEmail } from "../../lib/email";
 import {
   ALL_AVATAR_IDS,
@@ -8,11 +13,12 @@ import {
   isAvatarValidForGender,
   type AvatarId,
 } from "../../lib/avatars";
-import { BadRequestError, NotFoundError } from "../../lib/errors";
+import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors";
 import {
   calculateAge,
   calculateBmi,
   calculateBmr,
+  DEFAULT_TIMEZONE,
   getTodayDateKey,
   parseCalendarDate,
   toDateKey,
@@ -25,6 +31,7 @@ import type { PrismaClient } from "../../generated/prisma/client";
 import { AUTH_CONSTANTS } from "../auth/auth.constant";
 import type { UserProfileDTO } from "../auth/auth.interface";
 import { AuthService, toUserProfileDTO } from "../auth/auth.service";
+import { computeStreaksAndBadges } from "../streaks/streaks.service";
 import { USER_PUBLIC_SELECT, USERS_MESSAGES } from "./users.constant";
 import type {
   AdminUserSummaryDTO,
@@ -101,7 +108,14 @@ export class UsersService {
       throw new NotFoundError(USERS_MESSAGES.USER_NOT_FOUND);
     }
 
-    const dto = toUserProfileDTO(user);
+    const baseDto = toUserProfileDTO(user);
+    const { streaks, badges } = await computeStreaksAndBadges(this.prisma, {
+      id: user.id,
+      role: user.role,
+      dailyCalorieGoal: user.dailyCalorieGoal,
+      timezone: user.timezone,
+    });
+    const dto: UserProfileDTO = { ...baseDto, streaks, badges };
     await this.cache.set(cacheKey, dto, CACHE_TTL.USER_PROFILE_SECONDS);
     return dto;
   }
@@ -110,17 +124,36 @@ export class UsersService {
     userId: string,
     input: UpdateProfileBody
   ): Promise<UserProfileDTO> {
-    let nextAvatar: string | null | undefined = input.avatar;
+    const existing = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true, gender: true, avatar: true, weight: true, height: true, username: true },
+    });
+    if (!existing) {
+      throw new NotFoundError(USERS_MESSAGES.USER_NOT_FOUND);
+    }
 
-    if (input.avatar !== undefined || input.gender !== undefined) {
-      const existing = await this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { gender: true, avatar: true },
-      });
-      if (!existing) {
-        throw new NotFoundError(USERS_MESSAGES.USER_NOT_FOUND);
+    const isAdmin = existing.role === "ADMIN";
+    let nextAvatar: string | null | undefined = isAdmin ? null : input.avatar;
+    let nextUsername: string | null | undefined = isAdmin ? "Kcalio" : input.username;
+    const nextIsProfilePublic: boolean | undefined = isAdmin
+      ? false
+      : input.isProfilePublic;
+
+    if (!isAdmin && input.username !== undefined && input.username !== null) {
+      if (input.username.trim().toLowerCase() === "kcalio") {
+        throw new BadRequestError("The username 'Kcalio' is reserved for system administrators.");
       }
+      const conflict = await this.prisma.user.findFirst({
+        where: { username: input.username.trim(), id: { not: userId } },
+        select: { id: true },
+      });
+      if (conflict) {
+        throw new ConflictError("That username is already taken.");
+      }
+      nextUsername = input.username.trim();
+    }
 
+    if (!isAdmin && (input.avatar !== undefined || input.gender !== undefined)) {
       const effectiveGender =
         input.gender !== undefined
           ? input.gender
@@ -146,7 +179,10 @@ export class UsersService {
       where: { id: userId },
       data: {
         name: input.name,
+        username: nextUsername,
+        isProfilePublic: nextIsProfilePublic,
         dailyCalorieGoal: input.dailyCalorieGoal,
+        timezone: input.timezone,
         phoneNumber:
           input.phoneNumber !== undefined ? input.phoneNumber || null : undefined,
         dateOfBirth:
@@ -163,9 +199,18 @@ export class UsersService {
       select: USER_PUBLIC_SELECT,
     });
 
-    if (updated.height !== null && updated.weight !== null) {
-      const todayUtc = parseCalendarDate(getTodayDateKey());
-      const age = calculateAge(updated.dateOfBirth);
+    const weightChanged =
+      !isAdmin && input.weight !== undefined && input.weight !== existing.weight;
+    const heightChanged =
+      !isAdmin && input.height !== undefined && input.height !== existing.height;
+
+    if (
+      (weightChanged || heightChanged) &&
+      updated.height !== null &&
+      updated.weight !== null
+    ) {
+      const todayUtc = parseCalendarDate(getTodayDateKey(updated.timezone));
+      const age = calculateAge(updated.dateOfBirth, todayUtc);
       const bmi = calculateBmi(updated.weight, updated.height) ?? 0;
       const bmr = calculateBmr({
         weightKg: updated.weight,
@@ -198,7 +243,14 @@ export class UsersService {
       });
     }
 
-    const dto = toUserProfileDTO(updated);
+    const baseDto = toUserProfileDTO(updated);
+    const { streaks, badges } = await computeStreaksAndBadges(this.prisma, {
+      id: updated.id,
+      role: updated.role,
+      dailyCalorieGoal: updated.dailyCalorieGoal,
+      timezone: updated.timezone,
+    });
+    const dto: UserProfileDTO = { ...baseDto, streaks, badges };
 
     await Promise.all([
       this.cache.set(
@@ -206,8 +258,8 @@ export class UsersService {
         dto,
         CACHE_TTL.USER_PROFILE_SECONDS
       ),
-      this.cache.delByPrefix(cacheKeys.dashboardStatsPrefix(userId)),
-      this.cache.delByPrefix(cacheKeys.bodyMetricsPrefix(userId)),
+      bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId)),
+      bumpCacheVersion(this.cache, cacheKeys.bodyMetricsVersion(userId)),
     ]);
 
     return dto;
@@ -247,6 +299,10 @@ export class UsersService {
           password: hashedPassword,
           mustChangePassword: false,
         },
+      }),
+      this.prisma.user.update({
+        where: { id: userId },
+        data: { revokedBefore: new Date(revokedAtMs) },
       }),
       this.prisma.session.updateMany({
         where: { userId, revokedAt: null },
@@ -361,10 +417,16 @@ export class UsersService {
     };
   }
 
-  async listUsersAdmin(): Promise<AdminUserSummaryDTO[]> {
+  async listUsersAdmin(query: {
+    cursor?: string;
+    limit?: number;
+  } = {}): Promise<{ users: AdminUserSummaryDTO[]; nextCursor: string | null }> {
     const now = new Date();
+    const limit = query.limit ?? 50;
     const users = await this.prisma.user.findMany({
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      take: limit + 1,
+      ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
       select: {
         id: true,
         name: true,
@@ -392,7 +454,14 @@ export class UsersService {
       },
     });
 
-    return users.map((u) => toAdminUserSummaryDTO(u));
+    const hasMore = users.length > limit;
+    const pageRows = hasMore ? users.slice(0, limit) : users;
+    const nextCursor = hasMore ? pageRows[pageRows.length - 1]?.id ?? null : null;
+
+    return {
+      users: pageRows.map((u) => toAdminUserSummaryDTO(u)),
+      nextCursor,
+    };
   }
 
   async updateUserStatusAdmin(
@@ -423,7 +492,7 @@ export class UsersService {
     const [updatedUser, deletedSessionsRes] = await this.prisma.$transaction([
       this.prisma.user.update({
         where: { id: targetUserId },
-        data: { status },
+        data: { status, revokedBefore: new Date(revokedAtMs) },
         select: {
           id: true,
           name: true,
@@ -458,6 +527,189 @@ export class UsersService {
       message: USERS_MESSAGES.STATUS_UPDATED,
       deletedSessions: deletedSessionsRes.count,
       user: toAdminUserSummaryDTO(updatedUser, 0),
+    };
+  }
+
+  async getPublicProfileByUsername(username: string) {
+    const trimmed = username.trim();
+    const user = await this.prisma.user.findUnique({
+      where: { username: trimmed },
+      select: {
+        id: true,
+        name: true,
+        username: true,
+        role: true,
+        status: true,
+        isProfilePublic: true,
+        avatar: true,
+        gender: true,
+        dailyCalorieGoal: true,
+        timezone: true,
+        createdAt: true,
+      },
+    });
+
+    if (
+      !user ||
+      user.role === "ADMIN" ||
+      !user.isProfilePublic ||
+      user.status !== "ACTIVE" ||
+      !user.username
+    ) {
+      throw new NotFoundError("Public profile not found.");
+    }
+
+    const [{ streaks, badges }, totalWorkoutsCompleted, totalMealsLogged] =
+      await Promise.all([
+        computeStreaksAndBadges(this.prisma, {
+          id: user.id,
+          role: user.role,
+          dailyCalorieGoal: user.dailyCalorieGoal,
+          timezone: user.timezone,
+        }),
+        this.prisma.dailyWorkoutLog.count({
+          where: { userId: user.id, completed: true },
+        }),
+        this.prisma.mealLog.count({
+          where: { userId: user.id },
+        }),
+      ]);
+
+    const normalizedAvatar =
+      user.avatar && (ALL_AVATAR_IDS as readonly string[]).includes(user.avatar)
+        ? (user.avatar as AvatarId)
+        : null;
+
+    return {
+      profile: {
+        name: user.name,
+        username: user.username,
+        avatar: normalizedAvatar,
+        gender: (user.gender as Gender | null) ?? null,
+        dailyCalorieGoal: user.dailyCalorieGoal,
+        streaks,
+        badges: badges.filter((b) => b.earned),
+        stats: {
+          totalWorkoutsCompleted,
+          totalMealsLogged,
+          memberSince: toDateKey(user.createdAt),
+        },
+      },
+    };
+  }
+
+  async getAdminMonitorStats() {
+    const todayKey = getTodayDateKey(DEFAULT_TIMEZONE);
+    const todayDate = parseCalendarDate(todayKey);
+    const startKeyDt = new Date(todayDate.getTime() - 6 * 86_400_000);
+    const endDate = new Date(`${todayKey}T23:59:59.999Z`);
+
+    const [
+      userCounts,
+      requestCounts,
+      totalGlobalFoods,
+      totalExercises,
+      mealsLast7,
+      workoutsLast7,
+      categoryRows,
+    ] = await Promise.all([
+      this.prisma.user.groupBy({
+        by: ["status"],
+        _count: { _all: true },
+      }),
+      this.prisma.foodRequest.groupBy({
+        by: ["status"],
+        _count: { _all: true },
+      }),
+      this.prisma.foodItem.count({ where: { isActive: true } }),
+      this.prisma.exercise.count({ where: { isActive: true } }),
+      this.prisma.mealLog.findMany({
+        where: { date: { gte: startKeyDt, lte: endDate } },
+        select: { date: true },
+      }),
+      this.prisma.dailyWorkoutLog.findMany({
+        where: { date: { gte: startKeyDt, lte: endDate }, completed: true },
+        select: { date: true },
+      }),
+      this.prisma.mealLog.groupBy({
+        by: ["category"],
+        _count: { _all: true },
+        orderBy: { _count: { category: "desc" } },
+        take: 6,
+      }),
+    ]);
+
+    const statusMap = new Map(
+      userCounts.map((r) => [r.status, r._count._all])
+    );
+    const activeUsers = statusMap.get("ACTIVE") ?? 0;
+    const pendingUsers = statusMap.get("PENDING") ?? 0;
+    const blockedUsers = statusMap.get("BLOCKED") ?? 0;
+
+    const reqMap = new Map(
+      requestCounts.map((r) => [r.status, r._count._all])
+    );
+
+    const mealByDay = new Map<string, number>();
+    for (const m of mealsLast7) {
+      const key = toDateKey(m.date);
+      mealByDay.set(key, (mealByDay.get(key) ?? 0) + 1);
+    }
+    const workoutByDay = new Map<string, number>();
+    for (const w of workoutsLast7) {
+      const key = toDateKey(w.date);
+      workoutByDay.set(key, (workoutByDay.get(key) ?? 0) + 1);
+    }
+
+    const dailyActivity: Array<{
+      date: string;
+      label: string;
+      mealsLogged: number;
+      workoutsCompleted: number;
+    }> = [];
+
+    for (let offset = 6; offset >= 0; offset -= 1) {
+      const dt = new Date(todayDate.getTime() - offset * 86_400_000);
+      const key = toDateKey(dt);
+      const label = dt.toLocaleDateString("en-US", {
+        weekday: "short",
+        timeZone: "UTC",
+      });
+      dailyActivity.push({
+        date: key,
+        label,
+        mealsLogged: mealByDay.get(key) ?? 0,
+        workoutsCompleted: workoutByDay.get(key) ?? 0,
+      });
+    }
+
+    return {
+      overview: {
+        totalUsers: activeUsers + pendingUsers + blockedUsers,
+        activeUsers,
+        pendingUsers,
+        blockedUsers,
+        totalGlobalFoods,
+        pendingFoodRequests: reqMap.get("PENDING") ?? 0,
+        totalExercises,
+        totalMealsLoggedToday: mealByDay.get(todayKey) ?? 0,
+        totalWorkoutsCompletedToday: workoutByDay.get(todayKey) ?? 0,
+      },
+      usersByStatus: [
+        { status: "ACTIVE", count: activeUsers },
+        { status: "PENDING", count: pendingUsers },
+        { status: "BLOCKED", count: blockedUsers },
+      ],
+      requestsByStatus: [
+        { status: "PENDING", count: reqMap.get("PENDING") ?? 0 },
+        { status: "APPROVED", count: reqMap.get("APPROVED") ?? 0 },
+        { status: "REJECTED", count: reqMap.get("REJECTED") ?? 0 },
+      ],
+      dailyActivity,
+      topFoodCategories: categoryRows.map((c) => ({
+        category: c.category,
+        count: c._count._all,
+      })),
     };
   }
 }

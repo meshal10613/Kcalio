@@ -3,10 +3,11 @@
 import Image from "next/image";
 import { resolveUserAvatarSrc } from "@/lib/avatars";
 import { cn } from "@/lib/utils";
-import type { Gender } from "@/types/enum";
+import type { Gender, Role } from "@/types/enum";
 
 interface UserAvatarProps {
   id?: string | null;
+  role?: Role | null;
   name?: string | null;
   gender?: Gender | null;
   avatar?: string | null;
@@ -32,6 +33,7 @@ const ROUNDED_CLASSES: Record<NonNullable<UserAvatarProps["rounded"]>, string> =
 
 export function UserAvatar({
   id,
+  role,
   name,
   gender,
   avatar,
@@ -39,7 +41,7 @@ export function UserAvatar({
   rounded = "xl",
   className,
 }: UserAvatarProps) {
-  const src = resolveUserAvatarSrc({ id, gender, avatar });
+  const src = resolveUserAvatarSrc({ id, role, gender, avatar });
   const sizeMeta = SIZE_CLASSES[size];
   const initials = (name || "KC")
     .split(" ")

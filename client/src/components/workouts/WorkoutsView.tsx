@@ -44,8 +44,9 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WorkoutAnimationFigure } from "@/components/workouts/WorkoutAnimationFigure";
+import { WorkoutVideoPlayer } from "@/components/workouts/WorkoutVideoPlayer";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  WORKOUT_ANIMATION_OPTIONS,
   WORKOUT_SPLIT_META,
   WORKOUT_SPLIT_ORDER,
   calculateWorkoutCalories,
@@ -55,19 +56,36 @@ import {
   parseCalendarDate,
   toDateKey,
 } from "@/lib/utils";
-import { createWorkoutExerciseSchema } from "@/lib/validations";
+import { useAppSelector } from "@/store";
 import {
   useAddSplitRoutineToDayMutation,
-  useCreateWorkoutExerciseMutation,
   useCreateWorkoutLogMutation,
-  useDeleteWorkoutExerciseMutation,
   useDeleteWorkoutLogMutation,
+  useGetCatalogExercisesQuery,
   useGetDailyWorkoutsQuery,
+  useGetWeeklyScheduleQuery,
   useGetWorkoutExercisesQuery,
+  useUpdateWeeklyScheduleMutation,
   useUpdateWorkoutLogMutation,
 } from "@/store/api/workoutsApi";
-import type { WorkoutAnimationKey, WorkoutSplit } from "@/types/enum";
-import type { WorkoutExercise, WorkoutLog } from "@/types/workout";
+import type { WorkoutSplit } from "@/types/enum";
+import type {
+  CatalogExercise,
+  WeeklyScheduleDay,
+  WorkoutEnvironment,
+  WorkoutExercise,
+  WorkoutLog,
+} from "@/types/workout";
+
+const WEEKDAY_NAMES = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const;
 
 function shiftDateKey(dateKey: string, deltaDays: number): string {
   const base = parseCalendarDate(dateKey);
@@ -75,29 +93,73 @@ function shiftDateKey(dateKey: string, deltaDays: number): string {
 }
 
 export function WorkoutsView() {
-  const todayKey = getTodayDateKey();
+  const user = useAppSelector((state) => state.user.user);
+  if (user?.role === "ADMIN") {
+    return (
+      <Card className="border-border/70 bg-card shadow-xs">
+        <CardHeader>
+          <CardTitle>Admin Monitoring Mode</CardTitle>
+          <CardDescription>
+            Administrators monitor the platform and manage the catalog, and do not log personal workouts.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
+  return <WorkoutsViewContent />;
+}
+
+function WorkoutsViewContent() {
+  const user = useAppSelector((state) => state.user.user);
+  const todayKey = getTodayDateKey(user?.timezone);
   const [selectedDate, setSelectedDate] = useState(todayKey);
   const [selectedSplit, setSelectedSplit] = useState<WorkoutSplit | "ALL">(
-    "CHEST_DAY"
+    "ALL"
   );
+  const [environmentTab, setEnvironmentTab] =
+    useState<WorkoutEnvironment>("HOME");
   const [customSplitFilter, setCustomSplitFilter] = useState("");
-  const [createOpen, setCreateOpen] = useState(false);
+  const [catalogSearch, setCatalogSearch] = useState("");
 
-  // Custom Exercise Modal Form State
-  const [newName, setNewName] = useState("");
-  const [newSplit, setNewSplit] = useState<WorkoutSplit>("CHEST_DAY");
-  const [newCustomSplitName, setNewCustomSplitName] = useState("");
-  const [newMuscle, setNewMuscle] = useState("");
-  const [newSets, setNewSets] = useState("4");
-  const [newReps, setNewReps] = useState("12");
-  const [newKcalPerSet, setNewKcalPerSet] = useState("20");
-  const [newAnimKey, setNewAnimKey] = useState<WorkoutAnimationKey>("pushup");
-  const [formError, setFormError] = useState<string | null>(null);
+  // Custom Sets & Reps Dialog when adding a catalog exercise
+  const [addingExercise, setAddingExercise] = useState<CatalogExercise | null>(
+    null
+  );
+  const [customSets, setCustomSets] = useState("3");
+  const [customReps, setCustomReps] = useState("12");
+  const [customDuration, setCustomDuration] = useState("30");
 
   const { data: libraryData, isLoading: isLibraryLoading } =
     useGetWorkoutExercisesQuery();
+  const { data: catalogData, isLoading: isCatalogLoading } =
+    useGetCatalogExercisesQuery({
+      environment: environmentTab,
+      split:
+        selectedSplit !== "ALL" && selectedSplit !== "CUSTOM"
+          ? selectedSplit
+          : undefined,
+      search: catalogSearch.trim() || undefined,
+    });
   const { data: dailyData, isFetching: isDailyLoading } =
     useGetDailyWorkoutsQuery({ date: selectedDate });
+  const { data: scheduleData } = useGetWeeklyScheduleQuery();
+  const [updateWeeklySchedule, { isLoading: isSavingSchedule }] =
+    useUpdateWeeklyScheduleMutation();
+  const [scheduleDraft, setScheduleDraft] = useState<WeeklyScheduleDay[] | null>(
+    null
+  );
+  const effectiveSchedule: WeeklyScheduleDay[] = useMemo(() => {
+    if (scheduleDraft) return scheduleDraft;
+    if (scheduleData?.days && scheduleData.days.length > 0) {
+      return scheduleData.days;
+    }
+    return Array.from({ length: 7 }, (_, dayOfWeek) => ({
+      dayOfWeek,
+      split: null,
+      isRestDay: dayOfWeek === 5,
+      customName: null,
+    }));
+  }, [scheduleDraft, scheduleData]);
 
   const [addSplitRoutine, { isLoading: isAddingSplit }] =
     useAddSplitRoutineToDayMutation();
@@ -105,9 +167,6 @@ export function WorkoutsView() {
     useCreateWorkoutLogMutation();
   const [updateWorkoutLog] = useUpdateWorkoutLogMutation();
   const [deleteWorkoutLog] = useDeleteWorkoutLogMutation();
-  const [createExercise, { isLoading: isCreatingPreset }] =
-    useCreateWorkoutExerciseMutation();
-  const [deleteExercise] = useDeleteWorkoutExerciseMutation();
 
   const exercises = useMemo(
     () => libraryData?.exercises ?? [],
@@ -153,15 +212,74 @@ export function WorkoutsView() {
             ? customSplitFilter.trim()
             : undefined,
       }).unwrap();
-      toast.success(
-        `Added ${res.addedCount} ${WORKOUT_SPLIT_META[selectedSplit].label} exercise(s) to ${selectedDate}.`
-      );
+      if (res.skippedCount > 0) {
+        toast.success(
+          `Added ${res.addedCount} ${WORKOUT_SPLIT_META[selectedSplit].label} exercise(s) (${res.skippedCount} already planned).`
+        );
+      } else {
+        toast.success(
+          `Added ${res.addedCount} ${WORKOUT_SPLIT_META[selectedSplit].label} exercise(s) to ${selectedDate}.`
+        );
+      }
     } catch (err: unknown) {
       const apiErr = err as { data?: { message?: string } };
       toast.error(
         apiErr?.data?.message ||
           "No exercises match that split yet. Create one first!"
       );
+    }
+  }
+
+  function openCustomizeAddModal(ex: CatalogExercise) {
+    setAddingExercise(ex);
+    setCustomSets(String(ex.defaultSets));
+    setCustomReps(String(ex.defaultReps));
+    setCustomDuration(String(ex.defaultDurationSeconds ?? 30));
+  }
+
+  async function handleConfirmAddCatalogExercise(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!addingExercise) return;
+    const ex = addingExercise;
+    const setsNum = Math.max(1, Math.min(30, Number(customSets) || ex.defaultSets));
+    const repsNum = Math.max(1, Math.min(500, Number(customReps) || ex.defaultReps));
+    const durNum =
+      ex.measureType === "SECONDS"
+        ? Math.max(5, Math.min(3600, Number(customDuration) || 30))
+        : null;
+
+    try {
+      await createWorkoutLog({
+        date: selectedDate,
+        exerciseId: ex.id,
+        environment: ex.environment,
+        split: ex.split,
+        exerciseName: ex.name,
+        targetMuscle: ex.muscles,
+        sets: setsNum,
+        reps: ex.measureType === "SECONDS" ? 1 : repsNum,
+        measureType: ex.measureType,
+        durationSeconds: durNum,
+        kcalPerSet: ex.kcalPerSet,
+        animationKey: ex.animationKey,
+        videoPath: ex.videoPath,
+        posterPath: ex.posterPath,
+        completed: false,
+      }).unwrap();
+      toast.success(`Added ${ex.name} (${setsNum} sets) to ${selectedDate}.`);
+      setAddingExercise(null);
+    } catch {
+      toast.error("Failed to add catalog exercise.");
+    }
+  }
+
+  async function handleSaveWeeklySchedule() {
+    try {
+      await updateWeeklySchedule({ days: effectiveSchedule }).unwrap();
+      setScheduleDraft(null);
+      toast.success("Weekly workout schedule saved!");
+    } catch {
+      toast.error("Could not save weekly schedule.");
     }
   }
 
@@ -175,6 +293,8 @@ export function WorkoutsView() {
         targetMuscle: ex.targetMuscle,
         sets: ex.defaultSets,
         reps: ex.defaultReps,
+        measureType: ex.measureType ?? "REPS",
+        durationSeconds: ex.defaultDurationSeconds ?? null,
         kcalPerSet: ex.kcalPerSet,
         animationKey: ex.animationKey,
         completed: false,
@@ -230,57 +350,8 @@ export function WorkoutsView() {
     }
   }
 
-  async function handleCreatePreset(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setFormError(null);
-
-    const parsed = createWorkoutExerciseSchema.safeParse({
-      name: newName,
-      split: newSplit,
-      customSplitName:
-        newSplit === "CUSTOM" ? newCustomSplitName.trim() || undefined : undefined,
-      targetMuscle: newMuscle,
-      defaultSets: newSets,
-      defaultReps: newReps,
-      kcalPerSet: newKcalPerSet,
-      animationKey: newAnimKey,
-    });
-
-    if (!parsed.success) {
-      setFormError(parsed.error.issues[0]?.message ?? "Check exercise details.");
-      return;
-    }
-
-    try {
-      await createExercise(parsed.data).unwrap();
-      toast.success(`Saved "${parsed.data.name}" to your workout library.`);
-      setSelectedSplit(parsed.data.split);
-      if (parsed.data.split === "CUSTOM" && parsed.data.customSplitName) {
-        setCustomSplitFilter(parsed.data.customSplitName);
-      }
-      setCreateOpen(false);
-      setNewName("");
-      setNewMuscle("");
-    } catch (err: unknown) {
-      const apiErr = err as { data?: { message?: string } };
-      setFormError(apiErr?.data?.message || "Could not create workout preset.");
-    }
-  }
-
-  async function handleDeletePreset(ex: WorkoutExercise) {
-    try {
-      await deleteExercise(ex.id).unwrap();
-      toast.success(`Removed preset "${ex.name}".`);
-    } catch {
-      toast.error("Could not delete workout preset.");
-    }
-  }
-
-  const previewBurn = calculateWorkoutCalories(
-    Number(newSets) || 1,
-    Number(newReps) || 12,
-    Number(newKcalPerSet) || 15
-  );
+  const todayDow = parseCalendarDate(selectedDate).getUTCDay();
+  const todayScheduledDay = effectiveSchedule.find((d) => d.dayOfWeek === todayDow);
 
   return (
     <div className="space-y-6">
@@ -319,7 +390,7 @@ export function WorkoutsView() {
                 onChange={(e) => {
                   if (e.target.value) setSelectedDate(e.target.value);
                 }}
-                className="h-7 w-[132px] border-0 bg-transparent px-1 font-mono text-xs shadow-none focus-visible:ring-0"
+                className="h-7 w-33 border-0 bg-transparent px-1 font-mono text-xs shadow-none focus-visible:ring-0"
               />
             </div>
             <Button
@@ -347,7 +418,7 @@ export function WorkoutsView() {
       </div>
 
       {/* Animated Daily Calorie Burn Summary Banner */}
-      <Card className="kcalio-card-enter overflow-hidden border-border/70 bg-gradient-to-r from-card via-card to-emerald-500/5 shadow-xs">
+      <Card className="kcalio-card-enter overflow-hidden border-border/70 bg-linear-to-r from-card via-card to-emerald-500/5 shadow-xs">
         <CardContent className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-3 sm:items-center">
           <div className="flex items-center gap-3.5">
             <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
@@ -355,10 +426,10 @@ export function WorkoutsView() {
             </div>
             <div>
               <p className="text-xs font-medium text-muted-foreground">
-                Verified Burned ({selectedDate})
+                Estimated Burned ({selectedDate})
               </p>
               <p className="text-2xl font-bold tracking-tight text-emerald-600 tabular-nums dark:text-emerald-400">
-                <AnimatedCounter value={summary.totalBurnedKcal} suffix=" kcal" />
+                <AnimatedCounter value={summary.totalBurnedKcal} suffix=" kcal est." />
               </p>
             </div>
           </div>
@@ -374,7 +445,7 @@ export function WorkoutsView() {
             </div>
             <div className="h-2.5 w-full overflow-hidden rounded-full bg-secondary">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500"
+                className="h-full rounded-full bg-linear-to-r from-emerald-500 to-teal-400 transition-all duration-500"
                 style={{ width: `${completionPercent}%` }}
               />
             </div>
@@ -382,20 +453,11 @@ export function WorkoutsView() {
 
           <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
             <div className="text-left sm:text-right">
-              <p className="text-xs text-muted-foreground">Planned Routine Total</p>
+              <p className="text-xs text-muted-foreground">Planned Routine Est.</p>
               <p className="font-mono text-sm font-semibold text-foreground">
-                {formatKcal(summary.totalPlannedKcal)} kcal
+                ~{formatKcal(summary.totalPlannedKcal)} kcal
               </p>
             </div>
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setCreateOpen(true)}
-              className="gap-1.5"
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              Custom Exercise
-            </Button>
           </div>
         </CardContent>
       </Card>
@@ -488,6 +550,113 @@ export function WorkoutsView() {
         </CardHeader>
 
         <CardContent>
+          <Tabs
+            value={environmentTab}
+            onValueChange={(v) => setEnvironmentTab(v as WorkoutEnvironment)}
+            className="mb-5 space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <TabsList>
+                <TabsTrigger value="HOME">Home Bodyweight</TabsTrigger>
+                <TabsTrigger value="GYM">Gym Equipment</TabsTrigger>
+              </TabsList>
+              <Input
+                value={catalogSearch}
+                onChange={(e) => setCatalogSearch(e.target.value)}
+                placeholder="Search exercises or muscles..."
+                className="h-8 w-full text-xs sm:w-64"
+              />
+            </div>
+
+            {(["HOME", "GYM"] as const).map((envKey) => (
+              <TabsContent key={envKey} value={envKey} className="mt-0 space-y-3">
+                {isCatalogLoading ? (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    <Skeleton className="h-48 rounded-xl" />
+                    <Skeleton className="h-48 rounded-xl" />
+                    <Skeleton className="h-48 rounded-xl" />
+                  </div>
+                ) : (catalogData?.exercises ?? []).length > 0 ? (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {(catalogData?.exercises ?? []).map((ex) => {
+                      const splitMeta = WORKOUT_SPLIT_META[ex.split];
+                      const estBurn = calculateWorkoutCalories(
+                        ex.defaultSets,
+                        ex.defaultReps,
+                        ex.kcalPerSet,
+                        {
+                          measureType: ex.measureType,
+                          durationSeconds: ex.defaultDurationSeconds,
+                          bodyWeightKg: user?.weight ?? null,
+                        }
+                      );
+                      const volumeLabel =
+                        ex.measureType === "SECONDS"
+                          ? `${ex.defaultSets} sets × ${ex.defaultDurationSeconds ?? ex.defaultReps}s`
+                          : `${ex.defaultSets} sets × ${ex.defaultReps} reps`;
+
+                      return (
+                        <div
+                          key={ex.id}
+                          className="flex flex-col justify-between gap-3 rounded-2xl border border-border/70 bg-muted/15 p-3 transition-colors hover:border-primary/40"
+                        >
+                          <WorkoutVideoPlayer
+                            videoPath={ex.videoPath}
+                            posterPath={ex.posterPath}
+                            animationKey={ex.animationKey}
+                            name={ex.name}
+                            cues={ex.cues}
+                          />
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <Badge
+                                  variant="outline"
+                                  className={cn(
+                                    "px-1.5 py-0 text-[10px]",
+                                    splitMeta.badgeClass
+                                  )}
+                                >
+                                  {splitMeta.shortLabel}
+                                </Badge>
+                                <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
+                                  {ex.level}
+                                </Badge>
+                                <span className="font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                  ~{estBurn} kcal est.
+                                </span>
+                              </div>
+                              <p className="mt-1 truncate text-sm font-semibold text-foreground">
+                                {ex.name}
+                              </p>
+                              <p className="truncate text-[11px] text-muted-foreground">
+                                {volumeLabel} · {ex.muscles}
+                              </p>
+                            </div>
+                            <Button
+                              type="button"
+                              size="xs"
+                              disabled={isAddingExercise}
+                              onClick={() => openCustomizeAddModal(ex)}
+                              className="shrink-0 gap-1"
+                            >
+                              <Plus className="size-3" aria-hidden="true" />
+                              Add
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
+                    No {envKey === "HOME" ? "Home" : "Gym"} exercises match the selected filter.
+                  </div>
+                )}
+              </TabsContent>
+            ))}
+          </Tabs>
+
           {isLibraryLoading ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <Skeleton className="h-24 rounded-xl" />
@@ -495,25 +664,10 @@ export function WorkoutsView() {
               <Skeleton className="h-24 rounded-xl" />
             </div>
           ) : filteredLibrary.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border px-4 py-8 text-center">
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border px-4 py-6 text-center">
               <p className="text-sm font-medium text-foreground">
-                No exercises saved in this split yet
+                Select any exercise from the Home or Gym catalog above
               </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Create a custom exercise preset with your sets, reps, and burn rate.
-              </p>
-              <Button
-                type="button"
-                size="sm"
-                className="mt-3 gap-1.5"
-                onClick={() => {
-                  if (selectedSplit !== "ALL") setNewSplit(selectedSplit);
-                  setCreateOpen(true);
-                }}
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                Add Exercise Preset
-              </Button>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -522,8 +676,17 @@ export function WorkoutsView() {
                 const estBurn = calculateWorkoutCalories(
                   ex.defaultSets,
                   ex.defaultReps,
-                  ex.kcalPerSet
+                  ex.kcalPerSet,
+                  {
+                    measureType: ex.measureType,
+                    durationSeconds: ex.defaultDurationSeconds,
+                    bodyWeightKg: user?.weight ?? null,
+                  }
                 );
+                const volumeLabel =
+                  ex.measureType === "SECONDS"
+                    ? `${ex.defaultSets} sets × ${ex.defaultDurationSeconds ?? ex.defaultReps}s`
+                    : `${ex.defaultSets} sets × ${ex.defaultReps} reps`;
                 return (
                   <div
                     key={ex.id}
@@ -545,14 +708,14 @@ export function WorkoutsView() {
                           {ex.customSplitName || splitMeta.shortLabel}
                         </Badge>
                         <span className="font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                          ~{estBurn} kcal
+                          ~{estBurn} kcal est.
                         </span>
                       </div>
                       <p className="mt-1 truncate text-sm font-semibold text-foreground">
                         {ex.name}
                       </p>
                       <p className="truncate text-[11px] text-muted-foreground">
-                        {ex.defaultSets} sets × {ex.defaultReps} reps ·{" "}
+                        {volumeLabel} ·{" "}
                         {ex.targetMuscle}
                       </p>
                     </div>
@@ -565,16 +728,6 @@ export function WorkoutsView() {
                         onClick={() => handleAddSingleExercise(ex)}
                       >
                         <Plus className="size-4" aria-hidden="true" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Delete preset ${ex.name}`}
-                        onClick={() => handleDeletePreset(ex)}
-                        className="text-muted-foreground hover:text-destructive"
-                      >
-                        <Trash2 className="size-3.5" aria-hidden="true" />
                       </Button>
                     </div>
                   </div>
@@ -630,7 +783,7 @@ export function WorkoutsView() {
                   className={cn(
                     "kcalio-card-enter overflow-hidden border transition-all duration-200",
                     log.completed
-                      ? "border-emerald-500/45 bg-emerald-500/[0.04] shadow-xs"
+                      ? "border-emerald-500/45 bg-emerald-500/4 shadow-xs"
                       : "border-border/70 bg-card shadow-xs"
                   )}
                 >
@@ -702,7 +855,7 @@ export function WorkoutsView() {
                         <div className="flex items-center gap-1.5">
                           <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2.5 py-0.5 font-mono text-xs font-semibold text-amber-700 dark:text-amber-300">
                             <Flame className="size-3" aria-hidden="true" />
-                            {log.caloriesBurned} kcal
+                            ~{log.caloriesBurned} kcal est.
                           </span>
                           <Button
                             type="button"
@@ -735,7 +888,7 @@ export function WorkoutsView() {
                           >
                             <Minus className="size-3" aria-hidden="true" />
                           </Button>
-                          <span className="min-w-[20px] text-center font-mono font-semibold">
+                          <span className="min-w-5 text-center font-mono font-semibold">
                             {log.sets}
                           </span>
                           <Button
@@ -764,7 +917,7 @@ export function WorkoutsView() {
                           >
                             <Minus className="size-3" aria-hidden="true" />
                           </Button>
-                          <span className="min-w-[26px] text-center font-mono font-semibold">
+                          <span className="min-w-6.5text-center font-mono font-semibold">
                             {log.reps}
                           </span>
                           <Button
@@ -788,169 +941,171 @@ export function WorkoutsView() {
         )}
       </section>
 
-      {/* Custom Exercise / Personalized Split Creator Modal */}
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="sm:max-w-lg">
+      {/* Weekly Workout Schedule Planner */}
+      <Card className="border-border/70 bg-card shadow-xs">
+        <CardHeader className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <CalendarDays className="size-4 text-primary" aria-hidden="true" />
+              Weekly Workout Schedule
+            </CardTitle>
+            <CardDescription>
+              Assign each day of the week to a workout split (e.g. Sunday Leg Day, Monday Chest Day, Friday Off).
+            </CardDescription>
+          </div>
+          <div className="flex items-center gap-2">
+            {todayScheduledDay && !todayScheduledDay.isRestDay && todayScheduledDay.split && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    const res = await addSplitRoutine({
+                      date: selectedDate,
+                      split: todayScheduledDay.split!,
+                    }).unwrap();
+                    toast.success(
+                      `Loaded ${WORKOUT_SPLIT_META[todayScheduledDay.split!].label}: ${res.addedCount} added.`
+                    );
+                  } catch {
+                    toast.error("Could not load today's scheduled split.");
+                  }
+                }}
+              >
+                Apply Today ({WEEKDAY_NAMES[todayDow]})
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              disabled={isSavingSchedule}
+              onClick={() => void handleSaveWeeklySchedule()}
+            >
+              {isSavingSchedule ? "Saving..." : "Save Weekly Schedule"}
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+          {effectiveSchedule.map((day) => {
+            const isToday = day.dayOfWeek === todayDow;
+            const value = day.isRestDay || !day.split ? "OFF" : day.split;
+            return (
+              <div
+                key={day.dayOfWeek}
+                className={cn(
+                  "space-y-2 rounded-xl border p-3",
+                  isToday
+                    ? "border-primary/50 bg-primary/5"
+                    : "border-border/70 bg-muted/20"
+                )}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-foreground">
+                    {WEEKDAY_NAMES[day.dayOfWeek]}
+                  </span>
+                  {isToday && (
+                    <Badge className="h-4 px-1.5 text-[10px]">Selected</Badge>
+                  )}
+                </div>
+                <Select
+                  value={value}
+                  onValueChange={(nextVal) => {
+                    const nextDays = effectiveSchedule.map((d) =>
+                      d.dayOfWeek === day.dayOfWeek
+                        ? {
+                            ...d,
+                            isRestDay: nextVal === "OFF",
+                            split: nextVal === "OFF" ? null : (nextVal as WorkoutSplit),
+                          }
+                        : d
+                    );
+                    setScheduleDraft(nextDays);
+                  }}
+                >
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="OFF">Off / Rest Day</SelectItem>
+                    {WORKOUT_SPLIT_ORDER.filter((s) => s !== "CUSTOM").map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {WORKOUT_SPLIT_META[s].label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            );
+          })}
+        </CardContent>
+      </Card>
+
+      {/* Customize Sets & Reps Modal when adding a catalog workout */}
+      <Dialog
+        open={Boolean(addingExercise)}
+        onOpenChange={(open) => !open && setAddingExercise(null)}
+      >
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Create Custom Workout Exercise</DialogTitle>
+            <DialogTitle>Customize &amp; Add to Schedule</DialogTitle>
             <DialogDescription>
-              Build personalized movements for Chest Day, Leg Day, Full Body, or
-              your own custom workout split.
+              Set your custom sets and {addingExercise?.measureType === "SECONDS" ? "duration (seconds)" : "reps"} for{" "}
+              <span className="font-semibold text-foreground">{addingExercise?.name}</span>.
             </DialogDescription>
           </DialogHeader>
-
-          <form onSubmit={handleCreatePreset} className="space-y-4">
-            {formError && (
-              <div
-                role="alert"
-                className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-              >
-                {formError}
-              </div>
-            )}
-
-            <div className="flex items-center gap-4 rounded-xl border border-border/70 bg-muted/25 p-3">
-              <WorkoutAnimationFigure animationKey={newAnimKey} size="lg" />
-              <div className="min-w-0 flex-1 space-y-1">
-                <p className="text-xs font-medium text-muted-foreground">
-                  Live Animation Preview
-                </p>
-                <p className="text-sm font-semibold text-foreground">
-                  Estimated Burn: {formatKcal(previewBurn)} kcal
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {newSets} sets × {newReps} reps at {newKcalPerSet} kcal/set base
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="custom-ex-name">Exercise Name</Label>
-                <Input
-                  id="custom-ex-name"
-                  placeholder="e.g. Cable Chest Fly or Romanian Deadlift"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  required
-                />
-              </div>
-
+          <form onSubmit={handleConfirmAddCatalogExercise} className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="custom-ex-split">Workout Split</Label>
-                <Select
-                  value={newSplit}
-                  onValueChange={(val) => setNewSplit(val as WorkoutSplit)}
-                >
-                  <SelectTrigger id="custom-ex-split">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {WORKOUT_SPLIT_ORDER.map((splitKey) => (
-                      <SelectItem key={splitKey} value={splitKey}>
-                        {WORKOUT_SPLIT_META[splitKey].label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="custom-ex-anim">Animation Figure</Label>
-                <Select
-                  value={newAnimKey}
-                  onValueChange={(val) =>
-                    setNewAnimKey(val as WorkoutAnimationKey)
-                  }
-                >
-                  <SelectTrigger id="custom-ex-anim">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {WORKOUT_ANIMATION_OPTIONS.map((opt) => (
-                      <SelectItem key={opt.key} value={opt.key}>
-                        {opt.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {newSplit === "CUSTOM" && (
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="custom-split-label">Custom Split Label</Label>
-                  <Input
-                    id="custom-split-label"
-                    placeholder="e.g. Home Upper Blast, Friday Conditioning"
-                    value={newCustomSplitName}
-                    onChange={(e) => setNewCustomSplitName(e.target.value)}
-                  />
-                </div>
-              )}
-
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="custom-ex-muscle">Target Muscle Group</Label>
+                <Label htmlFor="add-custom-sets">Sets</Label>
                 <Input
-                  id="custom-ex-muscle"
-                  placeholder="e.g. Inner Chest, Quads & Glutes"
-                  value={newMuscle}
-                  onChange={(e) => setNewMuscle(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="custom-ex-sets">Default Sets</Label>
-                <Input
-                  id="custom-ex-sets"
+                  id="add-custom-sets"
                   type="number"
                   min={1}
                   max={30}
-                  value={newSets}
-                  onChange={(e) => setNewSets(e.target.value)}
+                  value={customSets}
+                  onChange={(e) => setCustomSets(e.target.value)}
                   required
                 />
               </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="custom-ex-reps">Default Reps</Label>
-                <Input
-                  id="custom-ex-reps"
-                  type="number"
-                  min={1}
-                  max={500}
-                  value={newReps}
-                  onChange={(e) => setNewReps(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="custom-ex-kcal">
-                  Base Calories Burned per Set (kcal at 12 reps)
-                </Label>
-                <Input
-                  id="custom-ex-kcal"
-                  type="number"
-                  min={1}
-                  max={250}
-                  value={newKcalPerSet}
-                  onChange={(e) => setNewKcalPerSet(e.target.value)}
-                  required
-                />
-              </div>
+              {addingExercise?.measureType === "SECONDS" ? (
+                <div className="space-y-1.5">
+                  <Label htmlFor="add-custom-duration">Seconds per set</Label>
+                  <Input
+                    id="add-custom-duration"
+                    type="number"
+                    min={5}
+                    max={3600}
+                    value={customDuration}
+                    onChange={(e) => setCustomDuration(e.target.value)}
+                    required
+                  />
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <Label htmlFor="add-custom-reps">Reps per set</Label>
+                  <Input
+                    id="add-custom-reps"
+                    type="number"
+                    min={1}
+                    max={500}
+                    value={customReps}
+                    onChange={(e) => setCustomReps(e.target.value)}
+                    required
+                  />
+                </div>
+              )}
             </div>
-
             <DialogFooter>
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setCreateOpen(false)}
+                onClick={() => setAddingExercise(null)}
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={isCreatingPreset}>
-                {isCreatingPreset ? "Saving..." : "Save Exercise Preset"}
+              <Button type="submit" disabled={isAddingExercise}>
+                {isAddingExercise ? "Adding..." : "Add to Daily Schedule"}
               </Button>
             </DialogFooter>
           </form>

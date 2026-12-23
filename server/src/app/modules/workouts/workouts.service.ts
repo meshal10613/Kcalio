@@ -1,11 +1,18 @@
-import { cacheKeys, type CacheService } from "../../lib/cache";
-import { NotFoundError } from "../../lib/errors";
 import {
+  bumpCacheVersion,
+  cacheKeys,
+  type CacheService,
+} from "../../lib/cache";
+import { NotFoundError } from "../../lib/errors";
+import { fetchWorkoutCatalogFromGithub } from "../../lib/workout-github";
+import {
+  DEFAULT_TIMEZONE,
   calculateWorkoutCalories,
   dayRangeFromKey,
   getTodayDateKey,
   parseCalendarDate,
   toDateKey,
+  type WorkoutMeasureType,
   type WorkoutSplit,
 } from "../../lib/nutrition";
 import type { PrismaClient } from "../../generated/prisma/client";
@@ -16,15 +23,65 @@ import {
 } from "./workouts.constant";
 import type {
   AddSplitRoutineBody,
+  CatalogExerciseDTO,
+  CatalogQuery,
+  CreateCatalogExerciseBody,
   CreateWorkoutExerciseBody,
   CreateWorkoutLogBody,
   DeleteWorkoutResult,
+  UpdateCatalogExerciseBody,
   UpdateWorkoutLogBody,
   WorkoutDailyResponse,
   WorkoutExerciseDTO,
   WorkoutLogDTO,
   WorkoutsQuery,
 } from "./workouts.interface";
+
+function toCatalogExerciseDTO(row: {
+  id: string;
+  slug: string;
+  name: string;
+  environment: string;
+  split: string;
+  muscles: string;
+  equipment: string;
+  level: string;
+  measureType: string;
+  defaultSets: number;
+  defaultReps: number;
+  defaultDurationSeconds: number | null;
+  kcalPerSet: number;
+  cues: string[];
+  animationKey: string;
+  videoPath: string | null;
+  posterPath: string | null;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}): CatalogExerciseDTO {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    environment: (row.environment as "HOME" | "GYM") ?? "HOME",
+    split: row.split as WorkoutSplit,
+    muscles: row.muscles,
+    equipment: row.equipment,
+    level: row.level,
+    measureType: (row.measureType as WorkoutMeasureType) ?? "REPS",
+    defaultSets: row.defaultSets,
+    defaultReps: row.defaultReps,
+    defaultDurationSeconds: row.defaultDurationSeconds,
+    kcalPerSet: row.kcalPerSet,
+    cues: row.cues ?? [],
+    animationKey: row.animationKey,
+    videoPath: row.videoPath,
+    posterPath: row.posterPath,
+    isActive: row.isActive,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
 
 function toExerciseDTO(row: {
   id: string;
@@ -35,6 +92,8 @@ function toExerciseDTO(row: {
   targetMuscle: string;
   defaultSets: number;
   defaultReps: number;
+  measureType?: string;
+  defaultDurationSeconds?: number | null;
   kcalPerSet: number;
   animationKey: string;
   createdAt: Date;
@@ -48,6 +107,8 @@ function toExerciseDTO(row: {
     targetMuscle: row.targetMuscle,
     defaultSets: row.defaultSets,
     defaultReps: row.defaultReps,
+    measureType: (row.measureType as WorkoutMeasureType) ?? "REPS",
+    defaultDurationSeconds: row.defaultDurationSeconds ?? null,
     kcalPerSet: row.kcalPerSet,
     animationKey: row.animationKey,
     createdAt: row.createdAt.toISOString(),
@@ -57,18 +118,24 @@ function toExerciseDTO(row: {
 function toWorkoutLogDTO(row: {
   id: string;
   userId: string;
+  exerciseId?: string | null;
   date: Date;
+  environment?: string;
   split: string;
   customSplitName: string | null;
   exerciseName: string;
   targetMuscle: string;
   sets: number;
   reps: number;
+  measureType?: string;
+  durationSeconds?: number | null;
   kcalPerSet: number;
   caloriesBurned: number;
   completed: boolean;
   completedAt: Date | null;
   animationKey: string;
+  videoPath?: string | null;
+  posterPath?: string | null;
   notes: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -76,18 +143,24 @@ function toWorkoutLogDTO(row: {
   return {
     id: row.id,
     userId: row.userId,
+    exerciseId: row.exerciseId ?? null,
     date: toDateKey(row.date),
+    environment: (row.environment as "HOME" | "GYM") ?? "HOME",
     split: row.split as WorkoutSplit,
     customSplitName: row.customSplitName,
     exerciseName: row.exerciseName,
     targetMuscle: row.targetMuscle,
     sets: row.sets,
     reps: row.reps,
+    measureType: (row.measureType as WorkoutMeasureType) ?? "REPS",
+    durationSeconds: row.durationSeconds ?? null,
     kcalPerSet: row.kcalPerSet,
     caloriesBurned: row.caloriesBurned,
     completed: row.completed,
     completedAt: row.completedAt?.toISOString() ?? null,
     animationKey: row.animationKey,
+    videoPath: row.videoPath ?? null,
+    posterPath: row.posterPath ?? null,
     notes: row.notes,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -99,6 +172,113 @@ export class WorkoutsService {
     private readonly prisma: PrismaClient,
     private readonly cache: CacheService
   ) {}
+
+  async listCatalogExercises(
+    query: CatalogQuery,
+    includeInactive = false
+  ): Promise<CatalogExerciseDTO[]> {
+    const search = query.search?.trim();
+    const showArchived = includeInactive && query.includeArchived === "true";
+
+    const rows = await this.prisma.exercise.findMany({
+      where: {
+        ...(!showArchived ? { isActive: true } : {}),
+        ...(query.environment ? { environment: query.environment } : {}),
+        ...(query.split ? { split: query.split } : {}),
+        ...(search
+          ? {
+              OR: [
+                { name: { contains: search, mode: "insensitive" } },
+                { muscles: { contains: search, mode: "insensitive" } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ environment: "asc" }, { split: "asc" }, { name: "asc" }],
+    });
+
+    return rows.map(toCatalogExerciseDTO);
+  }
+
+  async createCatalogExercise(
+    data: CreateCatalogExerciseBody
+  ): Promise<CatalogExerciseDTO> {
+    const created = await this.prisma.exercise.create({
+      data: {
+        slug: data.slug,
+        name: data.name,
+        environment: data.environment,
+        split: data.split,
+        muscles: data.muscles,
+        equipment: data.equipment,
+        level: data.level,
+        measureType: data.measureType,
+        defaultSets: data.defaultSets,
+        defaultReps: data.defaultReps,
+        defaultDurationSeconds: data.defaultDurationSeconds ?? null,
+        kcalPerSet: data.kcalPerSet,
+        cues: data.cues,
+        animationKey: data.animationKey,
+        videoPath: data.videoPath ?? null,
+        posterPath: data.posterPath ?? null,
+        isActive: true,
+      },
+    });
+    return toCatalogExerciseDTO(created);
+  }
+
+  async updateCatalogExercise(
+    id: string,
+    data: UpdateCatalogExerciseBody
+  ): Promise<CatalogExerciseDTO> {
+    const existing = await this.prisma.exercise.findUnique({ where: { id } });
+    if (!existing) {
+      throw new NotFoundError(WORKOUT_MESSAGES.EXERCISE_NOT_FOUND);
+    }
+
+    const updated = await this.prisma.exercise.update({
+      where: { id: existing.id },
+      data: {
+        name: data.name ?? existing.name,
+        environment: data.environment ?? existing.environment,
+        split: data.split ?? existing.split,
+        muscles: data.muscles ?? existing.muscles,
+        equipment: data.equipment ?? existing.equipment,
+        level: data.level ?? existing.level,
+        measureType: data.measureType ?? existing.measureType,
+        defaultSets: data.defaultSets ?? existing.defaultSets,
+        defaultReps: data.defaultReps ?? existing.defaultReps,
+        defaultDurationSeconds:
+          data.defaultDurationSeconds !== undefined
+            ? data.defaultDurationSeconds
+            : existing.defaultDurationSeconds,
+        kcalPerSet: data.kcalPerSet ?? existing.kcalPerSet,
+        cues: data.cues ?? existing.cues,
+        animationKey: data.animationKey ?? existing.animationKey,
+        videoPath:
+          data.videoPath !== undefined ? data.videoPath : existing.videoPath,
+        posterPath:
+          data.posterPath !== undefined ? data.posterPath : existing.posterPath,
+        isActive: data.isActive ?? existing.isActive,
+      },
+    });
+    return toCatalogExerciseDTO(updated);
+  }
+
+  async archiveCatalogExercise(id: string): Promise<DeleteWorkoutResult> {
+    const existing = await this.prisma.exercise.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new NotFoundError(WORKOUT_MESSAGES.EXERCISE_NOT_FOUND);
+    }
+    await this.prisma.exercise.update({
+      where: { id: existing.id },
+      data: { isActive: false },
+    });
+    return { deleted: true, id: existing.id };
+  }
 
   async listExercises(userId: string): Promise<WorkoutExerciseDTO[]> {
     const cacheKey = cacheKeys.workoutsLibrary(userId);
@@ -113,18 +293,41 @@ export class WorkoutsService {
     });
 
     if (rows.length === 0) {
-      await this.prisma.workoutExercise.createMany({
-        data: DEFAULT_STARTER_EXERCISES.map((ex) => ({
-          userId,
-          ...ex,
-        })),
-        skipDuplicates: true,
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { starterExercisesSeeded: true },
       });
 
-      rows = await this.prisma.workoutExercise.findMany({
-        where: { userId },
-        orderBy: [{ split: "asc" }, { name: "asc" }],
-      });
+      if (!user?.starterExercisesSeeded) {
+        await this.prisma.$transaction([
+          this.prisma.workoutExercise.createMany({
+            data: DEFAULT_STARTER_EXERCISES.map((ex) => ({
+              userId,
+              name: ex.name,
+              environment: ex.environment,
+              split: ex.split,
+              targetMuscle: ex.targetMuscle,
+              defaultSets: ex.defaultSets,
+              defaultReps: ex.defaultReps,
+              measureType: "measureType" in ex ? ex.measureType : "REPS",
+              defaultDurationSeconds:
+                "defaultDurationSeconds" in ex ? ex.defaultDurationSeconds : null,
+              kcalPerSet: ex.kcalPerSet,
+              animationKey: ex.animationKey,
+            })),
+            skipDuplicates: true,
+          }),
+          this.prisma.user.update({
+            where: { id: userId },
+            data: { starterExercisesSeeded: true },
+          }),
+        ]);
+
+        rows = await this.prisma.workoutExercise.findMany({
+          where: { userId },
+          orderBy: [{ split: "asc" }, { name: "asc" }],
+        });
+      }
     }
 
     const dtos = rows.map(toExerciseDTO);
@@ -151,6 +354,8 @@ export class WorkoutsService {
         targetMuscle: body.targetMuscle,
         defaultSets: body.defaultSets,
         defaultReps: body.defaultReps,
+        measureType: body.measureType,
+        defaultDurationSeconds: body.defaultDurationSeconds ?? null,
         kcalPerSet: body.kcalPerSet,
         animationKey: body.animationKey,
       },
@@ -162,6 +367,8 @@ export class WorkoutsService {
         targetMuscle: body.targetMuscle,
         defaultSets: body.defaultSets,
         defaultReps: body.defaultReps,
+        measureType: body.measureType,
+        defaultDurationSeconds: body.defaultDurationSeconds ?? null,
         kcalPerSet: body.kcalPerSet,
         animationKey: body.animationKey,
       },
@@ -193,7 +400,14 @@ export class WorkoutsService {
     userId: string,
     query: WorkoutsQuery
   ): Promise<WorkoutDailyResponse> {
-    const dateKey = query.date || getTodayDateKey();
+    let dateKey = query.date;
+    if (!dateKey) {
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { timezone: true },
+      });
+      dateKey = getTodayDateKey(user?.timezone ?? DEFAULT_TIMEZONE);
+    }
     const { start, end } = dayRangeFromKey(dateKey);
 
     const rows = await this.prisma.dailyWorkoutLog.findMany({
@@ -233,40 +447,84 @@ export class WorkoutsService {
     userId: string,
     body: CreateWorkoutLogBody
   ): Promise<WorkoutLogDTO> {
-    const caloriesBurned = calculateWorkoutCalories(
-      body.sets,
-      body.reps,
-      body.kcalPerSet
-    );
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { weight: true },
+    });
+    const catalogExercise = body.exerciseId
+      ? await this.prisma.exercise.findFirst({
+          where: { id: body.exerciseId, isActive: true },
+        })
+      : null;
+
+    const resolvedName = catalogExercise?.name ?? body.exerciseName ?? "Exercise";
+    const resolvedMuscle = catalogExercise?.muscles ?? body.targetMuscle;
+    const resolvedSplit = (catalogExercise?.split ?? body.split) as WorkoutSplit;
+    const resolvedEnvironment =
+      (catalogExercise?.environment as "HOME" | "GYM") ??
+      body.environment ??
+      "HOME";
+    const resolvedAnimationKey =
+      catalogExercise?.animationKey ?? body.animationKey;
+    const resolvedVideoPath =
+      catalogExercise?.videoPath ?? body.videoPath ?? null;
+    const resolvedPosterPath =
+      catalogExercise?.posterPath ?? body.posterPath ?? null;
+
+    const measureType = (body.measureType ??
+      catalogExercise?.measureType ??
+      "REPS") as WorkoutMeasureType;
+    const durationSeconds =
+      measureType === "SECONDS"
+        ? (body.durationSeconds ??
+          catalogExercise?.defaultDurationSeconds ??
+          body.reps ??
+          30)
+        : (body.durationSeconds ?? null);
+
+    const caloriesBurned = calculateWorkoutCalories({
+      sets: body.sets,
+      reps: body.reps,
+      durationSeconds,
+      measureType,
+      kcalPerSet: body.kcalPerSet,
+      bodyWeightKg: user?.weight ?? null,
+    });
     const completed = Boolean(body.completed);
 
     const log = await this.prisma.dailyWorkoutLog.create({
       data: {
         userId,
+        exerciseId: catalogExercise?.id ?? null,
         date: parseCalendarDate(body.date),
-        split: body.split,
+        environment: resolvedEnvironment,
+        split: resolvedSplit,
         customSplitName: body.customSplitName?.trim() || null,
-        exerciseName: body.exerciseName,
-        targetMuscle: body.targetMuscle,
+        exerciseName: resolvedName,
+        targetMuscle: resolvedMuscle,
         sets: body.sets,
         reps: body.reps,
+        measureType,
+        durationSeconds,
         kcalPerSet: body.kcalPerSet,
         caloriesBurned,
         completed,
         completedAt: completed ? new Date() : null,
-        animationKey: body.animationKey,
+        animationKey: resolvedAnimationKey,
+        videoPath: resolvedVideoPath,
+        posterPath: resolvedPosterPath,
         notes: body.notes?.trim() || null,
       },
     });
 
-    await this.cache.delByPrefix(cacheKeys.dashboardStatsPrefix(userId));
+    await bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId));
     return toWorkoutLogDTO(log);
   }
 
   async addSplitRoutineToDay(
     userId: string,
     body: AddSplitRoutineBody
-  ): Promise<{ addedCount: number; logs: WorkoutLogDTO[] }> {
+  ): Promise<{ addedCount: number; skippedCount: number; logs: WorkoutLogDTO[] }> {
     const exercises = await this.listExercises(userId);
     const customLabel = body.customSplitName?.trim().toLowerCase();
 
@@ -284,36 +542,78 @@ export class WorkoutsService {
       throw new NotFoundError(WORKOUT_MESSAGES.SPLIT_EMPTY);
     }
 
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { weight: true },
+    });
     const dateUtc = parseCalendarDate(body.date);
-    const createdLogs = await Promise.all(
-      matching.map((ex) =>
-        this.prisma.dailyWorkoutLog.create({
-          data: {
+    const { start, end } = dayRangeFromKey(body.date);
+
+    const { createdLogs, skippedCount } = await this.prisma.$transaction(
+      async (tx) => {
+        const existingLogs = await tx.dailyWorkoutLog.findMany({
+          where: {
             userId,
-            date: dateUtc,
-            split: ex.split,
-            customSplitName: ex.customSplitName,
-            exerciseName: ex.name,
-            targetMuscle: ex.targetMuscle,
-            sets: ex.defaultSets,
-            reps: ex.defaultReps,
-            kcalPerSet: ex.kcalPerSet,
-            caloriesBurned: calculateWorkoutCalories(
-              ex.defaultSets,
-              ex.defaultReps,
-              ex.kcalPerSet
-            ),
-            completed: false,
-            completedAt: null,
-            animationKey: ex.animationKey,
+            date: { gte: start, lte: end },
           },
-        })
-      )
+          select: { exerciseName: true },
+        });
+        const existingNames = new Set(
+          existingLogs.map((l) => l.exerciseName.trim().toLowerCase())
+        );
+
+        const toAdd = matching.filter(
+          (ex) => !existingNames.has(ex.name.trim().toLowerCase())
+        );
+
+        const created = [];
+        for (const ex of toAdd) {
+          const measureType = (ex.measureType ?? "REPS") as WorkoutMeasureType;
+          const durationSeconds =
+            measureType === "SECONDS"
+              ? (ex.defaultDurationSeconds ?? ex.defaultReps ?? 30)
+              : (ex.defaultDurationSeconds ?? null);
+
+          const row = await tx.dailyWorkoutLog.create({
+            data: {
+              userId,
+              date: dateUtc,
+              split: ex.split,
+              customSplitName: ex.customSplitName,
+              exerciseName: ex.name,
+              targetMuscle: ex.targetMuscle,
+              sets: ex.defaultSets,
+              reps: ex.defaultReps,
+              measureType,
+              durationSeconds,
+              kcalPerSet: ex.kcalPerSet,
+              caloriesBurned: calculateWorkoutCalories({
+                sets: ex.defaultSets,
+                reps: ex.defaultReps,
+                durationSeconds,
+                measureType,
+                kcalPerSet: ex.kcalPerSet,
+                bodyWeightKg: user?.weight ?? null,
+              }),
+              completed: false,
+              completedAt: null,
+              animationKey: ex.animationKey,
+            },
+          });
+          created.push(row);
+        }
+
+        return {
+          createdLogs: created,
+          skippedCount: matching.length - toAdd.length,
+        };
+      }
     );
 
-    await this.cache.delByPrefix(cacheKeys.dashboardStatsPrefix(userId));
+    await bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId));
     return {
       addedCount: createdLogs.length,
+      skippedCount,
       logs: createdLogs.map(toWorkoutLogDTO),
     };
   }
@@ -323,9 +623,15 @@ export class WorkoutsService {
     id: string,
     updates: UpdateWorkoutLogBody
   ): Promise<WorkoutLogDTO> {
-    const existing = await this.prisma.dailyWorkoutLog.findFirst({
-      where: { id, userId },
-    });
+    const [existing, user] = await Promise.all([
+      this.prisma.dailyWorkoutLog.findFirst({
+        where: { id, userId },
+      }),
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { weight: true },
+      }),
+    ]);
 
     if (!existing) {
       throw new NotFoundError(WORKOUT_MESSAGES.LOG_NOT_FOUND);
@@ -333,14 +639,26 @@ export class WorkoutsService {
 
     const nextSets = updates.sets ?? existing.sets;
     const nextReps = updates.reps ?? existing.reps;
+    const nextMeasureType = (updates.measureType ??
+      existing.measureType ??
+      "REPS") as WorkoutMeasureType;
+    const nextDurationSeconds =
+      updates.durationSeconds !== undefined
+        ? updates.durationSeconds
+        : existing.durationSeconds;
     const nextKcalPerSet = updates.kcalPerSet ?? existing.kcalPerSet;
-    const nextCaloriesBurned = calculateWorkoutCalories(
-      nextSets,
-      nextReps,
-      nextKcalPerSet
-    );
+    const nextCaloriesBurned = calculateWorkoutCalories({
+      sets: nextSets,
+      reps: nextReps,
+      durationSeconds: nextDurationSeconds,
+      measureType: nextMeasureType,
+      kcalPerSet: nextKcalPerSet,
+      bodyWeightKg: user?.weight ?? null,
+    });
     const nextCompleted =
       updates.completed !== undefined ? updates.completed : existing.completed;
+    const completedChanged =
+      updates.completed !== undefined && updates.completed !== existing.completed;
 
     const updated = await this.prisma.dailyWorkoutLog.update({
       where: { id: existing.id },
@@ -352,15 +670,16 @@ export class WorkoutsService {
             : existing.customSplitName,
         sets: nextSets,
         reps: nextReps,
+        measureType: nextMeasureType,
+        durationSeconds: nextDurationSeconds,
         kcalPerSet: nextKcalPerSet,
         caloriesBurned: nextCaloriesBurned,
         completed: nextCompleted,
-        completedAt:
-          updates.completed !== undefined
-            ? nextCompleted
-              ? new Date()
-              : null
-            : existing.completedAt,
+        completedAt: completedChanged
+          ? nextCompleted
+            ? new Date()
+            : null
+          : existing.completedAt,
         notes:
           updates.notes !== undefined
             ? updates.notes || null
@@ -368,7 +687,7 @@ export class WorkoutsService {
       },
     });
 
-    await this.cache.delByPrefix(cacheKeys.dashboardStatsPrefix(userId));
+    await bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId));
     return toWorkoutLogDTO(updated);
   }
 
@@ -386,7 +705,90 @@ export class WorkoutsService {
     }
 
     await this.prisma.dailyWorkoutLog.delete({ where: { id: existing.id } });
-    await this.cache.delByPrefix(cacheKeys.dashboardStatsPrefix(userId));
+    await bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId));
     return { deleted: true, id: existing.id };
+  }
+
+  async getWeeklySchedule(userId: string) {
+    const rows = await this.prisma.weeklyWorkoutSchedule.findMany({
+      where: { userId },
+      orderBy: { dayOfWeek: "asc" },
+    });
+    const byDay = new Map(rows.map((r) => [r.dayOfWeek, r]));
+    const days = Array.from({ length: 7 }, (_, dayOfWeek) => {
+      const existing = byDay.get(dayOfWeek);
+      return {
+        dayOfWeek,
+        split: (existing?.split as WorkoutSplit | null) ?? null,
+        isRestDay: existing ? existing.isRestDay : dayOfWeek === 5,
+        customName: existing?.customName ?? null,
+      };
+    });
+    return { days };
+  }
+
+  async updateWeeklySchedule(
+    userId: string,
+    days: Array<{
+      dayOfWeek: number;
+      split: WorkoutSplit | null;
+      isRestDay: boolean;
+      customName?: string | null;
+    }>
+  ) {
+    await this.prisma.$transaction(
+      days.map((d) =>
+        this.prisma.weeklyWorkoutSchedule.upsert({
+          where: { userId_dayOfWeek: { userId, dayOfWeek: d.dayOfWeek } },
+          update: {
+            split: d.isRestDay ? null : d.split,
+            isRestDay: d.isRestDay,
+            customName: d.customName ?? null,
+          },
+          create: {
+            userId,
+            dayOfWeek: d.dayOfWeek,
+            split: d.isRestDay ? null : d.split,
+            isRestDay: d.isRestDay,
+            customName: d.customName ?? null,
+          },
+        })
+      )
+    );
+    return this.getWeeklySchedule(userId);
+  }
+
+  async syncGithubExercises() {
+    const items = await fetchWorkoutCatalogFromGithub();
+    let syncedCount = 0;
+    for (const item of items) {
+      await this.prisma.exercise.upsert({
+        where: { slug: item.slug },
+        update: {
+          name: item.name,
+          environment: item.environment,
+          split: item.split,
+          muscles: item.muscles,
+          equipment: item.equipment,
+          level: item.level,
+          measureType: item.measureType,
+          defaultSets: item.defaultSets,
+          defaultReps: item.defaultReps,
+          defaultDurationSeconds: item.defaultDurationSeconds,
+          kcalPerSet: item.kcalPerSet,
+          cues: item.cues,
+          animationKey: item.animationKey,
+          videoPath: item.videoPath,
+          posterPath: item.posterPath,
+          isActive: true,
+        },
+        create: {
+          ...item,
+          isActive: true,
+        },
+      });
+      syncedCount += 1;
+    }
+    return { syncedCount };
   }
 }

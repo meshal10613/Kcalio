@@ -3,14 +3,18 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
+  AtSign,
   BookmarkPlus,
   CalendarDays,
+  Copy,
+  ExternalLink,
   KeyRound,
   Loader2,
   Phone,
   Ruler,
   Save,
   Scale,
+  Share2,
   Sparkles,
   Target,
   User as UserIcon,
@@ -19,6 +23,7 @@ import { toast } from "sonner";
 import { AvatarPicker } from "@/components/AvatarPicker";
 import { PhoneNumberField } from "@/components/PhoneNumberField";
 import { UserAvatar } from "@/components/UserAvatar";
+import { BadgesPanel } from "@/components/dashboard/BadgesPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -43,7 +48,6 @@ import {
   isAvatarValidForGender,
 } from "@/lib/avatars";
 import {
-  COOKING_STYLE_META,
   calculateAgeFromDateString,
   calculateBmi,
   calculateBmr,
@@ -51,7 +55,6 @@ import {
 } from "@/lib/utils";
 import {
   changePasswordVoluntarySchema,
-  createFoodItemSchema,
   updateProfileSchema,
 } from "@/lib/validations";
 import { useAppSelector } from "@/store";
@@ -59,8 +62,8 @@ import {
   useChangePasswordVoluntaryMutation,
   useUpdateProfileMutation,
 } from "@/store/api/authApi";
-import { useAddFoodMutation, useGetFoodsQuery } from "@/store/api/mealsApi";
-import type { CookingStyle, Gender } from "@/types/enum";
+import { useGetFoodsQuery } from "@/store/api/mealsApi";
+import type { Gender } from "@/types/enum";
 import type { UserProfile } from "@/types/user";
 
 const CALORIE_GOAL_PRESETS = [
@@ -71,7 +74,14 @@ const CALORIE_GOAL_PRESETS = [
 ];
 
 function ProfileEditorForm({ user }: { user: UserProfile }) {
+  const isAdmin = user.role === "ADMIN";
   const [name, setName] = useState(user.name);
+  const [username, setUsername] = useState(
+    isAdmin ? (user.username ?? "Kcalio") : (user.username ?? "")
+  );
+  const [isProfilePublic, setIsProfilePublic] = useState(
+    isAdmin ? false : Boolean(user.isProfilePublic ?? true)
+  );
   const [dailyCalorieGoal, setDailyCalorieGoal] = useState(
     user.dailyCalorieGoal,
   );
@@ -130,11 +140,17 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
 
     const parsed = updateProfileSchema.safeParse({
       name,
+      username: isAdmin
+        ? "Kcalio"
+        : username.trim() === ""
+          ? null
+          : username.trim(),
+      isProfilePublic: isAdmin ? false : isProfilePublic,
       dailyCalorieGoal,
       phoneNumber,
       dateOfBirth,
       gender: normalizedGender,
-      avatar: normalizedAvatar,
+      avatar: isAdmin ? null : normalizedAvatar,
       height: heightInput.trim() === "" ? null : heightInput.trim(),
       weight: weightInput.trim() === "" ? null : weightInput.trim(),
     });
@@ -165,6 +181,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
           <div className="flex items-center gap-3">
             <UserAvatar
               id={user.id}
+              role={user.role}
               name={name}
               gender={gender === "" ? null : gender}
               avatar={avatar}
@@ -243,6 +260,26 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                 onChange={(e) => setName(e.target.value)}
                 className="h-9"
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-username" className="flex items-center gap-1.5">
+                <AtSign className="size-3.5 text-primary" aria-hidden="true" />
+                Username
+              </Label>
+              <Input
+                id="profile-username"
+                value={username}
+                disabled={isAdmin}
+                onChange={(e) => setUsername(e.target.value.replace(/\s+/g, ""))}
+                placeholder="e.g. Nadia_Fit99!"
+                className="h-9 font-mono"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                {isAdmin
+                  ? "Admin username is always Kcalio."
+                  : "Letters, numbers & special chars allowed; no spaces."}
+              </p>
             </div>
 
             <div className="space-y-1.5">
@@ -375,13 +412,19 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-border/70 bg-muted/20 p-4">
-            <AvatarPicker
-              gender={gender}
-              selectedAvatar={avatar}
-              onSelect={setAvatar}
-            />
-          </div>
+          {isAdmin ? (
+            <div className="rounded-xl border border-border/70 bg-muted/20 p-4 text-xs text-muted-foreground">
+              Administrator profile avatar is fixed to <code className="font-mono">/l.webp</code> and cannot be shared publicly.
+            </div>
+          ) : (
+            <div className="rounded-xl border border-border/70 bg-muted/20 p-4">
+              <AvatarPicker
+                gender={gender}
+                selectedAvatar={avatar}
+                onSelect={setAvatar}
+              />
+            </div>
+          )}
 
           <div className="space-y-2 rounded-xl border border-border/70 bg-muted/30 p-4">
             <div className="flex items-center justify-between">
@@ -447,43 +490,12 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
 export function UserProfileView() {
   const user = useAppSelector((state) => state.user.user);
   const { data: foodsData } = useGetFoodsQuery();
-  const [addFood, { isLoading: isAddingFood }] = useAddFoodMutation();
   const [changePasswordVoluntary, { isLoading: isChangingPassword }] =
     useChangePasswordVoluntaryMutation();
-
-  const [foodName, setFoodName] = useState("");
-  const [foodCategory, setFoodCategory] = useState("Home-Cooked Meals");
-  const [foodKcal, setFoodKcal] = useState(140);
-  const [foodStyle, setFoodStyle] = useState<CookingStyle>("STANDARD");
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-
-  async function handleAddPreset(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const parsed = createFoodItemSchema.safeParse({
-      name: foodName,
-      category: foodCategory,
-      kcalPer100g: foodKcal,
-      defaultCookingStyle: foodStyle,
-    });
-    if (!parsed.success) {
-      toast.error(parsed.error.issues[0]?.message || "Invalid food preset.");
-      return;
-    }
-
-    try {
-      await addFood(parsed.data).unwrap();
-      toast.success(`Saved "${parsed.data.name}" to your food library.`);
-      setFoodName("");
-    } catch (err: unknown) {
-      const msg =
-        (err as { data?: { error?: string } })?.data?.error ||
-        "Failed to save preset.";
-      toast.error(msg);
-    }
-  }
 
   async function handlePasswordSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -532,91 +544,20 @@ export function UserProfileView() {
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Custom Food Library Card */}
+        {/* Global Food Catalog Card */}
         <Card className="border-border/70 bg-card shadow-xs">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <BookmarkPlus className="size-4 text-primary" aria-hidden="true" />
-              Personal Bangladeshi &amp; Home Food Presets
+              Verified Global Food Catalog
             </CardTitle>
             <CardDescription>
-              Add custom dishes so they appear in your Quick-Add &amp; Simulator
+              Browse admin-verified foods available in meal logging &amp; the
+              simulator. Need a new food? Request it from the Log Meal dialog.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <form onSubmit={handleAddPreset} className="space-y-3">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label htmlFor="preset-name">Food Name</Label>
-                  <Input
-                    id="preset-name"
-                    required
-                    placeholder="e.g. Chingri Malai Curry"
-                    value={foodName}
-                    onChange={(e) => setFoodName(e.target.value)}
-                    className="h-9"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="preset-cat">Category</Label>
-                  <Input
-                    id="preset-cat"
-                    value={foodCategory}
-                    onChange={(e) => setFoodCategory(e.target.value)}
-                    className="h-9"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label htmlFor="preset-kcal">kcal per 100g</Label>
-                  <Input
-                    id="preset-kcal"
-                    type="number"
-                    min={0}
-                    max={1000}
-                    required
-                    value={foodKcal}
-                    onChange={(e) =>
-                      setFoodKcal(Math.max(0, Number(e.target.value) || 0))
-                    }
-                    className="h-9 font-mono"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="preset-style">Default Style</Label>
-                  <Select
-                    value={foodStyle}
-                    onValueChange={(v) => setFoodStyle(v as CookingStyle)}
-                  >
-                    <SelectTrigger id="preset-style" className="h-9 w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(Object.keys(COOKING_STYLE_META) as CookingStyle[]).map(
-                        (s) => (
-                          <SelectItem key={s} value={s}>
-                            {COOKING_STYLE_META[s].label}
-                          </SelectItem>
-                        )
-                      )}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <Button
-                type="submit"
-                size="sm"
-                disabled={isAddingFood}
-                className="w-full"
-              >
-                {isAddingFood ? "Saving preset..." : "Save Food Preset"}
-              </Button>
-            </form>
-
-            <div className="max-h-56 space-y-1.5 overflow-y-auto rounded-lg border border-border/60 p-2.5">
+          <CardContent>
+            <div className="max-h-72 space-y-1.5 overflow-y-auto rounded-lg border border-border/60 p-2.5">
               {(foodsData?.foods ?? []).map((food) => (
                 <div
                   key={food.id}
@@ -710,6 +651,59 @@ export function UserProfileView() {
           </form>
         </Card>
       </div>
+
+      {user && user.role !== "ADMIN" && (
+        <>
+          <Card className="border-border/70 bg-card shadow-xs">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Share2 className="size-4 text-primary" aria-hidden="true" />
+                Share Public Profile
+              </CardTitle>
+              <CardDescription>
+                Anyone with your link can view your streaks, milestone badges, and fitness summary.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-wrap items-center justify-between gap-3">
+              {user.username ? (
+                <>
+                  <code className="rounded-lg border border-border/70 bg-muted/40 px-3 py-1.5 font-mono text-xs text-foreground">
+                    /u/{user.username}
+                  </code>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5"
+                      onClick={() => {
+                        const url = `${window.location.origin}/u/${encodeURIComponent(user.username!)}`;
+                        void navigator.clipboard?.writeText(url);
+                        toast.success("Public profile link copied!");
+                      }}
+                    >
+                      <Copy className="size-3.5" aria-hidden="true" />
+                      Copy Link
+                    </Button>
+                    <Button asChild size="sm" className="gap-1.5">
+                      <Link href={`/u/${encodeURIComponent(user.username)}`}>
+                        <ExternalLink className="size-3.5" aria-hidden="true" />
+                        View Public Profile
+                      </Link>
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Set a unique username above and save your profile to enable your shareable link.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          <BadgesPanel badges={user.badges} />
+        </>
+      )}
     </div>
   );
 }

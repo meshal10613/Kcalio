@@ -47,7 +47,7 @@ export function createAuthGuards(cache: CacheService, prisma: PrismaClient) {
       cache.getString(cacheKeys.revokedBefore(payload.sub)),
       prisma.user.findUnique({
         where: { id: payload.sub },
-        select: { status: true, role: true },
+        select: { status: true, role: true, revokedBefore: true },
       }),
     ]);
 
@@ -64,6 +64,10 @@ export function createAuthGuards(cache: CacheService, prisma: PrismaClient) {
 
     if (!user) {
       throw new UnauthorizedError("Unauthorized");
+    }
+
+    if (user.revokedBefore && payload.iatMs <= user.revokedBefore.getTime()) {
+      throw new UnauthorizedError("Session invalidated after credential or status change.");
     }
 
     if (user.status === "BLOCKED") {

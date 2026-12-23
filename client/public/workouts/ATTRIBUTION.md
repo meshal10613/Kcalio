@@ -1,0 +1,55 @@
+﻿# Workout Media Attribution
+
+- **Source**: https://github.com/namnq/workout-free-videos
+- **Pinned Tag**: `v2.2.0`
+- **Commit**: `40ec65fc6587397f1b026e14319780ff7424eb58`
+- **License**: CC0 1.0 Universal (Public Domain; clips are AI-generated)
+- **Processing**: Original 1280x720 H.264 MP4 remuxed with `-c copy -movflags +faststart` (no re-encode or upscale); `poster.webp` extracted at 0.5s.
+- **Review Note**: Every clip must be reviewed by a person for correct form before production release.
+
+## Files
+
+- `home/90-90-hip-crossover/poster.webp`
+- `home/90-90-hip-crossover/video.mp4`
+- `home/alternating-lateral-lunge-with-overhead-reach/poster.webp`
+- `home/alternating-lateral-lunge-with-overhead-reach/video.mp4`
+- `home/bodyweight-glute-bridge/poster.webp`
+- `home/bodyweight-glute-bridge/video.mp4`
+- `home/bodyweight-jump-squat/poster.webp`
+- `home/bodyweight-jump-squat/video.mp4`
+- `home/bodyweight-standing-calf-raise/poster.webp`
+- `home/bodyweight-standing-calf-raise/video.mp4`
+- `home/cradle-walk/poster.webp`
+- `home/cradle-walk/video.mp4`
+- `home/cradle-walk-to-forward-lunge/poster.webp`
+- `home/cradle-walk-to-forward-lunge/video.mp4`
+- `home/curtsy-lunge/poster.webp`
+- `home/curtsy-lunge/video.mp4`
+- `home/dead-bug/poster.webp`
+- `home/dead-bug/video.mp4`
+- `home/deep-squat-prying/poster.webp`
+- `home/deep-squat-prying/video.mp4`
+- `home/fire-hydrant-circles/poster.webp`
+- `home/fire-hydrant-circles/video.mp4`
+- `home/glute-kick-back/poster.webp`
+- `home/glute-kick-back/video.mp4`
+- `home/kneeling-posterior-hip-capsule-mobilization/poster.webp`
+- `home/kneeling-posterior-hip-capsule-mobilization/video.mp4`
+- `home/lying-floor-leg-raise/poster.webp`
+- `home/lying-floor-leg-raise/video.mp4`
+- `home/nordic-hamstring-curl/poster.webp`
+- `home/nordic-hamstring-curl/video.mp4`
+- `home/push-up/poster.webp`
+- `home/push-up/video.mp4`
+- `home/quadruped-extension-rotation/poster.webp`
+- `home/quadruped-extension-rotation/video.mp4`
+- `home/rocking-frog-stretch/poster.webp`
+- `home/rocking-frog-stretch/video.mp4`
+- `home/rollover-into-v-sits/poster.webp`
+- `home/rollover-into-v-sits/video.mp4`
+- `home/side-plank-with-hip-dip/poster.webp`
+- `home/side-plank-with-hip-dip/video.mp4`
+- `home/sit-up/poster.webp`
+- `home/sit-up/video.mp4`
+- `home/superman/poster.webp`
+- `home/superman/video.mp4`

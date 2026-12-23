@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isValidCalendarDate } from "../../lib/nutrition";
-import { mealPeriodSchema } from "../meals/meals.validation";
+import { mealPeriodSchema, mealSlotDefinitionSchema } from "../meals/meals.validation";
 
 export const dashboardStatsQuerySchema = z.object({
   date: z
@@ -19,12 +19,23 @@ export const periodStackedSegmentSchema = z.object({
 
 export const stackedMealPeriodRowSchema = z
   .object({
-    period: mealPeriodSchema,
+    slot: mealPeriodSchema,
     label: z.string(),
+    timeRange: z.string(),
+    color: z.string(),
     totalKcal: z.number(),
     segments: z.array(periodStackedSegmentSchema),
   })
   .catchall(z.union([z.string(), z.number(), z.array(periodStackedSegmentSchema)]));
+
+export const slotSubtotalItemSchema = z.object({
+  key: mealPeriodSchema,
+  label: z.string(),
+  timeRange: z.string(),
+  color: z.string(),
+  totalKcal: z.number(),
+  mealCount: z.number().int(),
+});
 
 export const categoryBreakdownItemSchema = z.object({
   category: z.string(),
@@ -40,11 +51,7 @@ export const dailyTrendPointSchema = z.object({
   totalKcal: z.number(),
   burnedKcal: z.number(),
   goal: z.number(),
-  morning: z.number(),
-  midday: z.number(),
-  afternoon: z.number(),
-  evening: z.number(),
-  snack: z.number(),
+  slotTotals: z.record(z.string(), z.number()),
 });
 
 export const dashboardStatsResponseSchema = z.object({
@@ -60,18 +67,13 @@ export const dashboardStatsResponseSchema = z.object({
   previousDayTotalKcal: z.number(),
   remainingKcal: z.number(),
   percentOfGoal: z.number(),
-  subtotals: z.object({
-    MORNING: z.number(),
-    MIDDAY: z.number(),
-    AFTERNOON: z.number(),
-    EVENING: z.number(),
-    SNACK: z.number(),
-    afternoonAndSnacks: z.number(),
-  }),
+  slots: z.array(mealSlotDefinitionSchema),
+  slotSubtotals: z.array(slotSubtotalItemSchema),
   macrosEstimate: z.object({
     proteinGrams: z.number(),
     carbsGrams: z.number(),
     fatGrams: z.number(),
+    estimated: z.boolean().optional(),
   }),
   stackedPeriods: z.object({
     rows: z.array(stackedMealPeriodRowSchema),

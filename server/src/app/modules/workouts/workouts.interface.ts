@@ -1,8 +1,12 @@
 import type { z } from "zod";
 import type {
   addSplitRoutineBodySchema,
+  catalogExerciseDtoSchema,
+  catalogQuerySchema,
+  createCatalogExerciseBodySchema,
   createWorkoutExerciseBodySchema,
   createWorkoutLogBodySchema,
+  updateCatalogExerciseBodySchema,
   updateWorkoutLogBodySchema,
   workoutDailyResponseSchema,
   workoutExerciseDtoSchema,
@@ -11,6 +15,14 @@ import type {
   workoutsQuerySchema,
 } from "./workouts.validation";
 
+export type CatalogQuery = z.infer<typeof catalogQuerySchema>;
+export type CatalogExerciseDTO = z.infer<typeof catalogExerciseDtoSchema>;
+export type CreateCatalogExerciseBody = z.infer<
+  typeof createCatalogExerciseBodySchema
+>;
+export type UpdateCatalogExerciseBody = z.infer<
+  typeof updateCatalogExerciseBodySchema
+>;
 export type WorkoutsQuery = z.infer<typeof workoutsQuerySchema>;
 export type CreateWorkoutExerciseBody = z.infer<
   typeof createWorkoutExerciseBodySchema

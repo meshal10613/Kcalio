@@ -142,7 +142,7 @@ export function LoginView() {
 
   return (
     <>
-      <Card className="border-border/70 bg-card/95 shadow-lg backdrop-blur-xs">
+      <Card className="rounded-3xl border-border/70 bg-card shadow-sm">
         <CardHeader className="space-y-1.5">
           <CardTitle className="text-2xl font-bold tracking-tight">
             Sign in to your dashboard

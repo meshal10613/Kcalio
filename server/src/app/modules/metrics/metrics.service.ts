@@ -1,6 +1,12 @@
-import { cacheKeys, type CacheService } from "../../lib/cache";
-import { NotFoundError } from "../../lib/errors";
 import {
+  bumpCacheVersion,
+  cacheKeys,
+  getCacheVersion,
+  type CacheService,
+} from "../../lib/cache";
+import { BadRequestError, NotFoundError } from "../../lib/errors";
+import {
+  DEFAULT_TIMEZONE,
   calculateAge,
   calculateBmi,
   calculateBmr,
@@ -47,10 +53,13 @@ function toBodyMetricLogDTO(row: {
   };
 }
 
-function getStartDateForRange(range: "7d" | "30d" | "90d" | "all"): Date | null {
+function getStartDateForRange(
+  range: "7d" | "30d" | "90d" | "all",
+  timeZone: string = DEFAULT_TIMEZONE
+): Date | null {
   if (range === "all") return null;
   const days = range === "7d" ? 6 : range === "30d" ? 29 : 89;
-  const today = parseCalendarDate(getTodayDateKey());
+  const today = parseCalendarDate(getTodayDateKey(timeZone));
   const d = new Date(today.getTime() - days * 86_400_000);
   return new Date(
     Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 0, 0, 0, 0)
@@ -67,13 +76,21 @@ export class MetricsService {
     userId: string,
     range: "7d" | "30d" | "90d" | "all" = "30d"
   ): Promise<BodyMetricsHistoryResponse> {
-    const cacheKey = cacheKeys.bodyMetrics(userId, range);
+    const version = await getCacheVersion(
+      this.cache,
+      cacheKeys.bodyMetricsVersion(userId)
+    );
+    const cacheKey = cacheKeys.bodyMetrics(userId, range, version);
     const cached = await this.cache.get<BodyMetricsHistoryResponse>(cacheKey);
     if (cached) {
       return cached;
     }
 
-    const startDate = getStartDateForRange(range);
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { timezone: true },
+    });
+    const startDate = getStartDateForRange(range, user?.timezone ?? DEFAULT_TIMEZONE);
     const rows = await this.prisma.bodyMetricLog.findMany({
       where: {
         userId,
@@ -125,11 +142,17 @@ export class MetricsService {
       select: {
         dateOfBirth: true,
         gender: true,
+        timezone: true,
       },
     });
 
+    const todayKey = getTodayDateKey(user?.timezone ?? DEFAULT_TIMEZONE);
+    if (input.date > todayKey) {
+      throw new BadRequestError("Date cannot be in the future.");
+    }
+
     const dateUtc = parseCalendarDate(input.date);
-    const age = calculateAge(user?.dateOfBirth);
+    const age = calculateAge(user?.dateOfBirth, dateUtc);
     const bmi = calculateBmi(input.weight, input.height) ?? 0;
     const bmr = calculateBmr({
       weightKg: input.weight,
@@ -181,9 +204,9 @@ export class MetricsService {
     }
 
     await Promise.all([
-      this.cache.delByPrefix(cacheKeys.bodyMetricsPrefix(userId)),
+      bumpCacheVersion(this.cache, cacheKeys.bodyMetricsVersion(userId)),
       this.cache.del(cacheKeys.userProfile(userId)),
-      this.cache.delByPrefix(cacheKeys.dashboardStatsPrefix(userId)),
+      bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId)),
     ]);
 
     return toBodyMetricLogDTO(metric);
@@ -200,7 +223,26 @@ export class MetricsService {
     }
 
     await this.prisma.bodyMetricLog.delete({ where: { id: existing.id } });
-    await this.cache.delByPrefix(cacheKeys.bodyMetricsPrefix(userId));
+
+    const newestRemaining = await this.prisma.bodyMetricLog.findFirst({
+      where: { userId },
+      orderBy: [{ date: "desc" }],
+      select: { weight: true, height: true },
+    });
+
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        weight: newestRemaining?.weight ?? null,
+        height: newestRemaining?.height ?? null,
+      },
+    });
+
+    await Promise.all([
+      bumpCacheVersion(this.cache, cacheKeys.bodyMetricsVersion(userId)),
+      this.cache.del(cacheKeys.userProfile(userId)),
+      bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId)),
+    ]);
 
     return { deleted: true, id: existing.id };
   }

@@ -24,10 +24,11 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
+      NODE_ENV: production
       DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:postgres@host.docker.internal:5432/calorie_dashboard_dev?schema=public}
       SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:-Kcalio Admin}
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@kcalio.local}
-      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-KcalioAdmin@2026}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?SEED_ADMIN_PASSWORD must be set}
     restart: "no"
 
   server:
@@ -46,6 +47,8 @@ services:
         condition: service_completed_successfully
     ports:
       - "${SERVER_PORT:-4000}:4000"
+    volumes:
+      - uploads_data:/app/uploads
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
@@ -56,7 +59,14 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:postgres@host.docker.internal:5432/calorie_dashboard_dev?schema=public}
       REDIS_URL: redis://redis:6379
-      JWT_SECRET: ${JWT_SECRET:-replace-with-32-char-jwt-secret-prod}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1,::1,::ffff:127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      UPLOAD_DIR: /app/uploads
+      IMAGE_PUBLIC_BASE_URL: ${IMAGE_PUBLIC_BASE_URL:-http://localhost:4000/uploads}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:?VAPID_PUBLIC_KEY must be set}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:?VAPID_PRIVATE_KEY must be set}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:?VAPID_SUBJECT must be set}
       ACCESS_TOKEN_EXPIRES_IN: ${ACCESS_TOKEN_EXPIRES_IN:-1h}
       REFRESH_TOKEN_EXPIRES_IN: ${REFRESH_TOKEN_EXPIRES_IN:-30d}
       COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
@@ -119,3 +129,4 @@ services:
 
 volumes:
   redis_data:
+  uploads_data:

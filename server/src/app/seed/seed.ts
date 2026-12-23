@@ -1,4 +1,7 @@
 import "dotenv/config";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import bcrypt from "bcryptjs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
@@ -17,16 +20,8 @@ import {
   calculateBmr,
   calculateWorkoutCalories,
 } from "../lib/nutrition";
+import { fetchWorkoutCatalogFromGithub } from "../lib/workout-github";
 import { DEFAULT_STARTER_EXERCISES } from "../modules/workouts/workouts.constant";
-
-const connectionString = process.env.DATABASE_URL;
-if (!connectionString) {
-  throw new Error("DATABASE_URL is not set in environment");
-}
-
-const pool = new Pool({ connectionString });
-const adapter = new PrismaPg(pool);
-const prisma = new PrismaClient({ adapter });
 
 const BANGLADESHI_FOOD_PRESETS: Array<{
   name: string;
@@ -181,61 +176,107 @@ function startOfUtcDay(daysOffset = 0): Date {
   );
 }
 
-async function main() {
-  const adminName = process.env.SEED_ADMIN_NAME?.trim() || "Kcalio Admin";
-  const adminEmail =
-    process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase() || "admin@kcalio.local";
-  const adminDefaultPassword =
-    process.env.SEED_ADMIN_PASSWORD || "KcalioAdmin@2026";
-  const adminHashedPassword = await bcrypt.hash(adminDefaultPassword, 12);
+export interface SeedAdminOptions {
+  name?: string;
+  email?: string;
+  password?: string;
+  nodeEnv?: string;
+}
 
-  const admin = await prisma.user.upsert({
+export async function seedAdminUser(
+  db: PrismaClient,
+  options: SeedAdminOptions = {}
+) {
+  const nodeEnv = options.nodeEnv ?? process.env.NODE_ENV ?? "development";
+  const adminName =
+    options.name?.trim() ||
+    process.env.SEED_ADMIN_NAME?.trim() ||
+    "Kcalio Admin";
+  const adminEmail =
+    options.email?.trim().toLowerCase() ||
+    process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase() ||
+    "admin@kcalio.local";
+  const rawPassword = (
+    options.password ??
+    process.env.SEED_ADMIN_PASSWORD ??
+    ""
+  ).trim();
+
+  if (nodeEnv === "production") {
+    if (!rawPassword || rawPassword === "KcalioAdmin@2026" || rawPassword.length < 8) {
+      throw new Error(
+        "SEED_ADMIN_PASSWORD must be set to a strong non-default password (at least 8 characters) in production."
+      );
+    }
+  }
+
+  const adminInitialPassword = rawPassword || "KcalioAdmin@2026";
+  const adminHashedPassword = await bcrypt.hash(adminInitialPassword, 12);
+
+  const admin = await db.user.upsert({
     where: { email: adminEmail },
     update: {
       name: adminName,
+      username: "Kcalio",
       status: UserStatus.ACTIVE,
       role: Role.ADMIN,
+      isProfilePublic: false,
+      avatar: null,
     },
     create: {
       name: adminName,
+      username: "Kcalio",
       email: adminEmail,
       role: Role.ADMIN,
       status: UserStatus.ACTIVE,
+      isProfilePublic: false,
       phoneNumber: "+8801700000000",
       dateOfBirth: new Date(Date.UTC(1998, 4, 15, 12, 0, 0)),
       height: 172,
       weight: 68,
       gender: Gender.MAN,
-      avatar: "man-08",
+      avatar: null,
       dailyCalorieGoal: 2200,
       account: {
         create: {
           password: adminHashedPassword,
-          mustChangePassword: false,
+          mustChangePassword: true,
         },
       },
     },
   });
 
-  await prisma.account.upsert({
+  await db.account.upsert({
     where: { userId: admin.id },
-    update: process.env.SEED_ADMIN_PASSWORD
-      ? { password: adminHashedPassword, mustChangePassword: false }
-      : {},
+    update: {},
     create: {
       userId: admin.id,
       password: adminHashedPassword,
-      mustChangePassword: false,
+      mustChangePassword: true,
     },
   });
 
+  return admin;
+}
+
+async function main() {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error("DATABASE_URL is not set in environment");
+  }
+
+  const pool = new Pool({ connectionString });
+  const adapter = new PrismaPg(pool);
+  const prisma = new PrismaClient({ adapter });
+
+  try {
+    const admin = await seedAdminUser(prisma);
+
   for (const item of BANGLADESHI_FOOD_PRESETS) {
+    const normalizedName = item.name.trim().toLowerCase();
     await prisma.foodItem.upsert({
       where: {
-        userId_name: {
-          userId: admin.id,
-          name: item.name,
-        },
+        normalizedName,
       },
       update: {
         category: item.category,
@@ -246,7 +287,9 @@ async function main() {
         defaultCookingStyle: item.defaultCookingStyle,
       },
       create: {
-        userId: admin.id,
+        createdById: admin.id,
+        normalizedName,
+        isActive: true,
         ...item,
       },
     });
@@ -261,7 +304,7 @@ async function main() {
     const sampleMeals = [
       {
         date: today,
-        period: MealPeriod.MORNING,
+        period: MealPeriod.BREAKFAST,
         foodName: "Lal Ruti (Whole Wheat Roti)",
         category: "Grains & Rice",
         grams: 120,
@@ -272,7 +315,7 @@ async function main() {
       },
       {
         date: today,
-        period: MealPeriod.MORNING,
+        period: MealPeriod.BREAKFAST,
         foodName: "Dim Bhaji / Omelette",
         category: "Fish & Protein",
         grams: 68,
@@ -283,7 +326,7 @@ async function main() {
       },
       {
         date: today,
-        period: MealPeriod.MORNING,
+        period: MealPeriod.BREAKFAST,
         foodName: "Dudh Cha (Milk Tea)",
         category: "Beverages & Drinks",
         grams: 100,
@@ -294,7 +337,7 @@ async function main() {
       },
       {
         date: today,
-        period: MealPeriod.MIDDAY,
+        period: MealPeriod.LUNCH,
         foodName: "Cooked White Rice",
         category: "Grains & Rice",
         grams: 250,
@@ -305,7 +348,7 @@ async function main() {
       },
       {
         date: today,
-        period: MealPeriod.MIDDAY,
+        period: MealPeriod.LUNCH,
         foodName: "Mach Curry (Rui)",
         category: "Fish & Protein",
         grams: 150,
@@ -316,7 +359,7 @@ async function main() {
       },
       {
         date: today,
-        period: MealPeriod.MIDDAY,
+        period: MealPeriod.LUNCH,
         foodName: "Kola Torkari",
         category: "Vegetables & Torkari",
         grams: 158,
@@ -327,7 +370,7 @@ async function main() {
       },
       {
         date: today,
-        period: MealPeriod.AFTERNOON,
+        period: MealPeriod.AFTERNOON_SNACK,
         foodName: "Guava (Peyara)",
         category: "Fruits & Snacks",
         grams: 100,
@@ -338,7 +381,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-1),
-        period: MealPeriod.MORNING,
+        period: MealPeriod.BREAKFAST,
         foodName: "Home-Cooked Paratha",
         category: "Grains & Rice",
         grams: 140,
@@ -348,7 +391,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-1),
-        period: MealPeriod.MIDDAY,
+        period: MealPeriod.LUNCH,
         foodName: "Cooked White Rice",
         category: "Grains & Rice",
         grams: 260,
@@ -358,7 +401,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-1),
-        period: MealPeriod.MIDDAY,
+        period: MealPeriod.LUNCH,
         foodName: "Ilish Bhuna",
         category: "Fish & Protein",
         grams: 150,
@@ -368,7 +411,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-1),
-        period: MealPeriod.EVENING,
+        period: MealPeriod.DINNER,
         foodName: "Masoor Dal",
         category: "Dal & Legumes",
         grams: 180,
@@ -378,7 +421,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-2),
-        period: MealPeriod.MORNING,
+        period: MealPeriod.BREAKFAST,
         foodName: "Lal Ruti (Whole Wheat Roti)",
         category: "Grains & Rice",
         grams: 150,
@@ -388,7 +431,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-2),
-        period: MealPeriod.MIDDAY,
+        period: MealPeriod.LUNCH,
         foodName: "Cooked White Rice",
         category: "Grains & Rice",
         grams: 240,
@@ -398,7 +441,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-2),
-        period: MealPeriod.MIDDAY,
+        period: MealPeriod.LUNCH,
         foodName: "Murgir Mangsho (Chicken Curry)",
         category: "Fish & Protein",
         grams: 200,
@@ -408,7 +451,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-2),
-        period: MealPeriod.EVENING,
+        period: MealPeriod.DINNER,
         foodName: "Cooked White Rice",
         category: "Grains & Rice",
         grams: 200,
@@ -418,7 +461,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-2),
-        period: MealPeriod.EVENING,
+        period: MealPeriod.DINNER,
         foodName: "Aloo Bhorta",
         category: "Vegetables & Torkari",
         grams: 150,
@@ -428,7 +471,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-3),
-        period: MealPeriod.MORNING,
+        period: MealPeriod.BREAKFAST,
         foodName: "Lal Ruti (Whole Wheat Roti)",
         category: "Grains & Rice",
         grams: 140,
@@ -438,7 +481,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-3),
-        period: MealPeriod.MIDDAY,
+        period: MealPeriod.LUNCH,
         foodName: "Cooked White Rice",
         category: "Grains & Rice",
         grams: 280,
@@ -448,7 +491,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-3),
-        period: MealPeriod.MIDDAY,
+        period: MealPeriod.LUNCH,
         foodName: "Mach Curry (Rui)",
         category: "Fish & Protein",
         grams: 200,
@@ -458,7 +501,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-3),
-        period: MealPeriod.AFTERNOON,
+        period: MealPeriod.AFTERNOON_SNACK,
         foodName: "Muri & Chanachur",
         category: "Fruits & Snacks",
         grams: 75,
@@ -468,7 +511,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-3),
-        period: MealPeriod.EVENING,
+        period: MealPeriod.DINNER,
         foodName: "Shak Bhaji (Spinach Stir-Fry)",
         category: "Vegetables & Torkari",
         grams: 220,
@@ -478,7 +521,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-4),
-        period: MealPeriod.MORNING,
+        period: MealPeriod.BREAKFAST,
         foodName: "Dim Bhaji / Omelette",
         category: "Fish & Protein",
         grams: 120,
@@ -488,7 +531,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-4),
-        period: MealPeriod.MORNING,
+        period: MealPeriod.BREAKFAST,
         foodName: "Home-Cooked Paratha",
         category: "Grains & Rice",
         grams: 110,
@@ -498,7 +541,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-4),
-        period: MealPeriod.MIDDAY,
+        period: MealPeriod.LUNCH,
         foodName: "Cooked White Rice",
         category: "Grains & Rice",
         grams: 270,
@@ -508,7 +551,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-4),
-        period: MealPeriod.MIDDAY,
+        period: MealPeriod.LUNCH,
         foodName: "Murgir Mangsho (Chicken Curry)",
         category: "Fish & Protein",
         grams: 240,
@@ -518,7 +561,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-4),
-        period: MealPeriod.EVENING,
+        period: MealPeriod.DINNER,
         foodName: "Begun Bhorta",
         category: "Vegetables & Torkari",
         grams: 160,
@@ -528,7 +571,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-5),
-        period: MealPeriod.MORNING,
+        period: MealPeriod.BREAKFAST,
         foodName: "Lal Ruti (Whole Wheat Roti)",
         category: "Grains & Rice",
         grams: 130,
@@ -538,7 +581,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-5),
-        period: MealPeriod.MIDDAY,
+        period: MealPeriod.LUNCH,
         foodName: "Cooked White Rice",
         category: "Grains & Rice",
         grams: 250,
@@ -548,7 +591,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-5),
-        period: MealPeriod.MIDDAY,
+        period: MealPeriod.LUNCH,
         foodName: "Masoor Dal",
         category: "Dal & Legumes",
         grams: 220,
@@ -558,7 +601,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-5),
-        period: MealPeriod.EVENING,
+        period: MealPeriod.DINNER,
         foodName: "Mach Curry (Rui)",
         category: "Fish & Protein",
         grams: 180,
@@ -568,7 +611,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-6),
-        period: MealPeriod.MORNING,
+        period: MealPeriod.BREAKFAST,
         foodName: "Lal Ruti (Whole Wheat Roti)",
         category: "Grains & Rice",
         grams: 140,
@@ -578,7 +621,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-6),
-        period: MealPeriod.MIDDAY,
+        period: MealPeriod.LUNCH,
         foodName: "Cooked White Rice",
         category: "Grains & Rice",
         grams: 260,
@@ -588,7 +631,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-6),
-        period: MealPeriod.MIDDAY,
+        period: MealPeriod.LUNCH,
         foodName: "Murgir Mangsho (Chicken Curry)",
         category: "Fish & Protein",
         grams: 210,
@@ -598,7 +641,7 @@ async function main() {
       },
       {
         date: startOfUtcDay(-6),
-        period: MealPeriod.SNACK,
+        period: MealPeriod.SUPPER,
         foodName: "Guava (Peyara)",
         category: "Fruits & Snacks",
         grams: 150,
@@ -641,6 +684,124 @@ async function main() {
         defaultReps: ex.defaultReps,
         kcalPerSet: ex.kcalPerSet,
         animationKey: ex.animationKey,
+      },
+    });
+  }
+
+  // Seed shared Exercise catalog directly from GitHub repo (linked raw URLs, no local downloads)
+  let githubSyncedCount = 0;
+  try {
+    const githubExercises = await fetchWorkoutCatalogFromGithub();
+    for (const item of githubExercises) {
+      await prisma.exercise.upsert({
+        where: { slug: item.slug },
+        update: {
+          name: item.name,
+          environment: item.environment,
+          split: item.split,
+          muscles: item.muscles,
+          equipment: item.equipment,
+          level: item.level,
+          measureType: item.measureType,
+          defaultSets: item.defaultSets,
+          defaultReps: item.defaultReps,
+          defaultDurationSeconds: item.defaultDurationSeconds,
+          kcalPerSet: item.kcalPerSet,
+          cues: item.cues,
+          animationKey: item.animationKey,
+          videoPath: item.videoPath,
+          posterPath: item.posterPath,
+          isActive: true,
+        },
+        create: {
+          ...item,
+          isActive: true,
+        },
+      });
+      githubSyncedCount += 1;
+    }
+    console.log(`Synced ${githubSyncedCount} categorized exercises from GitHub.`);
+  } catch (err) {
+    console.warn(
+      "Could not reach GitHub workout catalog; falling back to local manifest:",
+      err instanceof Error ? err.message : String(err)
+    );
+    const homeExercisesPath = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      "home-exercises.v2.2.0.json"
+    );
+    if (fs.existsSync(homeExercisesPath)) {
+      const homeItems = JSON.parse(
+        fs.readFileSync(homeExercisesPath, "utf8").replace(/^\uFEFF/, "")
+      ) as Array<{
+        slug: string;
+        name: string;
+        environment: "HOME" | "GYM";
+        split: WorkoutSplit;
+        muscles: string;
+        equipment: string;
+        level: string;
+        measureType: "REPS" | "SECONDS";
+        defaultSets: number;
+        defaultReps: number;
+        defaultDurationSeconds: number | null;
+        kcalPerSet: number;
+        cues: string[];
+        animationKey: string;
+        videoPath: string;
+        posterPath: string;
+      }>;
+
+      for (const item of homeItems) {
+        await prisma.exercise.upsert({
+          where: { slug: item.slug },
+          update: { ...item, isActive: true },
+          create: { ...item, isActive: true },
+        });
+      }
+    }
+  }
+
+  // Seed SVG-fallback HOME & GYM starter exercises into shared catalog
+  for (const ex of DEFAULT_STARTER_EXERCISES) {
+    const slug = ex.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    await prisma.exercise.upsert({
+      where: { slug },
+      update: {
+        environment: ex.environment,
+        split: ex.split as WorkoutSplit,
+        muscles: ex.targetMuscle,
+        equipment: ex.environment === "GYM" ? "dumbbell/barbell" : "bodyweight",
+        measureType: "measureType" in ex ? ex.measureType : "REPS",
+        defaultSets: ex.defaultSets,
+        defaultReps: ex.defaultReps,
+        defaultDurationSeconds:
+          "defaultDurationSeconds" in ex ? ex.defaultDurationSeconds : null,
+        kcalPerSet: ex.kcalPerSet,
+        animationKey: ex.animationKey,
+      },
+      create: {
+        slug,
+        name: ex.name,
+        environment: ex.environment,
+        split: ex.split as WorkoutSplit,
+        muscles: ex.targetMuscle,
+        equipment: ex.environment === "GYM" ? "dumbbell/barbell" : "bodyweight",
+        level: "beginner",
+        measureType: "measureType" in ex ? ex.measureType : "REPS",
+        defaultSets: ex.defaultSets,
+        defaultReps: ex.defaultReps,
+        defaultDurationSeconds:
+          "defaultDurationSeconds" in ex ? ex.defaultDurationSeconds : null,
+        kcalPerSet: ex.kcalPerSet,
+        cues: [],
+        animationKey: ex.animationKey,
+        videoPath: null,
+        posterPath: null,
+        isActive: true,
       },
     });
   }
@@ -755,17 +916,22 @@ async function main() {
     });
   }
 
-  console.log(
-    `Seeded admin (${admin.email}) and ${BANGLADESHI_FOOD_PRESETS.length} Bangladeshi food presets.`
-  );
-}
-
-main()
-  .catch((err) => {
-    console.error("Seed failed:", err);
-    process.exit(1);
-  })
-  .finally(async () => {
+    console.log(
+      `Seeded admin (${admin.email}) and ${BANGLADESHI_FOOD_PRESETS.length} Bangladeshi food presets.`
+    );
+  } finally {
     await prisma.$disconnect();
     await pool.end();
+  }
+}
+
+const isMainModule =
+  typeof process.argv[1] === "string" &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isMainModule) {
+  main().catch((err) => {
+    console.error("Seed failed:", err);
+    process.exit(1);
   });
+}

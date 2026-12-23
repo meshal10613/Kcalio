@@ -99,19 +99,19 @@ export function DashboardCharts({ stats, isLoading }: DashboardChartsProps) {
         <Card className="border-border/70 lg:col-span-7">
           <CardContent className="p-5">
             <Skeleton className="h-5 w-48" />
-            <Skeleton className="mt-4 h-[260px] w-full rounded-xl" />
+            <Skeleton className="mt-4 h-65 w-full rounded-xl" />
           </CardContent>
         </Card>
         <Card className="border-border/70 lg:col-span-5">
           <CardContent className="p-5">
             <Skeleton className="h-5 w-44" />
-            <Skeleton className="mt-4 h-[260px] w-full rounded-xl" />
+            <Skeleton className="mt-4 h-65 w-full rounded-xl" />
           </CardContent>
         </Card>
         <Card className="border-border/70 lg:col-span-12">
           <CardContent className="p-5">
             <Skeleton className="h-5 w-52" />
-            <Skeleton className="mt-4 h-[250px] w-full rounded-xl" />
+            <Skeleton className="mt-4 h-65 w-full rounded-xl" />
           </CardContent>
         </Card>
       </section>
@@ -142,19 +142,19 @@ export function DashboardCharts({ stats, isLoading }: DashboardChartsProps) {
                 Meal Period Breakdown by Food
               </CardTitle>
               <CardDescription>
-                Stacked calories across Morning, Midday, Afternoon, Evening &amp; Snacks
+                Stacked calories across all eight 3-hour daily slots
               </CardDescription>
             </div>
           </div>
         </CardHeader>
         <CardContent>
           {foodKeys.length === 0 ? (
-            <div className="flex h-[260px] items-center justify-center rounded-xl border border-dashed border-border text-sm text-muted-foreground">
+            <div className="flex h-65 items-center justify-center rounded-xl border border-dashed border-border text-sm text-muted-foreground">
               Log meals for this date to visualize your meal-period stack.
             </div>
           ) : (
             <div className="space-y-3">
-              <div className="h-[245px] w-full">
+              <div className="h-61.25 w-full">
                 <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <BarChart
                     data={stackedRows}
@@ -241,12 +241,12 @@ export function DashboardCharts({ stats, isLoading }: DashboardChartsProps) {
         </CardHeader>
         <CardContent>
           {categories.length === 0 ? (
-            <div className="flex h-[260px] items-center justify-center rounded-xl border border-dashed border-border text-sm text-muted-foreground">
+            <div className="flex h-65 items-center justify-center rounded-xl border border-dashed border-border text-sm text-muted-foreground">
               No category breakdown available for this day yet.
             </div>
           ) : (
             <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-2">
-              <div className="relative h-[220px] w-full">
+              <div className="relative h-55 w-full">
                 <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <PieChart>
                     <Pie
@@ -327,7 +327,7 @@ export function DashboardCharts({ stats, isLoading }: DashboardChartsProps) {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="h-[250px] w-full">
+          <div className="h-62.5 w-full">
             <ResponsiveContainer width="100%" height="100%" minWidth={0}>
               <AreaChart
                 data={weeklyTrend}

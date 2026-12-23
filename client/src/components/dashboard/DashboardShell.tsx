@@ -16,6 +16,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AuthThemeToggler } from "@/components/AuthThemeToggler";
+import {
+  NotificationsBell,
+  unsubscribeCurrentPushDevice,
+} from "@/components/dashboard/NotificationsBell";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,6 +34,7 @@ import { APP_NAME } from "@/lib/env";
 import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/store";
 import { useLogoutMutation } from "@/store/api/authApi";
+import { useDeletePushSubscriptionMutation } from "@/store/api/notificationsApi";
 
 const NAV_ITEMS = [
   {
@@ -61,21 +66,32 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [logout, { isLoading: isLoggingOut }] = useLogoutMutation();
+  const [deletePushSubscription] = useDeletePushSubscriptionMutation();
   const appName = APP_NAME;
   const navItems =
     user?.role === "ADMIN"
       ? [
-          ...NAV_ITEMS,
+          {
+            href: "/dashboard",
+            label: "System Monitor",
+            icon: LayoutDashboard,
+          },
           {
             href: "/dashboard/admin",
-            label: "User Management",
+            label: "Admin Controls",
             icon: ShieldCheck,
+          },
+          {
+            href: "/dashboard/profile",
+            label: "Admin Profile",
+            icon: UserCircle,
           },
         ]
       : NAV_ITEMS;
 
   async function handleLogout() {
     try {
+      await unsubscribeCurrentPushDevice(deletePushSubscription);
       await logout().unwrap();
       toast.success("Signed out safely.");
     } finally {
@@ -85,75 +101,13 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-screen flex-col bg-background">
       <a
         href="#dashboard-main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-primary-foreground"
       >
         Skip to dashboard content
       </a>
-
-      {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar lg:flex">
-        <div className="flex h-16 items-center gap-2.5 border-b border-sidebar-border px-5">
-          <div className="flex size-9 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-white shadow-xs">
-            <Image
-              src="/logo/l.webp"
-              alt={`${appName} logo`}
-              width={36}
-              height={36}
-              className="size-full object-contain p-0.5"
-              priority
-            />
-          </div>
-          <div>
-            <p className="text-sm font-bold tracking-tight text-sidebar-foreground">
-              {appName}
-            </p>
-            <p className="text-[11px] text-muted-foreground">
-              Your Calories, Under Control
-            </p>
-          </div>
-        </div>
-
-        <nav aria-label="Primary" className="flex-1 space-y-1 p-3">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active =
-              item.href === "/dashboard"
-                ? pathname === "/dashboard"
-                : pathname.startsWith(item.href);
-
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
-                  active
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-2xs"
-                    : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                )}
-              >
-                <Icon className="size-4" aria-hidden="true" />
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="border-t border-sidebar-border p-3">
-          <div className="rounded-xl border border-border/60 bg-background/60 p-3">
-            <p className="text-xs font-medium text-foreground">
-              Daily Target: {(user?.dailyCalorieGoal ?? 2000).toLocaleString()} kcal
-            </p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
-              Adjust goal &amp; food library anytime in Profile.
-            </p>
-          </div>
-        </div>
-      </aside>
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
@@ -162,10 +116,10 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             className="fixed inset-0 bg-black/40 backdrop-blur-xs"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col border-r border-border bg-sidebar p-4 shadow-xl">
+          <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col border-r border-border bg-card p-4 shadow-xl">
             <div className="flex items-center justify-between pb-4">
               <div className="flex items-center gap-2">
-                <div className="flex size-8 items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-white">
+                <div className="flex size-8 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-white">
                   <Image
                     src="/logo/l.webp"
                     alt={`${appName} logo`}
@@ -201,9 +155,9 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                     href={item.href}
                     onClick={() => setMobileMenuOpen(false)}
                     className={cn(
-                      "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium",
+                      "flex items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium transition-colors",
                       active
-                        ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                        ? "bg-primary text-primary-foreground shadow-xs"
                         : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                     )}
                   >
@@ -213,42 +167,90 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 );
               })}
             </nav>
+
+            {user?.role !== "ADMIN" && (
+              <div className="mt-auto rounded-2xl border border-border/70 bg-muted/30 p-3.5">
+                <p className="text-xs font-semibold text-foreground">
+                  Daily Target: {(user?.dailyCalorieGoal ?? 2000).toLocaleString()} kcal
+                </p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  Adjust your calorie goal &amp; username in Profile.
+                </p>
+              </div>
+            )}
           </aside>
         </div>
       )}
 
-      {/* Main Content Column */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border/70 bg-background/85 px-4 backdrop-blur-md sm:px-6">
-          <div className="flex items-center gap-3">
+      {/* Top Editorial Pill Navigation Header */}
+      <header className="sticky top-0 z-30 border-b border-border/60 bg-background/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex items-center gap-2.5">
             <Button
               type="button"
               variant="outline"
               size="icon-sm"
               aria-label="Open navigation menu"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden"
+              className="rounded-full lg:hidden"
             >
               <Menu className="size-4" aria-hidden="true" />
             </Button>
-            <div className="flex items-center gap-2 lg:hidden">
-              <div className="flex size-6 items-center justify-center overflow-hidden rounded-md border border-border/60 bg-white">
+
+            <Link href="/dashboard" className="flex items-center gap-2.5">
+              <div className="flex size-9 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-white shadow-2xs">
                 <Image
                   src="/logo/l.webp"
                   alt={`${appName} logo`}
-                  width={24}
-                  height={24}
+                  width={36}
+                  height={36}
                   className="size-full object-contain p-0.5"
+                  priority
                 />
               </div>
-              <span className="text-sm font-bold text-foreground">{appName}</span>
-            </div>
-            <span className="hidden text-xs font-medium text-muted-foreground lg:inline">
-              Personal Calorie &amp; Bangladeshi Meal Analytics
-            </span>
+              <div className="hidden sm:block">
+                <p className="text-sm font-bold tracking-tight text-foreground">
+                  {appName}
+                </p>
+                <p className="text-[10px] leading-none text-muted-foreground">
+                  {user?.role === "ADMIN" ? "System Monitor" : "Nutrition & Fitness"}
+                </p>
+              </div>
+            </Link>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <nav
+            aria-label="Primary"
+            className="hidden items-center gap-1 rounded-full border border-border/70 bg-card/90 p-1 shadow-2xs lg:flex"
+          >
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active =
+                item.href === "/dashboard"
+                  ? pathname === "/dashboard"
+                  : pathname.startsWith(item.href);
+
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-medium transition-all",
+                    active
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                  )}
+                >
+                  <Icon className="size-3.5" aria-hidden="true" />
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div className="flex items-center gap-2">
+            <NotificationsBell />
             <AuthThemeToggler />
 
             <DropdownMenu>
@@ -256,22 +258,23 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-9 gap-2 rounded-lg border-border/70 px-2.5"
+                  className="h-9 gap-2 rounded-full border-border/70 bg-card px-2.5 shadow-2xs"
                 >
                   <UserAvatar
                     id={user?.id}
+                    role={user?.role}
                     name={user?.name}
                     gender={user?.gender}
                     avatar={user?.avatar}
                     size="xs"
                     rounded="full"
                   />
-                  <span className="hidden max-w-35 truncate text-xs font-medium sm:inline">
-                    {user?.name || "Account"}
+                  <span className="hidden max-w-32 truncate text-xs font-medium sm:inline">
+                    {user?.username ? `@${user.username}` : user?.name || "Account"}
                   </span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuContent align="end" className="w-56 rounded-2xl">
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col space-y-0.5">
                     <p className="text-sm font-medium leading-none">
@@ -283,22 +286,26 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link href="/dashboard/body" className="cursor-pointer">
-                    <Activity className="mr-2 size-4" aria-hidden="true" />
-                    Body &amp; Architecture
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link href="/dashboard/workouts" className="cursor-pointer">
-                    <Dumbbell className="mr-2 size-4" aria-hidden="true" />
-                    Workouts &amp; Burn
-                  </Link>
-                </DropdownMenuItem>
+                {user?.role !== "ADMIN" && (
+                  <>
+                    <DropdownMenuItem asChild>
+                      <Link href="/dashboard/body" className="cursor-pointer">
+                        <Activity className="mr-2 size-4" aria-hidden="true" />
+                        Body &amp; Architecture
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href="/dashboard/workouts" className="cursor-pointer">
+                        <Dumbbell className="mr-2 size-4" aria-hidden="true" />
+                        Workouts &amp; Burn
+                      </Link>
+                    </DropdownMenuItem>
+                  </>
+                )}
                 <DropdownMenuItem asChild>
                   <Link href="/dashboard/profile" className="cursor-pointer">
                     <UserCircle className="mr-2 size-4" aria-hidden="true" />
-                    Profile &amp; Calorie Goal
+                    Profile &amp; Settings
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
@@ -313,16 +320,53 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-        </header>
+        </div>
+      </header>
 
-        <main
-          id="dashboard-main"
-          tabIndex={-1}
-          className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6"
-        >
-          {children}
-        </main>
-      </div>
+      <main
+        id="dashboard-main"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-7xl flex-1 px-4 pt-5 pb-24 sm:px-6 sm:pt-6 lg:pb-10"
+      >
+        {children}
+      </main>
+
+      {/* Mobile Bottom Tab Bar */}
+      <nav
+        aria-label="Mobile bottom navigation"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-border/70 bg-card/95 px-2 py-1.5 backdrop-blur-md lg:hidden"
+      >
+        <div className="mx-auto flex max-w-md items-center justify-around gap-1">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active =
+              item.href === "/dashboard"
+                ? pathname === "/dashboard"
+                : pathname.startsWith(item.href);
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "flex flex-1 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-[10px] font-medium transition-colors",
+                  active
+                    ? "text-primary"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Icon
+                  className={cn("size-4", active && "stroke-[2.25]")}
+                  aria-hidden="true"
+                />
+                <span className="truncate max-w-16">
+                  {item.label.split(" ")[0]}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }

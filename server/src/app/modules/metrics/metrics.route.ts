@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import type { Role } from "../../lib/nutrition";
 import { errorResponseSchema } from "../auth/auth.validation";
 import { MetricsController } from "./metrics.controller";
 import type { MetricsService } from "./metrics.service";
@@ -14,12 +15,15 @@ import {
 
 export function createMetricsRoutes(
   metricsService: MetricsService,
-  authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>
+  authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>,
+  requireRole: (...allowedRoles: Role[]) => (request: FastifyRequest, reply: FastifyReply) => Promise<void>
 ): FastifyPluginAsyncZod {
   const controller = new MetricsController(metricsService);
+  const requireUser = requireRole("USER");
 
   return async (app) => {
     app.addHook("preHandler", authenticate);
+    app.addHook("preHandler", requireUser);
 
     app.get(
       "/",

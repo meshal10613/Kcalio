@@ -48,11 +48,32 @@ const envSchema = z.object({
   EMAIL_FROM: z.string().trim().default("Kcalio <onboarding@resend.dev>"),
   SEED_ADMIN_NAME: z.string().trim().optional().default("Kcalio Admin"),
   SEED_ADMIN_EMAIL: z.string().trim().optional().default("admin@kcalio.local"),
-  SEED_ADMIN_PASSWORD: z.string().optional().default("KcalioAdmin@2026"),
+  SEED_ADMIN_PASSWORD: z.string().optional().default(""),
+  TRUSTED_PROXIES: z
+    .string()
+    .trim()
+    .optional()
+    .default("127.0.0.1,::1,::ffff:127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"),
+  STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
+  UPLOAD_DIR: z.string().trim().default("uploads"),
+  IMAGE_PUBLIC_BASE_URL: z.string().trim().optional().default(""),
+  S3_BUCKET: z.string().trim().optional().default(""),
+  S3_REGION: z.string().trim().optional().default("us-east-1"),
+  S3_ENDPOINT: z.string().trim().optional().default(""),
+  S3_ACCESS_KEY_ID: z.string().trim().optional().default(""),
+  S3_SECRET_ACCESS_KEY: z.string().trim().optional().default(""),
+  S3_PUBLIC_URL: z.string().trim().optional().default(""),
+  S3_FORCE_PATH_STYLE: z.enum(["true", "false", ""]).optional().default("false"),
+  VAPID_PUBLIC_KEY: z.string().trim().optional().default(""),
+  VAPID_PRIVATE_KEY: z.string().trim().optional().default(""),
+  VAPID_SUBJECT: z.string().trim().optional().default(""),
   SWAGGER_ENABLED: z.enum(["true", "false", ""]).optional().default(""),
   CRON_ENABLED: z.enum(["true", "false", ""]).optional().default(""),
   CRON_DAILY_SCHEDULE: z.string().trim().default("0 0 * * *"),
   CRON_TIMEZONE: z.string().trim().default("UTC"),
+  GITHUB_TOKEN: z.string().trim().optional().default(""),
+  WORKOUT_GITHUB_REPO: z.string().trim().default("namnq/workout-free-videos"),
+  WORKOUT_GITHUB_REF: z.string().trim().default("v2.2.0"),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -65,14 +86,31 @@ const raw = parsed.data;
 
 const INSECURE_PRODUCTION_SECRETS = new Set([
   "replace-with-32-char-jwt-secret-dev",
+  "replace-with-32-char-jwt-secret-prod",
   "replace-with-production-32-char-jwt-secret",
   "dev-fallback-JWT_SECRET-secret-32chars",
 ]);
 
-function resolveJwtSecret(value?: string): string {
+const PLACEHOLDER_SECRET_PATTERNS = [
+  /replace[-_]?with/i,
+  /changeme/i,
+  /your[-_].*secret/i,
+  /^dev[-_]?fallback/i,
+  /^(.)\1+$/,
+];
+
+export function isInsecureJwtSecret(secret: string): boolean {
+  const trimmed = secret.trim();
+  if (trimmed.length < 32 || INSECURE_PRODUCTION_SECRETS.has(trimmed)) {
+    return true;
+  }
+  return PLACEHOLDER_SECRET_PATTERNS.some((pattern) => pattern.test(trimmed));
+}
+
+export function resolveJwtSecret(value?: string, nodeEnv = raw.NODE_ENV): string {
   const trimmed = value?.trim() ?? "";
-  if (raw.NODE_ENV === "production") {
-    if (trimmed.length < 32 || INSECURE_PRODUCTION_SECRETS.has(trimmed)) {
+  if (nodeEnv === "production") {
+    if (isInsecureJwtSecret(trimmed)) {
       throw new Error(
         "JWT_SECRET in production must be at least 32 characters and not a default placeholder."
       );
@@ -84,6 +122,36 @@ function resolveJwtSecret(value?: string): string {
   }
   return "dev-fallback-JWT_SECRET-secret-32chars";
 }
+
+export function validateVapidConfig(
+  config: {
+    VAPID_PUBLIC_KEY: string;
+    VAPID_PRIVATE_KEY: string;
+    VAPID_SUBJECT: string;
+  },
+  nodeEnv = raw.NODE_ENV
+) {
+  const pub = config.VAPID_PUBLIC_KEY.trim();
+  const priv = config.VAPID_PRIVATE_KEY.trim();
+  const subj = config.VAPID_SUBJECT.trim();
+
+  if (nodeEnv === "production") {
+    if (!pub || !priv || !subj) {
+      throw new Error(
+        "VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, and VAPID_SUBJECT are required in production."
+      );
+    }
+    if (!subj.startsWith("mailto:")) {
+      throw new Error("VAPID_SUBJECT must start with mailto: in production.");
+    }
+  } else if (subj && !subj.startsWith("mailto:") && !subj.startsWith("https://")) {
+    throw new Error("VAPID_SUBJECT must be a mailto: or https:// URI.");
+  }
+
+  return { publicKey: pub, privateKey: priv, subject: subj };
+}
+
+const vapidResolved = validateVapidConfig(raw);
 
 const cookieSecureResolved =
   raw.COOKIE_SAME_SITE === "none"
@@ -100,6 +168,9 @@ export const env = {
   CORS_ORIGINS: raw.CORS_ORIGIN.split(",")
     .map((origin) => origin.trim())
     .filter((origin) => Boolean(origin) && origin !== "*"),
+  TRUSTED_PROXIES_LIST: raw.TRUSTED_PROXIES.split(",")
+    .map((ip) => ip.trim())
+    .filter(Boolean),
   COOKIE_DOMAIN_NORMALIZED: raw.COOKIE_DOMAIN ? raw.COOKIE_DOMAIN : undefined,
   COOKIE_SECURE_RESOLVED: cookieSecureResolved,
   SWAGGER_ENABLED_RESOLVED:
@@ -112,4 +183,10 @@ export const env = {
     raw.CRON_ENABLED === "false"
       ? false
       : raw.NODE_ENV !== "test",
+  IMAGE_PUBLIC_BASE_URL_RESOLVED:
+    raw.IMAGE_PUBLIC_BASE_URL ||
+    `http://127.0.0.1:${raw.PORT}/uploads`,
+  VAPID_PUBLIC_KEY: vapidResolved.publicKey,
+  VAPID_PRIVATE_KEY: vapidResolved.privateKey,
+  VAPID_SUBJECT: vapidResolved.subject,
 } as const;

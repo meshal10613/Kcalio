@@ -6,6 +6,7 @@ export const AUTH_CONSTANTS = {
     "$2b$12$CwTycUXWue0Thq9StjUM0uJ8lN8a/fQ5Y7/s2K6pTQvQ5o0gW7L9m",
   RESET_TOKEN_EXPIRES_MS: 30 * 60 * 1000,
   OTP_EXPIRES_MS: 15 * 60 * 1000,
+  REFRESH_GRACE_WINDOW_MS: 10_000,
   USER_AGENT_MAX_LENGTH: 500,
   LOGIN_RATE_LIMIT: { max: 15, timeWindow: "1 minute" },
   REGISTER_RATE_LIMIT: { max: 10, timeWindow: "1 minute" },

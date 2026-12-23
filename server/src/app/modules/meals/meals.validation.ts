@@ -5,16 +5,33 @@ import { MEAL_LIMITS, MEAL_PERIOD_VALUES } from "./meals.constant";
 
 export const mealPeriodSchema = z.enum(MEAL_PERIOD_VALUES);
 
+export const mealSlotDefinitionSchema = z.object({
+  key: mealPeriodSchema,
+  label: z.string(),
+  startHour: z.number().int(),
+  endHour: z.number().int(),
+  timeRange: z.string(),
+  color: z.string(),
+});
+
 export const mealLogDtoSchema = z.object({
   id: z.string(),
   userId: z.string(),
+  foodItemId: z.string().nullable().optional(),
   date: z.string(),
+  eatenAt: z.string().nullable().optional(),
+  slot: mealPeriodSchema,
   period: mealPeriodSchema,
   foodName: z.string(),
+  foodImageUrl: z.string().nullable().optional(),
   category: z.string(),
   grams: z.number(),
   kcalPer100g: z.number(),
   totalKcal: z.number(),
+  proteinGrams: z.number().nullable().optional(),
+  carbsGrams: z.number().nullable().optional(),
+  fatGrams: z.number().nullable().optional(),
+  macrosEstimated: z.boolean().optional(),
   cookingStyle: cookingStyleSchema,
   notes: z.string().nullable(),
   createdAt: z.string(),
@@ -33,22 +50,15 @@ export const mealsQuerySchema = z.object({
 });
 
 export const createMealBodySchema = z.object({
-  date: calendarDateSchema,
-  period: mealPeriodSchema,
-  foodName: z
-    .string()
-    .trim()
-    .min(1, "Food name is required.")
-    .max(MEAL_LIMITS.FOOD_NAME_MAX, "Food name is too long."),
-  category: z.string().trim().max(MEAL_LIMITS.CATEGORY_MAX).optional(),
+  date: calendarDateSchema.optional(),
+  eatenAt: z.string().datetime({ offset: true }).optional(),
+  slot: mealPeriodSchema.optional(),
+  period: mealPeriodSchema.optional(),
+  foodItemId: z.string().uuid("Please select a valid food from the catalog."),
   grams: z.coerce
     .number()
     .min(MEAL_LIMITS.GRAMS_MIN, "Portion must be at least 1g.")
     .max(MEAL_LIMITS.GRAMS_MAX, "Portion cannot exceed 5,000g."),
-  kcalPer100g: z.coerce
-    .number()
-    .min(0, "kcal/100g cannot be negative.")
-    .max(MEAL_LIMITS.KCAL_MAX, "kcal/100g cannot exceed 1,000."),
   cookingStyle: cookingStyleSchema.default("STANDARD"),
   notes: z
     .string()
@@ -57,14 +67,36 @@ export const createMealBodySchema = z.object({
     .optional(),
 });
 
-export const updateMealBodySchema = createMealBodySchema.partial();
+export const updateMealBodySchema = z.object({
+  date: calendarDateSchema.optional(),
+  eatenAt: z.string().datetime({ offset: true }).nullable().optional(),
+  slot: mealPeriodSchema.optional(),
+  period: mealPeriodSchema.optional(),
+  foodItemId: z.string().uuid("Invalid food ID format.").optional(),
+  grams: z.coerce
+    .number()
+    .min(MEAL_LIMITS.GRAMS_MIN, "Portion must be at least 1g.")
+    .max(MEAL_LIMITS.GRAMS_MAX, "Portion cannot exceed 5,000g.")
+    .optional(),
+  cookingStyle: cookingStyleSchema.optional(),
+  notes: z
+    .string()
+    .trim()
+    .max(MEAL_LIMITS.NOTES_MAX, "Notes cannot exceed 300 characters.")
+    .optional(),
+});
 
 export const mealIdParamsSchema = z.object({
   id: z.string().uuid("Invalid meal ID format."),
 });
 
+export const mealSlotsResponseSchema = z.object({
+  slots: z.array(mealSlotDefinitionSchema),
+});
+
 export const mealsListResponseSchema = z.object({
   meals: z.array(mealLogDtoSchema),
+  slots: z.array(mealSlotDefinitionSchema).optional(),
 });
 
 export const mealResponseSchema = z.object({

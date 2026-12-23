@@ -1,3 +1,6 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import multipart from "@fastify/multipart";
 import Fastify, { type FastifyInstance } from "fastify";
 import {
   hasZodFastifySchemaValidationErrors,
@@ -11,8 +14,14 @@ import { env } from "./app/config/env";
 import type { PrismaClient } from "./app/generated/prisma/client";
 import type { CacheService } from "./app/lib/cache";
 import { AppError } from "./app/lib/errors";
+import { MAX_IMAGE_BYTES } from "./app/lib/images";
 import { pingPostgres, prisma as defaultPrisma } from "./app/lib/prisma";
 import { RedisCacheService } from "./app/lib/redis";
+import {
+  LocalStorageService,
+  createStorageService,
+  type StorageService,
+} from "./app/lib/storage";
 import { createAuthGuards } from "./app/plugins/auth";
 import { registerRateLimitPlugin } from "./app/plugins/rate-limit";
 import { registerSecurityPlugins } from "./app/plugins/security";
@@ -21,21 +30,41 @@ import { createAuthRoutes } from "./app/modules/auth/auth.route";
 import { AuthService } from "./app/modules/auth/auth.service";
 import { createDashboardRoutes } from "./app/modules/dashboard/dashboard.route";
 import { DashboardService } from "./app/modules/dashboard/dashboard.service";
-import { createFoodsRoutes } from "./app/modules/foods/foods.route";
+import {
+  createAdminFoodRequestsRoutes,
+  createAdminFoodsRoutes,
+  createFoodRequestsRoutes,
+  createFoodsRoutes,
+} from "./app/modules/foods/foods.route";
 import { FoodsService } from "./app/modules/foods/foods.service";
 import { createHealthRoutes } from "./app/modules/health/health.route";
 import { createMealsRoutes } from "./app/modules/meals/meals.route";
 import { MealsService } from "./app/modules/meals/meals.service";
+import {
+  BullMqPushDispatcher,
+  NoopPushDispatcher,
+  type PushDispatcher,
+} from "./app/modules/notifications/notifications.queue";
+import {
+  createNotificationsRoutes,
+  createPushRoutes,
+} from "./app/modules/notifications/notifications.route";
+import { NotificationsService } from "./app/modules/notifications/notifications.service";
 import { createMetricsRoutes } from "./app/modules/metrics/metrics.route";
 import { MetricsService } from "./app/modules/metrics/metrics.service";
 import { createUsersRoutes } from "./app/modules/users/users.route";
 import { UsersService } from "./app/modules/users/users.service";
-import { createWorkoutsRoutes } from "./app/modules/workouts/workouts.route";
+import {
+  createAdminExercisesRoutes,
+  createWorkoutsRoutes,
+} from "./app/modules/workouts/workouts.route";
 import { WorkoutsService } from "./app/modules/workouts/workouts.service";
 
 export interface BuildAppOptions {
   prisma?: PrismaClient;
   cache?: CacheService;
+  storage?: StorageService;
+  pushDispatcher?: PushDispatcher;
   redisClient?: Redis;
   pingPostgres?: () => Promise<{ ok: boolean; latencyMs: number }>;
   enableRateLimit?: boolean;
@@ -63,7 +92,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
   };
 
   const app = Fastify({
-    trustProxy: true,
+    trustProxy: env.TRUSTED_PROXIES_LIST.length > 0 ? env.TRUSTED_PROXIES_LIST : false,
     bodyLimit: 262_144,
     logger:
       options.logger === false
@@ -91,6 +120,14 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
   app.setSerializerCompiler(serializerCompiler);
 
   await registerSecurityPlugins(app);
+
+  await app.register(multipart, {
+    limits: {
+      fileSize: MAX_IMAGE_BYTES,
+      files: 1,
+      fields: 20,
+    },
+  });
 
   if (options.enableRateLimit !== false) {
     await registerRateLimitPlugin(app, redisClient);
@@ -168,14 +205,54 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
     });
   });
 
+  const storage = options.storage ?? createStorageService();
+  const pushDispatcher =
+    options.pushDispatcher ??
+    (env.NODE_ENV === "test"
+      ? new NoopPushDispatcher()
+      : new BullMqPushDispatcher(prisma));
+
+  app.addHook("onClose", async () => {
+    await pushDispatcher.close();
+  });
+
   const { authenticate, requireRole } = createAuthGuards(cache, prisma);
   const authService = new AuthService(prisma, cache);
   const usersService = new UsersService(prisma, cache, authService);
-  const foodsService = new FoodsService(prisma, cache);
+  const notificationsService = new NotificationsService(prisma, pushDispatcher);
+  const foodsService = new FoodsService(
+    prisma,
+    cache,
+    storage,
+    notificationsService
+  );
   const mealsService = new MealsService(prisma, cache);
   const dashboardService = new DashboardService(prisma, cache);
   const metricsService = new MetricsService(prisma, cache);
   const workoutsService = new WorkoutsService(prisma, cache);
+
+  if (storage instanceof LocalStorageService) {
+    app.get("/uploads/:filename", async (request, reply) => {
+      const { filename } = request.params as { filename: string };
+      if (!/^[a-zA-Z0-9._-]+\.webp$/.test(filename)) {
+        return reply.code(404).send({ error: "Not found" });
+      }
+      const filePath = path.join(storage.rootDir, filename);
+      if (!filePath.startsWith(storage.rootDir)) {
+        return reply.code(404).send({ error: "Not found" });
+      }
+      try {
+        const bytes = await fs.readFile(filePath);
+        return reply
+          .header("content-type", "image/webp")
+          .header("cache-control", "public, max-age=31536000, immutable")
+          .header("cross-origin-resource-policy", "cross-origin")
+          .send(bytes);
+      } catch {
+        return reply.code(404).send({ error: "Not found" });
+      }
+    });
+  }
 
   await app.register(
     async (api) => {
@@ -192,18 +269,40 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
       await api.register(createFoodsRoutes(foodsService, authenticate), {
         prefix: "/foods",
       });
-      await api.register(createMealsRoutes(mealsService, authenticate), {
+      await api.register(createFoodRequestsRoutes(foodsService, authenticate), {
+        prefix: "/food-requests",
+      });
+      await api.register(
+        createAdminFoodsRoutes(foodsService, authenticate, requireRole),
+        { prefix: "/admin/foods" }
+      );
+      await api.register(
+        createAdminFoodRequestsRoutes(foodsService, authenticate, requireRole),
+        { prefix: "/admin/food-requests" }
+      );
+      await api.register(createPushRoutes(notificationsService, authenticate), {
+        prefix: "/push",
+      });
+      await api.register(
+        createNotificationsRoutes(notificationsService, authenticate),
+        { prefix: "/notifications" }
+      );
+      await api.register(createMealsRoutes(mealsService, authenticate, requireRole), {
         prefix: "/meals",
       });
       await api.register(createDashboardRoutes(dashboardService, authenticate), {
         prefix: "/dashboard",
       });
-      await api.register(createMetricsRoutes(metricsService, authenticate), {
+      await api.register(createMetricsRoutes(metricsService, authenticate, requireRole), {
         prefix: "/metrics",
       });
-      await api.register(createWorkoutsRoutes(workoutsService, authenticate), {
+      await api.register(createWorkoutsRoutes(workoutsService, authenticate, requireRole), {
         prefix: "/workouts",
       });
+      await api.register(
+        createAdminExercisesRoutes(workoutsService, authenticate, requireRole),
+        { prefix: "/admin/exercises" }
+      );
     },
     { prefix: "/api" }
   );

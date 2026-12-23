@@ -20,12 +20,12 @@ const dynamicBaseQuery: BaseQueryFn<
   return rawBaseQuery(args, api, extraOptions);
 };
 
-let refreshPromise: Promise<boolean> | null = null;
+let refreshPromise: Promise<"ok" | "invalid" | "transient_error"> | null = null;
 
 async function attemptTokenRefresh(
   api: Parameters<BaseQueryFn>[1],
   extraOptions: Parameters<BaseQueryFn>[2]
-): Promise<boolean> {
+): Promise<"ok" | "invalid" | "transient_error"> {
   if (!refreshPromise) {
     refreshPromise = (async () => {
       try {
@@ -34,9 +34,16 @@ async function attemptTokenRefresh(
           api,
           extraOptions
         );
-        return !refreshResult.error;
+        if (!refreshResult.error) {
+          return "ok";
+        }
+        const status = refreshResult.error.status;
+        if (status === 401 || status === 403) {
+          return "invalid";
+        }
+        return "transient_error";
       } catch {
-        return false;
+        return "transient_error";
       } finally {
         refreshPromise = null;
       }
@@ -64,9 +71,9 @@ const baseQueryWithReauth: BaseQueryFn<
 
   if (result.error && result.error.status === 401 && !isAuthBypass) {
     const refreshed = await attemptTokenRefresh(api, extraOptions);
-    if (refreshed) {
+    if (refreshed === "ok") {
       result = await dynamicBaseQuery(args, api, extraOptions);
-    } else {
+    } else if (refreshed === "invalid") {
       api.dispatch(clearUser());
       api.dispatch(baseApi.util.resetApiState());
       const path = typeof window !== "undefined" ? window.location.pathname : "";
@@ -91,11 +98,17 @@ export const baseApi = createApi({
     "DashboardStats",
     "Meals",
     "Foods",
+    "FoodRequests",
+    "AdminFoods",
+    "AdminFoodRequests",
+    "Notifications",
     "UserProfile",
     "AdminUsers",
+    "AdminMonitor",
     "BodyMetrics",
     "WorkoutExercises",
     "WorkoutLogs",
+    "WeeklySchedule",
   ],
   endpoints: () => ({}),
 });

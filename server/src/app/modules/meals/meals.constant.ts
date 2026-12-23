@@ -1,10 +1,6 @@
-export const MEAL_PERIOD_VALUES = [
-  "MORNING",
-  "MIDDAY",
-  "AFTERNOON",
-  "EVENING",
-  "SNACK",
-] as const;
+import { MEAL_SLOT_KEYS } from "../../lib/nutrition";
+
+export const MEAL_PERIOD_VALUES = MEAL_SLOT_KEYS;
 
 export const MEAL_LIMITS = {
   FOOD_NAME_MAX: 120,
@@ -16,5 +12,5 @@ export const MEAL_LIMITS = {
 } as const;
 
 export const MEAL_MESSAGES = {
-  NOT_FOUND: "Meal log entry not found.",
+  NOT_FOUND: "Meal entry not found.",
 } as const;

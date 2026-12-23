@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   Activity,
@@ -16,13 +17,10 @@ import {
   Utensils,
 } from "lucide-react";
 import { toast } from "sonner";
-import { DashboardCharts } from "@/components/dashboard/DashboardCharts";
 import { DailyGoalProgressBar } from "@/components/dashboard/DailyGoalProgressBar";
-import { InteractiveCalorieSimulator } from "@/components/dashboard/InteractiveCalorieSimulator";
-import {
-  MealEntryModal,
-  type MealModalPrefill,
-} from "@/components/dashboard/MealEntryModal";
+import { FoodImage } from "@/components/dashboard/FoodImage";
+import type { MealModalPrefill } from "@/components/dashboard/MealEntryModal";
+import { StreaksPanel } from "@/components/dashboard/StreaksPanel";
 import { StatsGrid } from "@/components/dashboard/stats/StatsGrid";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,21 +42,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
   calculateBmi,
   COOKING_STYLE_META,
-  MEAL_PERIOD_META,
-  MEAL_PERIOD_ORDER,
   cn,
   formatKcal,
+  getCurrentSlotKey,
   getTodayDateKey,
   parseCalendarDate,
   toDateKey,
@@ -68,10 +56,48 @@ import { useGetDashboardStatsQuery } from "@/store/api/dashboardApi";
 import {
   useDeleteMealMutation,
   useGetFoodsQuery,
+  useGetMealSlotsQuery,
   useGetMealsQuery,
 } from "@/store/api/mealsApi";
 import type { MealPeriod } from "@/types/enum";
 import type { MealLogDTO } from "@/types/meal";
+
+const DashboardCharts = dynamic(
+  () =>
+    import("@/components/dashboard/DashboardCharts").then(
+      (mod) => mod.DashboardCharts
+    ),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-85 w-full rounded-2xl" />,
+  }
+);
+
+const InteractiveCalorieSimulator = dynamic(
+  () =>
+    import("@/components/dashboard/InteractiveCalorieSimulator").then(
+      (mod) => mod.InteractiveCalorieSimulator
+    ),
+  {
+    loading: () => <Skeleton className="h-65 w-full rounded-2xl" />,
+  }
+);
+
+const MealEntryModal = dynamic(
+  () =>
+    import("@/components/dashboard/MealEntryModal").then(
+      (mod) => mod.MealEntryModal
+    ),
+  { ssr: false }
+);
+
+const AdminMonitorView = dynamic(
+  () =>
+    import("@/components/dashboard/AdminMonitorView").then(
+      (mod) => mod.AdminMonitorView
+    ),
+  { ssr: false }
+);
 
 function shiftDateKeyLocal(dateKey: string, delta: number): string {
   const d = parseCalendarDate(dateKey);
@@ -81,8 +107,16 @@ function shiftDateKeyLocal(dateKey: string, delta: number): string {
 
 export function UserDashboardView() {
   const user = useAppSelector((state) => state.user.user);
+  if (user?.role === "ADMIN") {
+    return <AdminMonitorView />;
+  }
+  return <UserDashboardContent />;
+}
+
+function UserDashboardContent() {
+  const user = useAppSelector((state) => state.user.user);
   const [selectedDate, setSelectedDate] = useState<string>(() =>
-    getTodayDateKey()
+    getTodayDateKey(user?.timezone)
   );
   const [periodFilter, setPeriodFilter] = useState<"ALL" | MealPeriod>("ALL");
 
@@ -102,14 +136,18 @@ export function UserDashboardView() {
     date: selectedDate,
   });
   const { data: foodsData } = useGetFoodsQuery();
+  const { data: slotsData } = useGetMealSlotsQuery();
   const [deleteMeal, { isLoading: isDeleting }] = useDeleteMealMutation();
 
   const foods = foodsData?.foods ?? [];
+  const slots = stats?.slots ?? slotsData?.slots ?? [];
   const allMeals = mealsData?.meals ?? [];
+  const isTodaySelected = selectedDate === getTodayDateKey(user?.timezone);
+  const currentSlotKey = getCurrentSlotKey(slots, user?.timezone);
   const filteredMeals =
     periodFilter === "ALL"
       ? allMeals
-      : allMeals.filter((m) => m.period === periodFilter);
+      : allMeals.filter((m) => (m.slot ?? m.period) === periodFilter);
 
   const dailyGoal = stats?.dailyCalorieGoal ?? user?.dailyCalorieGoal ?? 2000;
   const totalKcal = stats?.totalKcal ?? 0;
@@ -193,7 +231,7 @@ export function UserDashboardView() {
               onChange={(e) => {
                 if (e.target.value) setSelectedDate(e.target.value);
               }}
-              className="h-8 w-[142px] border-0 bg-transparent px-2 text-xs font-medium shadow-none focus-visible:ring-0"
+              className="h-8 w-35.5 border-0 bg-transparent px-2 text-xs font-medium shadow-none focus-visible:ring-0"
             />
 
             <Button
@@ -213,7 +251,8 @@ export function UserDashboardView() {
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setSelectedDate(getTodayDateKey())}
+            className="rounded-full"
+            onClick={() => setSelectedDate(getTodayDateKey(user?.timezone))}
           >
             Today
           </Button>
@@ -222,7 +261,7 @@ export function UserDashboardView() {
             type="button"
             size="sm"
             onClick={() => openAddModal()}
-            className="gap-1.5 font-medium"
+            className="gap-1.5 rounded-full px-4 font-medium shadow-xs"
           >
             <Plus className="size-4" aria-hidden="true" />
             Log Meal
@@ -241,6 +280,9 @@ export function UserDashboardView() {
         macros={stats?.macrosEstimate}
         isLoading={isStatsLoading}
       />
+
+      {/* 3 Daily Consistency Streaks (Animated Fire) */}
+      <StreaksPanel streaks={user?.streaks} />
 
       {/* Quick Workout Burn & Body Architecture Links */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -313,7 +355,7 @@ export function UserDashboardView() {
         onPrefillModal={(prefill) => openAddModal(prefill)}
       />
 
-      {/* Meal Log Table */}
+      {/* 8-Slot Daily Timeline */}
       <Card className="border-border/70 bg-card shadow-xs">
         <CardHeader className="pb-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -323,164 +365,179 @@ export function UserDashboardView() {
               </div>
               <div>
                 <CardTitle className="text-base font-semibold">
-                  Meal Entries ({filteredMeals.length})
+                  Daily 8-Slot Timeline ({filteredMeals.length})
                 </CardTitle>
                 <CardDescription>
-                  Click edit to adjust grams or curry richness, or add a new item
+                  3-hour slots covering 00:00–24:00 in your timezone
                 </CardDescription>
               </div>
             </div>
 
-            <Tabs
-              value={periodFilter}
-              onValueChange={(val) => setPeriodFilter(val as "ALL" | MealPeriod)}
-            >
-              <TabsList className="h-8 flex-wrap">
-                <TabsTrigger value="ALL" className="text-xs">
-                  All
-                </TabsTrigger>
-                {MEAL_PERIOD_ORDER.map((period) => (
-                  <TabsTrigger key={period} value={period} className="text-xs">
-                    {MEAL_PERIOD_META[period].label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
+            {periodFilter !== "ALL" && (
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={() => setPeriodFilter("ALL")}
+              >
+                Show all 8 slots
+              </Button>
+            )}
           </div>
         </CardHeader>
 
         <CardContent>
           {isMealsLoading ? (
             <div className="space-y-2.5">
-              <Skeleton className="h-10 w-full" />
               <Skeleton className="h-12 w-full" />
               <Skeleton className="h-12 w-full" />
-            </div>
-          ) : filteredMeals.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border px-4 py-10 text-center">
-              <Utensils
-                className="mb-2 size-8 text-muted-foreground/60"
-                aria-hidden="true"
-              />
-              <p className="text-sm font-medium text-foreground">
-                No meals logged for {selectedDate}
-                {periodFilter !== "ALL"
-                  ? ` (${MEAL_PERIOD_META[periodFilter].label})`
-                  : ""}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Add rice, ruti, fish curry, torkari, or snacks to track your intake.
-              </p>
-              <Button
-                type="button"
-                size="sm"
-                className="mt-4 gap-1.5"
-                onClick={() =>
-                  openAddModal(
-                    periodFilter !== "ALL" ? { period: periodFilter } : undefined
-                  )
-                }
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                Add First Meal
-              </Button>
+              <Skeleton className="h-12 w-full" />
             </div>
           ) : (
-            <div
-              tabIndex={0}
-              role="region"
-              aria-label="Daily meal log table"
-              className="overflow-x-auto rounded-xl border border-border/70"
-            >
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-muted/40">
-                    <TableHead scope="col">Period</TableHead>
-                    <TableHead scope="col">Food Item</TableHead>
-                    <TableHead scope="col">Cooking Style</TableHead>
-                    <TableHead scope="col" className="text-right">
-                      Portion
-                    </TableHead>
-                    <TableHead scope="col" className="text-right">
-                      kcal / 100g
-                    </TableHead>
-                    <TableHead scope="col" className="text-right">
-                      Total kcal
-                    </TableHead>
-                    <TableHead scope="col" className="text-right">
-                      Actions
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredMeals.map((meal) => {
-                    const styleMeta = COOKING_STYLE_META[meal.cookingStyle];
-                    const periodMeta = MEAL_PERIOD_META[meal.period];
-                    return (
-                      <TableRow key={meal.id}>
-                        <TableCell>
-                          <Badge variant="outline" className="font-medium">
-                            {periodMeta.label}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <div className="min-w-[160px]">
-                            <p className="font-medium text-foreground">
-                              {meal.foodName}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              {meal.category}
-                              {meal.notes ? ` · ${meal.notes}` : ""}
-                            </p>
-                          </div>
-                        </TableCell>
-                        <TableCell>
+            <div className="space-y-2">
+              {slots
+                .filter((s) => periodFilter === "ALL" || s.key === periodFilter)
+                .map((slot) => {
+                  const slotMeals = allMeals.filter(
+                    (m) => (m.slot ?? m.period) === slot.key
+                  );
+                  const slotTotal = slotMeals.reduce(
+                    (sum, m) => sum + Math.round(m.totalKcal),
+                    0
+                  );
+                  const isCurrent = isTodaySelected && slot.key === currentSlotKey;
+
+                  return (
+                    <div
+                      key={slot.key}
+                      className={cn(
+                        "rounded-xl border transition-colors",
+                        isCurrent
+                          ? "border-primary/50 bg-primary/5"
+                          : "border-border/70 bg-muted/15",
+                        slotMeals.length === 0 ? "px-3 py-2" : "p-3"
+                      )}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
                           <span
-                            className={cn(
-                              "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap",
-                              styleMeta.badgeClass
-                            )}
-                          >
-                            {styleMeta.label}
+                            className="size-2.5 shrink-0 rounded-full"
+                            style={{ backgroundColor: slot.color }}
+                            aria-hidden="true"
+                          />
+                          <span className="font-mono text-xs text-muted-foreground">
+                            {slot.timeRange}
                           </span>
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-xs">
-                          {meal.grams}g
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-xs text-muted-foreground">
-                          {meal.kcalPer100g}
-                        </TableCell>
-                        <TableCell className="text-right font-mono font-semibold text-foreground">
-                          {formatKcal(meal.totalKcal)} kcal
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="inline-flex items-center justify-end gap-1">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={`Edit ${meal.foodName}`}
-                              onClick={() => openEditModal(meal)}
-                            >
-                              <Edit3 className="size-3.5" aria-hidden="true" />
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={`Delete ${meal.foodName}`}
-                              onClick={() => setMealPendingDelete(meal)}
-                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                            >
-                              <Trash2 className="size-3.5" aria-hidden="true" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+                          <span className="text-sm font-semibold text-foreground">
+                            {slot.label}
+                          </span>
+                          {isCurrent && (
+                            <Badge className="h-4 px-1.5 text-[10px]">
+                              Current
+                            </Badge>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-semibold text-foreground">
+                            {formatKcal(slotTotal)} kcal
+                          </span>
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant={isCurrent ? "default" : "outline"}
+                            className="gap-1"
+                            onClick={() => openAddModal({ period: slot.key })}
+                          >
+                            <Plus className="size-3" aria-hidden="true" />
+                            Add
+                          </Button>
+                        </div>
+                      </div>
+
+                      {slotMeals.length > 0 && (
+                        <div className="mt-2.5 space-y-1.5 border-t border-border/50 pt-2">
+                          {slotMeals.map((meal) => {
+                            const styleMeta =
+                              COOKING_STYLE_META[meal.cookingStyle];
+                            return (
+                              <div
+                                key={meal.id}
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-card/80 px-2.5 py-2"
+                              >
+                                <div className="flex min-w-0 items-center gap-2.5">
+                                  <FoodImage
+                                    src={meal.foodImageUrl}
+                                    alt={meal.foodName}
+                                    className="size-9"
+                                  />
+                                  <div className="min-w-0">
+                                    <p className="truncate text-sm font-medium text-foreground">
+                                      {meal.foodName}
+                                    </p>
+                                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                                      <span className="font-mono">
+                                        {meal.grams}g
+                                      </span>
+                                      <span>·</span>
+                                      <span
+                                        className={cn(
+                                          "inline-flex items-center rounded-full border px-1.5 py-0 text-[10px] font-medium",
+                                          styleMeta.badgeClass
+                                        )}
+                                      >
+                                        {styleMeta.shortLabel}
+                                      </span>
+                                      {meal.notes && (
+                                        <>
+                                          <span>·</span>
+                                          <span className="truncate">
+                                            {meal.notes}
+                                          </span>
+                                        </>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-2">
+                                  <span className="font-mono text-xs font-semibold text-foreground">
+                                    {formatKcal(meal.totalKcal)} kcal
+                                  </span>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label={`Edit ${meal.foodName}`}
+                                    onClick={() => openEditModal(meal)}
+                                  >
+                                    <Edit3
+                                      className="size-3.5"
+                                      aria-hidden="true"
+                                    />
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label={`Delete ${meal.foodName}`}
+                                    onClick={() => setMealPendingDelete(meal)}
+                                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                  >
+                                    <Trash2
+                                      className="size-3.5"
+                                      aria-hidden="true"
+                                    />
+                                  </Button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
             </div>
           )}
         </CardContent>

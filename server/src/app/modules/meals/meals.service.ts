@@ -1,15 +1,22 @@
-import { cacheKeys, type CacheService } from "../../lib/cache";
+import {
+  bumpCacheVersion,
+  cacheKeys,
+  type CacheService,
+} from "../../lib/cache";
 import { BadRequestError, NotFoundError } from "../../lib/errors";
 import {
+  DEFAULT_TIMEZONE,
   calculateMealCalories,
   dayRangeFromKey,
   getTodayDateKey,
   inferFoodCategory,
   parseCalendarDate,
+  resolveMealSlot,
   toDateKey,
   type CookingStyle,
   type MealPeriod,
 } from "../../lib/nutrition";
+import { MACRO_FALLBACK_RATIOS } from "../dashboard/dashboard.constant";
 import type { PrismaClient } from "../../generated/prisma/client";
 import { MEAL_MESSAGES } from "./meals.constant";
 import type {
@@ -23,13 +30,20 @@ import type {
 function toMealLogDTO(meal: {
   id: string;
   userId: string;
+  foodItemId?: string | null;
   date: Date;
+  eatenAt?: Date | null;
   period: string;
   foodName: string;
+  foodImageUrl?: string | null;
   category: string;
   grams: number;
   kcalPer100g: number;
   totalKcal: number;
+  proteinGrams?: number | null;
+  carbsGrams?: number | null;
+  fatGrams?: number | null;
+  macrosEstimated?: boolean;
   cookingStyle: string;
   notes: string | null;
   createdAt: Date;
@@ -38,17 +52,72 @@ function toMealLogDTO(meal: {
   return {
     id: meal.id,
     userId: meal.userId,
+    foodItemId: meal.foodItemId ?? null,
     date: toDateKey(meal.date),
+    eatenAt: meal.eatenAt ? meal.eatenAt.toISOString() : null,
+    slot: meal.period as MealPeriod,
     period: meal.period as MealPeriod,
     foodName: meal.foodName,
+    foodImageUrl: meal.foodImageUrl ?? null,
     category: meal.category,
     grams: meal.grams,
     kcalPer100g: meal.kcalPer100g,
     totalKcal: meal.totalKcal,
+    proteinGrams: meal.proteinGrams ?? null,
+    carbsGrams: meal.carbsGrams ?? null,
+    fatGrams: meal.fatGrams ?? null,
+    macrosEstimated: Boolean(meal.macrosEstimated),
     cookingStyle: meal.cookingStyle as CookingStyle,
     notes: meal.notes,
     createdAt: meal.createdAt.toISOString(),
     updatedAt: meal.updatedAt.toISOString(),
+  };
+}
+
+function computeMacroSnapshot(
+  grams: number,
+  totalKcal: number,
+  matchedPreset?: {
+    proteinPer100g: number;
+    carbsPer100g: number;
+    fatPer100g: number;
+  } | null
+): {
+  proteinGrams: number;
+  carbsGrams: number;
+  fatGrams: number;
+  macrosEstimated: boolean;
+} {
+  if (matchedPreset) {
+    const factor = grams / 100;
+    return {
+      proteinGrams: Number((matchedPreset.proteinPer100g * factor).toFixed(2)),
+      carbsGrams: Number((matchedPreset.carbsPer100g * factor).toFixed(2)),
+      fatGrams: Number((matchedPreset.fatPer100g * factor).toFixed(2)),
+      macrosEstimated: false,
+    };
+  }
+
+  return {
+    proteinGrams: Number(
+      (
+        (totalKcal * MACRO_FALLBACK_RATIOS.PROTEIN_KCAL_SHARE) /
+        MACRO_FALLBACK_RATIOS.KCAL_PER_GRAM_PROTEIN_CARBS
+      ).toFixed(2)
+    ),
+    carbsGrams: Number(
+      (
+        (totalKcal * MACRO_FALLBACK_RATIOS.CARBS_KCAL_SHARE) /
+        MACRO_FALLBACK_RATIOS.KCAL_PER_GRAM_PROTEIN_CARBS
+      ).toFixed(2)
+    ),
+    fatGrams: Number(
+      (
+        (totalKcal * MACRO_FALLBACK_RATIOS.FAT_KCAL_SHARE) /
+        MACRO_FALLBACK_RATIOS.KCAL_PER_GRAM_FAT
+      ).toFixed(2)
+    ),
+    macrosEstimated: true,
   };
 }
 
@@ -73,7 +142,14 @@ export class MealsService {
         throw new BadRequestError("Date range cannot exceed 366 days.");
       }
     } else {
-      const target = query.date || getTodayDateKey();
+      let target = query.date;
+      if (!target) {
+        const user = await this.prisma.user.findUnique({
+          where: { id: userId },
+          select: { timezone: true },
+        });
+        target = getTodayDateKey(user?.timezone ?? DEFAULT_TIMEZONE);
+      }
       const range = dayRangeFromKey(target);
       start = range.start;
       end = range.end;
@@ -91,41 +167,79 @@ export class MealsService {
   }
 
   async createMeal(userId: string, data: CreateMealBody): Promise<MealLogDTO> {
-    const matchedPreset = await this.prisma.foodItem.findFirst({
-      where: {
-        userId,
-        name: { equals: data.foodName, mode: "insensitive" },
-      },
-      select: { category: true },
-    });
+    const [food, user] = await Promise.all([
+      this.prisma.foodItem.findFirst({
+        where: {
+          id: data.foodItemId,
+          isActive: true,
+        },
+        select: {
+          id: true,
+          name: true,
+          category: true,
+          kcalPer100g: true,
+          proteinPer100g: true,
+          carbsPer100g: true,
+          fatPer100g: true,
+          thumbUrl: true,
+          imageUrl: true,
+        },
+      }),
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { timezone: true },
+      }),
+    ]);
 
-    const resolvedCategory =
-      data.category?.trim() ||
-      matchedPreset?.category ||
-      inferFoodCategory(data.foodName);
+    if (!food) {
+      throw new NotFoundError("Selected food item was not found or is archived.");
+    }
+
+    const userTimezone = user?.timezone ?? DEFAULT_TIMEZONE;
+    let eatenAtDate: Date | null = null;
+    let resolvedDateKey: string;
+    let resolvedSlot: MealPeriod;
+
+    if (data.eatenAt) {
+      eatenAtDate = new Date(data.eatenAt);
+      resolvedSlot = resolveMealSlot(eatenAtDate, userTimezone);
+      resolvedDateKey = getTodayDateKey(userTimezone, eatenAtDate);
+    } else {
+      resolvedDateKey = data.date ?? getTodayDateKey(userTimezone);
+      resolvedSlot =
+        data.slot ?? data.period ?? resolveMealSlot(new Date(), userTimezone);
+    }
 
     const totalKcal = calculateMealCalories(
       data.grams,
-      data.kcalPer100g,
+      food.kcalPer100g,
       data.cookingStyle as CookingStyle
     );
+    const macros = computeMacroSnapshot(data.grams, totalKcal, food);
 
     const meal = await this.prisma.mealLog.create({
       data: {
         userId,
-        date: parseCalendarDate(data.date),
-        period: data.period,
-        foodName: data.foodName,
-        category: resolvedCategory,
+        foodItemId: food.id,
+        date: parseCalendarDate(resolvedDateKey),
+        eatenAt: eatenAtDate,
+        period: resolvedSlot,
+        foodName: food.name,
+        foodImageUrl: food.thumbUrl ?? food.imageUrl ?? null,
+        category: food.category || inferFoodCategory(food.name),
         grams: data.grams,
-        kcalPer100g: data.kcalPer100g,
+        kcalPer100g: food.kcalPer100g,
         totalKcal,
+        proteinGrams: macros.proteinGrams,
+        carbsGrams: macros.carbsGrams,
+        fatGrams: macros.fatGrams,
+        macrosEstimated: macros.macrosEstimated,
         cookingStyle: data.cookingStyle,
         notes: data.notes || null,
       },
     });
 
-    await this.cache.delByPrefix(cacheKeys.dashboardStatsPrefix(userId));
+    await bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId));
 
     return toMealLogDTO(meal);
   }
@@ -143,35 +257,137 @@ export class MealsService {
       throw new NotFoundError(MEAL_MESSAGES.NOT_FOUND);
     }
 
+    let resolvedFood: {
+      id: string;
+      name: string;
+      category: string;
+      kcalPer100g: number;
+      proteinPer100g: number;
+      carbsPer100g: number;
+      fatPer100g: number;
+      thumbUrl: string | null;
+      imageUrl: string | null;
+    } | null = null;
+
+    if (updates.foodItemId) {
+      resolvedFood = await this.prisma.foodItem.findFirst({
+        where: { id: updates.foodItemId, isActive: true },
+        select: {
+          id: true,
+          name: true,
+          category: true,
+          kcalPer100g: true,
+          proteinPer100g: true,
+          carbsPer100g: true,
+          fatPer100g: true,
+          thumbUrl: true,
+          imageUrl: true,
+        },
+      });
+      if (!resolvedFood) {
+        throw new NotFoundError("Selected food item was not found or is archived.");
+      }
+    } else if (existing.foodItemId) {
+      resolvedFood = await this.prisma.foodItem.findUnique({
+        where: { id: existing.foodItemId },
+        select: {
+          id: true,
+          name: true,
+          category: true,
+          kcalPer100g: true,
+          proteinPer100g: true,
+          carbsPer100g: true,
+          fatPer100g: true,
+          thumbUrl: true,
+          imageUrl: true,
+        },
+      });
+    }
+
     const nextGrams = updates.grams ?? existing.grams;
-    const nextKcalPer100g = updates.kcalPer100g ?? existing.kcalPer100g;
+    const nextKcalPer100g = resolvedFood
+      ? resolvedFood.kcalPer100g
+      : existing.kcalPer100g;
     const nextCookingStyle = (updates.cookingStyle ??
       existing.cookingStyle) as CookingStyle;
-    const nextFoodName = updates.foodName ?? existing.foodName;
+    const nextFoodName = resolvedFood ? resolvedFood.name : existing.foodName;
     const nextTotalKcal = calculateMealCalories(
       nextGrams,
       nextKcalPer100g,
       nextCookingStyle
     );
 
+    let macros: {
+      proteinGrams: number;
+      carbsGrams: number;
+      fatGrams: number;
+      macrosEstimated: boolean;
+    };
+
+    if (resolvedFood) {
+      macros = computeMacroSnapshot(nextGrams, nextTotalKcal, resolvedFood);
+    } else if (
+      existing.proteinGrams != null &&
+      existing.carbsGrams != null &&
+      existing.fatGrams != null &&
+      existing.grams > 0
+    ) {
+      const ratio = nextGrams / existing.grams;
+      macros = {
+        proteinGrams: Number((existing.proteinGrams * ratio).toFixed(2)),
+        carbsGrams: Number((existing.carbsGrams * ratio).toFixed(2)),
+        fatGrams: Number((existing.fatGrams * ratio).toFixed(2)),
+        macrosEstimated: Boolean(existing.macrosEstimated),
+      };
+    } else {
+      macros = computeMacroSnapshot(nextGrams, nextTotalKcal, null);
+    }
+
+    let nextEatenAt: Date | null | undefined = existing.eatenAt;
+    let nextDate = updates.date ? parseCalendarDate(updates.date) : existing.date;
+    let nextPeriod = (updates.slot ?? updates.period ?? existing.period) as MealPeriod;
+
+    if (updates.eatenAt !== undefined) {
+      if (updates.eatenAt === null) {
+        nextEatenAt = null;
+      } else {
+        const user = await this.prisma.user.findUnique({
+          where: { id: userId },
+          select: { timezone: true },
+        });
+        const tz = user?.timezone ?? DEFAULT_TIMEZONE;
+        const parsedEatenAt = new Date(updates.eatenAt);
+        nextEatenAt = parsedEatenAt;
+        nextPeriod = resolveMealSlot(parsedEatenAt, tz);
+        nextDate = parseCalendarDate(getTodayDateKey(tz, parsedEatenAt));
+      }
+    }
+
     const updated = await this.prisma.mealLog.update({
       where: { id: existing.id },
       data: {
-        date: updates.date ? parseCalendarDate(updates.date) : existing.date,
-        period: updates.period ?? existing.period,
+        foodItemId: resolvedFood ? resolvedFood.id : existing.foodItemId,
+        date: nextDate,
+        eatenAt: nextEatenAt,
+        period: nextPeriod,
         foodName: nextFoodName,
-        category:
-          updates.category?.trim() ||
-          (updates.foodName ? inferFoodCategory(nextFoodName) : existing.category),
+        foodImageUrl: resolvedFood
+          ? resolvedFood.thumbUrl ?? resolvedFood.imageUrl ?? null
+          : existing.foodImageUrl,
+        category: resolvedFood ? resolvedFood.category : existing.category,
         grams: nextGrams,
         kcalPer100g: nextKcalPer100g,
         totalKcal: nextTotalKcal,
+        proteinGrams: macros.proteinGrams,
+        carbsGrams: macros.carbsGrams,
+        fatGrams: macros.fatGrams,
+        macrosEstimated: macros.macrosEstimated,
         cookingStyle: nextCookingStyle,
         notes: updates.notes !== undefined ? updates.notes || null : existing.notes,
       },
     });
 
-    await this.cache.delByPrefix(cacheKeys.dashboardStatsPrefix(userId));
+    await bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId));
 
     return toMealLogDTO(updated);
   }
@@ -187,7 +403,7 @@ export class MealsService {
     }
 
     await this.prisma.mealLog.delete({ where: { id: existing.id } });
-    await this.cache.delByPrefix(cacheKeys.dashboardStatsPrefix(userId));
+    await bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId));
 
     return { deleted: true, id: existing.id };
   }

@@ -20,15 +20,19 @@ const SITE_DESCRIPTION =
 
 export const metadata: Metadata = {
   metadataBase: new URL(APP_URL),
+  manifest: "/manifest.webmanifest",
   title: {
     default: `${APP_NAME} — Your Calories, Under Control`,
     template: `%s | ${APP_NAME}`,
   },
   description: SITE_DESCRIPTION,
   icons: {
-    icon: "/logo/l.webp",
-    shortcut: "/logo/l.webp",
-    apple: "/logo/l.webp",
+    icon: [
+      { url: "/logo/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/logo/favicon-48.png", sizes: "48x48", type: "image/png" },
+    ],
+    shortcut: "/logo/favicon-32.png",
+    apple: "/logo/apple-touch-icon.png",
   },
   openGraph: {
     type: "website",

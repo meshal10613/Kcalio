@@ -1,11 +1,15 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { getServerAuthUser } from "@/lib/server-api";
+import { AuthRetryState } from "@/components/auth/AuthRetryState";
+import { getServerAuthState } from "@/lib/server-api";
 
 async function RootRedirector() {
-  const user = await getServerAuthUser();
-  if (user) {
-    if (user.mustChangePassword) {
+  const auth = await getServerAuthState();
+  if (auth.status === "transient_error") {
+    return <AuthRetryState httpStatus={auth.httpStatus} />;
+  }
+  if (auth.status === "authenticated") {
+    if (auth.user.mustChangePassword) {
       redirect("/change-password");
     }
     redirect("/dashboard");
