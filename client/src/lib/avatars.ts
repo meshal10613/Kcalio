@@ -19,6 +19,11 @@ export const MAN_AVATAR_OPTIONS: readonly AvatarOption[] = [
   { id: "man-08", gender: "MAN", label: "Forest Beard", ageHint: "27 yrs", src: "/avatars/man-08.jpg" },
   { id: "man-09", gender: "MAN", label: "Denim Classic", ageHint: "29 yrs", src: "/avatars/man-09.jpg" },
   { id: "man-10", gender: "MAN", label: "Charcoal Zip", ageHint: "30 yrs", src: "/avatars/man-10.jpg" },
+  { id: "man-11", gender: "MAN", label: "Burgundy Hoodie", ageHint: "25 yrs", src: "/avatars/man-11.jpg" },
+  { id: "man-12", gender: "MAN", label: "Teal Knit", ageHint: "28 yrs", src: "/avatars/man-12.jpg" },
+  { id: "man-13", gender: "MAN", label: "Sky Linen", ageHint: "31 yrs", src: "/avatars/man-13.jpg" },
+  { id: "man-14", gender: "MAN", label: "Navy Polo", ageHint: "34 yrs", src: "/avatars/man-14.jpg" },
+  { id: "man-15", gender: "MAN", label: "Olive Overshirt", ageHint: "35 yrs", src: "/avatars/man-15.jpg" },
 ] as const;
 
 export const WOMAN_AVATAR_OPTIONS: readonly AvatarOption[] = [
@@ -31,6 +36,9 @@ export const WOMAN_AVATAR_OPTIONS: readonly AvatarOption[] = [
   { id: "woman-07", gender: "WOMAN", label: "Forest Casual", ageHint: "24 yrs", src: "/avatars/woman-07.jpg" },
   { id: "woman-08", gender: "WOMAN", label: "Lilac Glasses", ageHint: "25 yrs", src: "/avatars/woman-08.jpg" },
   { id: "woman-09", gender: "WOMAN", label: "Olive Wave", ageHint: "28 yrs", src: "/avatars/woman-09.jpg" },
+  { id: "woman-10", gender: "WOMAN", label: "Mint Bob", ageHint: "23 yrs", src: "/avatars/woman-10.jpg" },
+  { id: "woman-11", gender: "WOMAN", label: "Teal Braid", ageHint: "26 yrs", src: "/avatars/woman-11.jpg" },
+  { id: "woman-12", gender: "WOMAN", label: "Mauve Hijab", ageHint: "27 yrs", src: "/avatars/woman-12.jpg" },
 ] as const;
 
 export const ALL_AVATAR_OPTIONS: readonly AvatarOption[] = [

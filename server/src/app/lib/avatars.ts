@@ -11,6 +11,11 @@ export const MAN_AVATAR_IDS = [
   "man-08",
   "man-09",
   "man-10",
+  "man-11",
+  "man-12",
+  "man-13",
+  "man-14",
+  "man-15",
 ] as const;
 
 export const WOMAN_AVATAR_IDS = [
@@ -23,6 +28,9 @@ export const WOMAN_AVATAR_IDS = [
   "woman-07",
   "woman-08",
   "woman-09",
+  "woman-10",
+  "woman-11",
+  "woman-12",
 ] as const;
 
 export const ALL_AVATAR_IDS = [...MAN_AVATAR_IDS, ...WOMAN_AVATAR_IDS] as const;

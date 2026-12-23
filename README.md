@@ -12,7 +12,7 @@ Kcalio/
 │   ├── .env.production             # Production client env
 │   ├── Dockerfile                  # Multi-stage standalone Next.js runtime
 │   ├── public/
-│   │   ├── avatars/                # Curated 1:1 square preset avatars (ages 15–40: 10 men + 9 women installed; 21 pending quota reset)
+│   │   ├── avatars/                # Curated 1:1 square preset avatars (ages 15–40: 15 men + 12 women installed; 13 remaining)
 │   │   └── logo/                   # App icon (l.webp) and social share banner (logo.webp)
 │   └── src/
 │       ├── app/                    # App Router pages (auth, verify-otp, onboarding, dashboard, body, workouts, profile, admin)
