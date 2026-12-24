@@ -883,22 +883,8 @@ export class WorkoutsService {
       await this.prisma.exercise.upsert({
         where: { slug: item.slug },
         update: {
-          name: item.name,
-          environment: item.environment,
-          split: item.split,
-          muscles: item.muscles,
-          equipment: item.equipment,
-          level: item.level,
-          measureType: item.measureType,
-          defaultSets: item.defaultSets,
-          defaultReps: item.defaultReps,
-          defaultDurationSeconds: item.defaultDurationSeconds,
-          kcalPerSet: item.kcalPerSet,
-          cues: item.cues,
-          animationKey: item.animationKey,
           videoPath: item.videoPath,
           posterPath: item.posterPath,
-          isActive: true,
         },
         create: {
           ...item,

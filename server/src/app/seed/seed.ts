@@ -259,6 +259,29 @@ export async function seedAdminUser(
   return admin;
 }
 
+export async function seedFoodPresets(
+  prisma: PrismaClient,
+  adminId: string
+): Promise<void> {
+  for (const item of BANGLADESHI_FOOD_PRESETS) {
+    const normalizedName = item.name.trim().toLowerCase();
+    const existing = await prisma.foodItem.findUnique({
+      where: { normalizedName },
+      select: { id: true },
+    });
+    if (!existing) {
+      await prisma.foodItem.create({
+        data: {
+          createdById: adminId,
+          normalizedName,
+          isActive: true,
+          ...item,
+        },
+      });
+    }
+  }
+}
+
 async function main() {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
@@ -271,29 +294,7 @@ async function main() {
 
   try {
     const admin = await seedAdminUser(prisma);
-
-  for (const item of BANGLADESHI_FOOD_PRESETS) {
-    const normalizedName = item.name.trim().toLowerCase();
-    await prisma.foodItem.upsert({
-      where: {
-        normalizedName,
-      },
-      update: {
-        category: item.category,
-        kcalPer100g: item.kcalPer100g,
-        proteinPer100g: item.proteinPer100g,
-        carbsPer100g: item.carbsPer100g,
-        fatPer100g: item.fatPer100g,
-        defaultCookingStyle: item.defaultCookingStyle,
-      },
-      create: {
-        createdById: admin.id,
-        normalizedName,
-        isActive: true,
-        ...item,
-      },
-    });
-  }
+    await seedFoodPresets(prisma, admin.id);
 
   const existingMeals = await prisma.mealLog.count({
     where: { userId: admin.id },

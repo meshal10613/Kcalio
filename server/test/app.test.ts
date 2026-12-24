@@ -1238,6 +1238,51 @@ function createMockPrisma() {
           return { ...row };
         }
       ),
+      upsert: vi.fn(
+        async ({
+          where,
+          update,
+          create,
+        }: {
+          where: { slug: string };
+          update: Record<string, unknown>;
+          create: Record<string, unknown>;
+        }) => {
+          const existing = Array.from(catalogExercises.values()).find(
+            (r) => r.slug === where.slug
+          );
+          const now = new Date();
+          if (existing) {
+            Object.assign(existing, update, { updatedAt: now });
+            return { ...existing };
+          }
+          const id = crypto.randomUUID();
+          const row = {
+            id,
+            slug: String(create.slug),
+            name: String(create.name),
+            environment: String(create.environment ?? "HOME"),
+            split: String(create.split ?? "FULL_BODY"),
+            muscles: String(create.muscles ?? ""),
+            equipment: String(create.equipment ?? "bodyweight"),
+            level: String(create.level ?? "beginner"),
+            measureType: String(create.measureType ?? "REPS"),
+            defaultSets: Number(create.defaultSets ?? 3),
+            defaultReps: Number(create.defaultReps ?? 12),
+            defaultDurationSeconds: (create.defaultDurationSeconds as number | null) ?? null,
+            kcalPerSet: Number(create.kcalPerSet ?? 16),
+            cues: (create.cues as string[]) ?? [],
+            animationKey: String(create.animationKey ?? "full_body"),
+            videoPath: (create.videoPath as string | null) ?? null,
+            posterPath: (create.posterPath as string | null) ?? null,
+            isActive: create.isActive !== undefined ? Boolean(create.isActive) : true,
+            createdAt: now,
+            updatedAt: now,
+          };
+          catalogExercises.set(id, row);
+          return { ...row };
+        }
+      ),
     },
     workoutExercise: {
       findMany: vi.fn(async ({ where }: { where: { userId: string } }) =>
@@ -4155,5 +4200,107 @@ describe("Fastify API integration", () => {
     expect(added.every((l) => l.environment === "HOME" || l.environment === "GYM")).toBe(true);
 
     await app.close();
+  });
+
+  it("makes food seeding create-only and preserves archived/edited exercises on GitHub sync", async () => {
+    const { mockPrisma } = createMockPrisma();
+    const cache = new InMemoryCacheService();
+    const admin = await mockPrisma.user.findUnique({
+      where: { email: "admin@kcalio.local" },
+      select: { id: true },
+    });
+
+    // 1. Seed food presets, edit one, re-seed -> edit must be preserved
+    const { seedFoodPresets } = await import("../src/app/seed/seed");
+    await seedFoodPresets(mockPrisma, admin!.id);
+
+    const seededFoods = await mockPrisma.foodItem.findMany({});
+    const firstFood = seededFoods[0];
+    expect(firstFood).toBeTruthy();
+
+    await mockPrisma.foodItem.update({
+      where: { id: firstFood!.id },
+      data: { kcalPer100g: 999 },
+    });
+
+    await seedFoodPresets(mockPrisma, admin!.id);
+    const afterReseed = await mockPrisma.foodItem.findUnique({
+      where: { id: firstFood!.id },
+      select: { kcalPer100g: true },
+    });
+    expect(afterReseed?.kcalPer100g).toBe(999);
+
+    // 2. Sync exercises from GitHub, archive & edit one, re-sync -> archive & edit preserved
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify([
+            {
+              slug: "push-up",
+              name: "Push-Up",
+              primaryMuscle: "chest",
+              equipment: ["bodyweight"],
+              level: "beginner",
+              video: { path: "videos/push-up.mp4" },
+            },
+          ]),
+          { status: 200, headers: { "content-type": "application/json" } }
+        )
+      )
+    );
+
+    try {
+      const { app } = await buildApp({
+        prisma: mockPrisma,
+        cache,
+        pingPostgres: async () => ({ ok: true, latencyMs: 1 }),
+        enableRateLimit: false,
+        enableSwagger: false,
+        logger: false,
+      });
+
+      const adminLogin = await app.inject({
+        method: "POST",
+        url: "/api/v1/auth/login",
+        payload: { email: "admin@kcalio.local", password: "SecretPass123!" },
+      });
+      const adminCookie = adminLogin.cookies.find((c) => c.name === "access_token")!.value;
+
+      const firstSync = await app.inject({
+        method: "POST",
+        url: "/api/v1/admin/exercises/sync-github",
+        cookies: { access_token: adminCookie },
+      });
+      expect(firstSync.statusCode).toBe(200);
+
+      const ex = await mockPrisma.exercise.findUnique({
+        where: { slug: "push-up" },
+        select: { id: true },
+      });
+      await app.inject({
+        method: "PATCH",
+        url: `/api/v1/admin/exercises/${ex!.id}`,
+        cookies: { access_token: adminCookie },
+        payload: { kcalPerSet: 42, isActive: false },
+      });
+
+      const secondSync = await app.inject({
+        method: "POST",
+        url: "/api/v1/admin/exercises/sync-github",
+        cookies: { access_token: adminCookie },
+      });
+      expect(secondSync.statusCode).toBe(200);
+
+      const afterSync = await mockPrisma.exercise.findUnique({
+        where: { slug: "push-up" },
+        select: { kcalPerSet: true, isActive: true },
+      });
+      expect(afterSync?.isActive).toBe(false);
+      expect(afterSync?.kcalPerSet).toBe(42);
+
+      await app.close();
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });
