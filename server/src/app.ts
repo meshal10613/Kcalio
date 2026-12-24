@@ -15,6 +15,11 @@ import type { PrismaClient } from "./app/generated/prisma/client";
 import type { CacheService } from "./app/lib/cache";
 import { AppError } from "./app/lib/errors";
 import { MAX_IMAGE_BYTES } from "./app/lib/images";
+import {
+  AsyncFireAndForgetEmailDispatcher,
+  BullMqEmailDispatcher,
+  type EmailDispatcher,
+} from "./app/lib/email-queue";
 import { pingPostgres, prisma as defaultPrisma } from "./app/lib/prisma";
 import { RedisCacheService } from "./app/lib/redis";
 import {
@@ -70,6 +75,7 @@ export interface BuildAppOptions {
   cache?: CacheService;
   storage?: StorageService;
   pushDispatcher?: PushDispatcher;
+  emailDispatcher?: EmailDispatcher;
   redisClient?: Redis;
   pingPostgres?: () => Promise<{ ok: boolean; latencyMs: number }>;
   enableRateLimit?: boolean;
@@ -216,14 +222,24 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
     (env.NODE_ENV === "test"
       ? new NoopPushDispatcher()
       : new BullMqPushDispatcher(prisma));
+  const emailDispatcher =
+    options.emailDispatcher ??
+    (env.NODE_ENV === "test"
+      ? new AsyncFireAndForgetEmailDispatcher()
+      : new BullMqEmailDispatcher());
 
   app.addHook("onClose", async () => {
-    await pushDispatcher.close();
+    await Promise.all([pushDispatcher.close(), emailDispatcher.close()]);
   });
 
   const { authenticate, requireRole } = createAuthGuards(cache, prisma);
   const settingsService = new SettingsService(prisma, cache);
-  const authService = new AuthService(prisma, cache, settingsService);
+  const authService = new AuthService(
+    prisma,
+    cache,
+    settingsService,
+    emailDispatcher
+  );
   const usersService = new UsersService(
     prisma,
     cache,

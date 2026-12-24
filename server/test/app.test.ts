@@ -3654,4 +3654,78 @@ describe("Fastify API integration", () => {
 
     await app.close();
   });
+
+  it("queues forgotPassword and send-otp emails without awaiting slow delivery", async () => {
+    const emailMod = await import("../src/app/lib/email");
+    const resetSpy = vi
+      .spyOn(emailMod, "sendPasswordResetEmail")
+      .mockImplementation(
+        () =>
+          new Promise((resolve) =>
+            setTimeout(() => resolve({ sent: true }), 400)
+          )
+      );
+    const otpSpy = vi
+      .spyOn(emailMod, "sendOtpEmail")
+      .mockImplementation(
+        () =>
+          new Promise((resolve) =>
+            setTimeout(() => resolve({ sent: true }), 400)
+          )
+      );
+
+    try {
+      const { mockPrisma } = createMockPrisma();
+      const cache = new InMemoryCacheService();
+      const { app } = await buildApp({
+        prisma: mockPrisma,
+        cache,
+        pingPostgres: async () => ({ ok: true, latencyMs: 1 }),
+        enableRateLimit: false,
+        enableSwagger: false,
+        logger: false,
+      });
+
+      const t0 = Date.now();
+      const forgotRes = await app.inject({
+        method: "POST",
+        url: "/api/v1/auth/forgot-password",
+        payload: { email: "user@kcalio.local" },
+      });
+      const forgotElapsed = Date.now() - t0;
+      expect(forgotRes.statusCode).toBe(200);
+      expect(forgotElapsed).toBeLessThan(250);
+
+      await app.inject({
+        method: "POST",
+        url: "/api/v1/auth/register",
+        payload: {
+          name: "Timing User",
+          email: "timing@kcalio.local",
+          password: "SecretPass123!",
+          confirmPassword: "SecretPass123!",
+        },
+      });
+      const timingUser = await mockPrisma.user.findUnique({
+        where: { email: "timing@kcalio.local" },
+        select: { id: true },
+      });
+      await cache.del(`kcalio:auth:otp-cooldown:${timingUser!.id}`);
+
+      const t1 = Date.now();
+      const otpRes = await app.inject({
+        method: "POST",
+        url: "/api/v1/auth/send-otp",
+        payload: { email: "timing@kcalio.local" },
+      });
+      const otpElapsed = Date.now() - t1;
+      expect(otpRes.statusCode).toBe(200);
+      expect(otpElapsed).toBeLessThan(250);
+
+      await app.close();
+    } finally {
+      resetSpy.mockRestore();
+      otpSpy.mockRestore();
+    }
+  });
 });

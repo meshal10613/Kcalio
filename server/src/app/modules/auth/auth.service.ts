@@ -3,9 +3,12 @@ import bcrypt from "bcryptjs";
 import { env } from "../../config/env";
 import { CACHE_TTL, cacheKeys, type CacheService } from "../../lib/cache";
 import {
+  AsyncFireAndForgetEmailDispatcher,
+  type EmailDispatcher,
+} from "../../lib/email-queue";
+import {
   sendOtpEmail,
   sendPasswordChangedEmail,
-  sendPasswordResetEmail,
   sendWelcomeEmail,
 } from "../../lib/email";
 import {
@@ -101,7 +104,8 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly cache: CacheService,
-    private readonly settings?: SettingsService
+    private readonly settings?: SettingsService,
+    private readonly emailDispatcher: EmailDispatcher = new AsyncFireAndForgetEmailDispatcher()
   ) {}
 
   private async getRefreshGrace(
@@ -913,17 +917,18 @@ export class AuthService {
     const clientBase = env.CLIENT_URL.replace(/\/+$/, "");
     const resetUrl = `${clientBase}/reset-password?token=${rawToken}`;
 
-    const mailResult = await sendPasswordResetEmail({
+    await this.emailDispatcher.enqueue({
+      kind: "password-reset",
       to: user.email,
       name: user.name,
       resetUrl,
       otp: rawOtp,
     });
 
-    if (env.NODE_ENV !== "production" && mailResult.devPreview) {
+    if (env.NODE_ENV !== "production") {
       return {
         message: AUTH_MESSAGES.FORGOT_PASSWORD_SENT,
-        devPreviewUrl: mailResult.devPreview,
+        devPreviewUrl: resetUrl,
       };
     }
 
@@ -952,19 +957,31 @@ export class AuthService {
 
     await this.enforceOtpSendLimits(user.id);
 
-    const mailResult = await this.createAndSendAccountOtp(
-      user.id,
-      user.email,
-      user.name,
-      user.status === "PENDING"
-        ? "activate your Kcalio account"
-        : "verify your identity"
-    );
+    const rawOtp = String(crypto.randomInt(100000, 1000000));
+    const hashedOtp = hashToken(rawOtp);
+    const otpExpiry = new Date(Date.now() + AUTH_CONSTANTS.OTP_EXPIRES_MS);
 
-    if (env.NODE_ENV !== "production" && mailResult.devPreview) {
+    await this.prisma.account.update({
+      where: { userId: user.id },
+      data: {
+        otp: hashedOtp,
+        otpExpiresIn: otpExpiry,
+      },
+    });
+
+    await this.emailDispatcher.enqueue({
+      kind: "otp",
+      to: user.email,
+      name: user.name,
+      otp: rawOtp,
+      purpose: "activate your Kcalio account",
+      expiresMinutes: 15,
+    });
+
+    if (env.NODE_ENV !== "production") {
       return {
         message: AUTH_MESSAGES.OTP_SENT,
-        devPreviewOtp: mailResult.devPreview,
+        devPreviewOtp: rawOtp,
       };
     }
 
