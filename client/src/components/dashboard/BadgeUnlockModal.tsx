@@ -68,7 +68,7 @@ export function BadgeUnlockModal({
         className="max-w-sm cursor-pointer overflow-hidden rounded-md border-border/80 bg-card p-0 shadow-2xl"
       >
         {/* Top Celebration Stage */}
-        <div className="relative flex flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-primary/14 via-primary/5 to-transparent px-6 pt-8 pb-5">
+        <div className="relative flex flex-col items-center justify-center overflow-hidden bg-linear-to-b from-primary/14 via-primary/5 to-transparent px-6 pt-8 pb-5">
           {/* Expanding celebration ring */}
           <motion.div
             key={`${badge.key}-ring`}

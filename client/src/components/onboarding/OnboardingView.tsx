@@ -343,7 +343,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
       >
-        <div className="absolute -top-40 left-1/2 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
+        <div className="absolute -top-40 left-1/2 h-105 w-180 -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
       </div>
 
       <header className="relative z-10 flex items-center justify-between px-6 py-5 sm:px-8">
@@ -855,7 +855,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                       </p>
                       <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-sky-500 via-emerald-500 to-amber-500 transition-all duration-700"
+                          className="h-full rounded-full bg-linear-to-r from-sky-500 via-emerald-500 to-amber-500 transition-all duration-700"
                           style={{ width: `${bmiMeterPercent}%` }}
                         />
                       </div>

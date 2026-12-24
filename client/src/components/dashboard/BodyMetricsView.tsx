@@ -76,7 +76,7 @@ const BodyMetricsChart = dynamic(
     ),
   {
     ssr: false,
-    loading: () => <Skeleton className="h-[250px] w-full rounded-xl" />,
+    loading: () => <Skeleton className="h-62.5 w-full rounded-xl" />,
   }
 );
 
@@ -529,9 +529,9 @@ function BodyMetricsContent() {
               compact
             />
           ) : isHistoryLoading && entries.length === 0 ? (
-            <Skeleton className="h-[250px] w-full rounded-xl" />
+            <Skeleton className="h-62.5 w-full rounded-xl" />
           ) : entries.length === 0 ? (
-            <div className="flex h-[220px] flex-col items-center justify-center rounded-xl border border-dashed border-border p-4 text-center">
+            <div className="flex h-55 flex-col items-center justify-center rounded-xl border border-dashed border-border p-4 text-center">
               <Scale
                 className="mb-2 size-8 text-muted-foreground/60"
                 aria-hidden="true"
@@ -544,7 +544,7 @@ function BodyMetricsContent() {
               </p>
             </div>
           ) : !mounted ? (
-            <Skeleton className="h-[250px] w-full rounded-xl" />
+            <Skeleton className="h-62.5 w-full rounded-xl" />
           ) : (
             <BodyMetricsChart data={chartData} />
           )}
@@ -615,7 +615,7 @@ function BodyMetricsContent() {
                         <TableCell className="text-right font-mono text-xs text-muted-foreground">
                           {entry.bmr ? `${formatKcal(entry.bmr)} kcal` : "—"}
                         </TableCell>
-                        <TableCell className="max-w-[200px] truncate text-xs text-muted-foreground">
+                        <TableCell className="max-w-50 truncate text-xs text-muted-foreground">
                           {entry.notes || "—"}
                         </TableCell>
                         <TableCell className="text-right">
