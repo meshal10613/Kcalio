@@ -111,17 +111,23 @@ function BodyMetricsContent() {
   const todayKey = getTodayDateKey(user?.timezone);
 
   const [range, setRange] = useState<MetricRange>("30d");
-  const [date, setDate] = useState(todayKey);
-  const [weightInput, setWeightInput] = useState(
-    user?.weight !== null && user?.weight !== undefined
+  const [dateDraft, setDateDraft] = useState<string | null>(null);
+  const [weightDraft, setWeightDraft] = useState<string | null>(null);
+  const [heightDraft, setHeightDraft] = useState<string | null>(null);
+  const date = dateDraft ?? todayKey;
+  const weightInput =
+    weightDraft ??
+    (user?.weight !== null && user?.weight !== undefined
       ? String(user.weight)
-      : "68"
-  );
-  const [heightInput, setHeightInput] = useState(
-    user?.height !== null && user?.height !== undefined
+      : "");
+  const heightInput =
+    heightDraft ??
+    (user?.height !== null && user?.height !== undefined
       ? String(user.height)
-      : "172"
-  );
+      : "");
+  const setDate = setDateDraft;
+  const setWeightInput = setWeightDraft;
+  const setHeightInput = setHeightDraft;
   const [notes, setNotes] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<BodyMetricLog | null>(null);
