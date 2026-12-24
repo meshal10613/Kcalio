@@ -38,6 +38,7 @@ import {
 } from "../../lib/tokens";
 import type { PrismaClient } from "../../generated/prisma/client";
 import { AUTH_CODES, AUTH_CONSTANTS, AUTH_MESSAGES } from "./auth.constant";
+import type { SettingsService } from "../settings/settings.service";
 import type {
   AuthSessionResult,
   IssuedDualTokens,
@@ -98,7 +99,8 @@ export class AuthService {
 
   constructor(
     private readonly prisma: PrismaClient,
-    private readonly cache: CacheService
+    private readonly cache: CacheService,
+    private readonly settings?: SettingsService
   ) {}
 
   private async getRefreshGrace(
@@ -298,6 +300,14 @@ export class AuthService {
   }
 
   async register(input: RegisterBody): Promise<RegisterResult> {
+    const siteSettings = await this.settings?.getSettings();
+    if (siteSettings && !siteSettings.registrationEnabled) {
+      throw new ForbiddenError(
+        "New registrations are currently disabled by the administrator.",
+        "REGISTRATION_DISABLED"
+      );
+    }
+
     const email = input.email.trim().toLowerCase();
     const existing = await this.prisma.user.findUnique({
       where: { email },
@@ -325,7 +335,7 @@ export class AuthService {
         email,
         role: "USER",
         status: "PENDING",
-        dailyCalorieGoal: 2000,
+        dailyCalorieGoal: siteSettings?.defaultDailyCalorieGoal ?? 2000,
         account: {
           create: {
             password: hashedPassword,
@@ -388,6 +398,14 @@ export class AuthService {
     const validPassword = await bcrypt.compare(password, user.account.password);
     if (!validPassword) {
       throw new UnauthorizedError(AUTH_MESSAGES.INVALID_CREDENTIALS);
+    }
+
+    const siteSettings = await this.settings?.getSettings();
+    if (siteSettings && !siteSettings.loginEnabled && user.role !== "ADMIN") {
+      throw new ForbiddenError(
+        "Sign-in is temporarily disabled by the administrator.",
+        "LOGIN_DISABLED"
+      );
     }
 
     if (user.status === "BLOCKED") {

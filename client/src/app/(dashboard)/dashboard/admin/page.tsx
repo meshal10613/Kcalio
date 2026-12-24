@@ -1,10 +1,5 @@
-import type { Metadata } from "next";
-import { AdminUsersView } from "@/components/dashboard/AdminUsersView";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "User Management",
-};
-
-export default function AdminUsersPage() {
-  return <AdminUsersView />;
+export default function AdminUsersRedirectPage() {
+  redirect("/admin/users");
 }

@@ -9,7 +9,7 @@ Browser (:3000)
   ├── Page / SSR requests ──▶ Next.js client (proxy.ts + Server Components)
   │                              │  (forwards Cookie header over API_INTERNAL_URL)
   │                              ▼
-  └── API / RTK Query ──────▶ Fastify server (:4000 /api/*)
+  └── API / RTK Query ──────▶ Fastify server (:5000 /api/v1/*)
                                  ├── Redis (rate limiting, cache, JWT revocation)
                                  └── PostgreSQL via Prisma 7 (users, accounts, sessions, foods, meals, metrics, workouts)
 ```
@@ -44,13 +44,13 @@ Browser (:3000)
 1. **Single Secret, Typed Claims**: Both access (`1h`) and refresh (`30d`) tokens are signed with `JWT_SECRET` using HS256 via `jose`, but carry explicit `type: "access"` and `type: "refresh"` claims. `verifyAccessToken` rejects refresh tokens and vice versa.
 2. **HttpOnly Dual Cookies**: Browser clients store `access_token` and `refresh_token` in `HttpOnly`, `SameSite=Lax` cookies. API consumers can also send `Authorization: Bearer <access_token>`.
 3. **Registration, `UserStatus` & 3-Session Enforcement**:
-   - Newly registered users start with `status: PENDING` and receive a 6-digit OTP (`otp-verification.ejs`). Calling `POST /api/auth/verify-otp` activates the account (`status: ACTIVE`) and dispatches `welcome.ejs`.
+   - Newly registered users start with `status: PENDING` and receive a 6-digit OTP (`otp-verification.ejs`). Calling `POST /api/v1/auth/verify-otp` activates the account (`status: ACTIVE`) and dispatches `welcome.ejs`.
    - `BLOCKED` users are rejected on login/refresh (`403 ACCOUNT_BLOCKED`), while `PENDING` users receive a fresh OTP on login (`403 OTP_REQUIRED`).
    - Users are limited to at most **3 active sessions**. Logging in when 3 active sessions already exist returns `409 SESSION_LIMIT_REACHED`, prompting the client confirmation modal (`forceReplaceSessions: true` deletes all 3 prior sessions and invalidates prior access tokens via Redis `revokedBefore`).
-   - Administrators (`Role.ADMIN`) can list users (`GET /api/users`) and change any user's status (`PATCH /api/users/:id/status`), which immediately deletes all of that user's `Session` rows and invalidates cached tokens/profile.
+   - Administrators (`Role.ADMIN`) can list users (`GET /api/v1/users`) and change any user's status (`PATCH /api/v1/users/:id/status`), which immediately deletes all of that user's `Session` rows and invalidates cached tokens/profile.
 4. **Isolated `Account` Secrets Model**: Credentials and recovery secrets (`password`, `mustChangePassword`, `otp`, `otpExpiresIn`, `resetToken`, `resetTokenExpiry`) live exclusively in a 1-to-1 `Account` model linked to `User`, so queries returning `User` profiles never expose secrets to `client/`.
 5. **Immediate Access Token Revocation**:
-   - `POST /api/auth/logout` blacklists the token's `jti` in Redis until its `exp` timestamp.
+   - `POST /api/v1/auth/logout` blacklists the token's `jti` in Redis until its `exp` timestamp.
    - Password changes/resets write `revoked-before` (`Date.now()`) to Redis and invalidate older tokens via `iatMs <= revokedBeforeMs`.
 
 ### Redis Caching Strategy
@@ -85,6 +85,6 @@ Prefix invalidation uses non-blocking Redis `SCAN` (`scanStream`) rather than bl
 - **Onboarding & Phone Input**: Post-OTP onboarding (`/onboarding`) captures required international phone number (`react-phone-number-input`, default Bangladesh `+880`), gender, date of birth, height, weight, and recommended daily calorie goal, concluding with animated BMI & BMR insights—or users may skip directly to `/dashboard`.
 - **Body Architecture & History (`/dashboard/body`)**: Interactive biomechanical SVG human model dynamically proportioned by height, weight, age, gender, BMI, and BMR paired with daily weight/height logging and `7d`/`30d`/`90d`/`all` historical trend analytics.
 - **Animated Workouts Studio (`/dashboard/workouts`)**: Personalized split builder (`CHEST_DAY`, `BACK_DAY`, `LEG_DAY`, `FULL_BODY`, `CUSTOM`, etc.) with GPU-composited exercise figure animations, inline sets/reps controls, and checkmark toggles that tally burned calories directly into `/dashboard`.
-- **SSR & Proxy Auth Guard (`src/proxy.ts` + `src/lib/server-api.ts`)**: Validates incoming cookies against Fastify `GET /api/users/profile` over `API_INTERNAL_URL`, silently invokes `POST /api/auth/refresh` when the access token has expired, forwards rotated `Set-Cookie` headers to the browser, and passes refreshed tokens to downstream Server Components via `x-refreshed-access-token`.
+- **SSR & Proxy Auth Guard (`src/proxy.ts` + `src/lib/server-api.ts`)**: Validates incoming cookies against Fastify `GET /api/v1/users/profile` over `API_INTERNAL_URL`, silently invokes `POST /api/v1/auth/refresh` when the access token has expired, forwards rotated `Set-Cookie` headers to the browser, and passes refreshed tokens to downstream Server Components via `x-refreshed-access-token`.
 - **State & Caching (`src/store/`)**: Redux Toolkit (`userSlice`) + RTK Query (`baseApi`) with single-flight automatic re-authentication on `401` responses.
 - **Domain Types (`src/types/`)**: Split cleanly across `enum.ts`, `user.ts`, `food.ts`, `meal.ts`, `metrics.ts`, `workout.ts`, and `dashboard.ts`.

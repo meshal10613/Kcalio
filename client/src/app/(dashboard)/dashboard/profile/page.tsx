@@ -1,10 +1,5 @@
-import type { Metadata } from "next";
-import { UserProfileView } from "@/components/dashboard/UserProfileView";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Profile & Settings",
-};
-
-export default function ProfilePage() {
-  return <UserProfileView />;
+export default function DashboardProfileRedirectPage() {
+  redirect("/profile");
 }

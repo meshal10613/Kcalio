@@ -178,7 +178,9 @@ export const workoutLogDtoSchema = z.object({
   kcalPerSet: z.number(),
   caloriesBurned: z.number().int(),
   completed: z.boolean(),
+  completedSetIndices: z.array(z.number().int()).optional(),
   completedAt: z.string().nullable(),
+  sortOrder: z.number().int().optional(),
   animationKey: z.string(),
   videoPath: z.string().nullable().optional(),
   posterPath: z.string().nullable().optional(),
@@ -276,7 +278,17 @@ export const updateWorkoutLogBodySchema = z.object({
     .max(WORKOUT_LIMITS.KCAL_PER_SET_MAX)
     .optional(),
   completed: z.boolean().optional(),
+  completedSetIndices: z.array(z.number().int().min(0).max(29)).max(30).optional(),
   notes: z.string().trim().max(WORKOUT_LIMITS.NOTES_MAX).nullable().optional(),
+});
+
+export const reorderWorkoutLogsBodySchema = z.object({
+  date: calendarDateSchema,
+  orderedIds: z.array(z.string().uuid()).min(1).max(100),
+});
+
+export const reorderWorkoutLogsResponseSchema = z.object({
+  updatedCount: z.number().int(),
 });
 
 export const addSplitRoutineBodySchema = z.object({

@@ -25,6 +25,7 @@ export const cacheKeys = {
   revokedBefore: (userId: string) => `kcalio:auth:revoked-before:${userId}`,
   otpAttempts: (userId: string) => `kcalio:auth:otp-attempts:${userId}`,
   refreshGrace: (sessionId: string) => `kcalio:auth:refresh-grace:${sessionId}`,
+  siteSettings: () => `kcalio:site:settings`,
 } as const;
 
 export const CACHE_TTL = {
@@ -33,6 +34,7 @@ export const CACHE_TTL = {
   DASHBOARD_STATS_SECONDS: 300,
   OTP_ATTEMPTS_SECONDS: 900,
   REFRESH_GRACE_SECONDS: 10,
+  SITE_SETTINGS_SECONDS: 60,
   VERSION_SECONDS: 86400,
 } as const;
 

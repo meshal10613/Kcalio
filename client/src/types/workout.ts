@@ -64,6 +64,8 @@ export interface WorkoutLog {
   kcalPerSet: number;
   caloriesBurned: number;
   completed: boolean;
+  completedSetIndices?: number[];
+  sortOrder?: number;
   completedAt: string | null;
   animationKey: WorkoutAnimationKey;
   notes: string | null;
@@ -130,7 +132,13 @@ export interface UpdateWorkoutLogRequest {
   durationSeconds?: number | null;
   kcalPerSet?: number;
   completed?: boolean;
+  completedSetIndices?: number[];
   split?: WorkoutSplit;
   customSplitName?: string;
   notes?: string;
+}
+
+export interface ReorderWorkoutLogsRequest {
+  date: string;
+  orderedIds: string[];
 }

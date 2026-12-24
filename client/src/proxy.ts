@@ -53,6 +53,9 @@ async function verifyAccessTokenLocally(
     }
 
     const secret = process.env.JWT_SECRET?.trim();
+    if (!secret && process.env.NODE_ENV === "production") {
+      return null;
+    }
     if (secret && typeof crypto !== "undefined" && crypto.subtle) {
       const key = await crypto.subtle.importKey(
         "raw",
@@ -104,7 +107,8 @@ function isProtectedPagePath(pathname: string): boolean {
     pathname.startsWith("/dashboard") ||
     pathname.startsWith("/onboarding") ||
     pathname.startsWith("/change-password") ||
-    pathname.startsWith("/admin-dashboard")
+    pathname.startsWith("/profile") ||
+    pathname.startsWith("/admin")
   );
 }
 
@@ -247,7 +251,11 @@ export async function proxy(request: NextRequest) {
 
   if (PUBLIC_AUTH_PAGES.has(pathname)) {
     if (claims) {
-      const target = claims.mustChangePassword ? "/change-password" : "/dashboard";
+      const target = claims.mustChangePassword
+        ? "/change-password"
+        : claims.role === "ADMIN"
+          ? "/admin"
+          : "/dashboard";
       const response = NextResponse.redirect(new URL(target, request.url));
       applySetCookies(response, refreshedSetCookies);
       return response;
@@ -275,7 +283,8 @@ export async function proxy(request: NextRequest) {
 
     if (
       (pathname.startsWith("/admin-dashboard") ||
-        pathname.startsWith("/dashboard/admin")) &&
+        pathname.startsWith("/dashboard/admin") ||
+        pathname.startsWith("/admin")) &&
       claims.role !== "ADMIN"
     ) {
       const response = NextResponse.redirect(new URL("/dashboard", request.url));
@@ -284,17 +293,21 @@ export async function proxy(request: NextRequest) {
     }
 
     if (
-      (pathname.startsWith("/dashboard/body") ||
-        pathname.startsWith("/dashboard/workouts") ||
+      (pathname.startsWith("/dashboard") ||
         pathname.startsWith("/onboarding")) &&
       claims.role === "ADMIN"
     ) {
-      const response = NextResponse.redirect(new URL("/dashboard", request.url));
+      const response = NextResponse.redirect(new URL("/admin", request.url));
       applySetCookies(response, refreshedSetCookies);
       return response;
     }
 
-    if (claims.mustChangePassword && pathname.startsWith("/dashboard")) {
+    if (
+      claims.mustChangePassword &&
+      (pathname.startsWith("/dashboard") ||
+        pathname.startsWith("/admin") ||
+        pathname.startsWith("/profile"))
+    ) {
       const response = NextResponse.redirect(new URL("/change-password", request.url));
       applySetCookies(response, refreshedSetCookies);
       return response;
@@ -334,6 +347,8 @@ export const config = {
     "/change-password",
     "/onboarding",
     "/dashboard/:path*",
+    "/admin/:path*",
+    "/profile/:path*",
     "/admin-dashboard/:path*",
   ],
 };

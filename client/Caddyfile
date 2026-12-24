@@ -1,0 +1,32 @@
+# Kcalio Next.js Frontend Reverse Proxy (Standalone client/ deployment)
+# - Local / HTTP:  CLIENT_SITE_ADDRESS=http://localhost
+# - Production:    CLIENT_SITE_ADDRESS=yourdomain.com (automatic Let's Encrypt HTTPS)
+# - Upstream:      CLIENT_UPSTREAM=127.0.0.1:3000 (or client:3000 in Docker)
+
+{$CLIENT_SITE_ADDRESS:http://localhost} {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		-Server
+	}
+
+	# Service Worker must not be cached by browsers or CDNs
+	@sw path /sw.js
+	handle @sw {
+		header Cache-Control "no-cache, no-store, must-revalidate"
+		reverse_proxy {$CLIENT_UPSTREAM:127.0.0.1:3000} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+
+	handle {
+		reverse_proxy {$CLIENT_UPSTREAM:127.0.0.1:3000} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+}

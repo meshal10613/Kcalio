@@ -38,9 +38,9 @@ export function getInternalApiBaseUrl(): string {
   const raw =
     process.env.API_INTERNAL_URL?.trim() ||
     process.env.NEXT_PUBLIC_API_URL?.trim() ||
-    "http://localhost:4000";
+    "http://localhost:5000";
   if (raw.startsWith("/")) {
-    return "http://localhost:4000";
+    return "http://localhost:5000";
   }
   const normalized = raw.replace(/\/+$/, "");
   if (normalized.endsWith("/api/v1")) return normalized.slice(0, -7);

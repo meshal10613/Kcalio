@@ -2,6 +2,8 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import {
+  ArrowDown,
+  ArrowUp,
   CalendarDays,
   Check,
   ChevronLeft,
@@ -65,6 +67,7 @@ import {
   useGetDailyWorkoutsQuery,
   useGetWeeklyScheduleQuery,
   useGetWorkoutExercisesQuery,
+  useReorderWorkoutLogsMutation,
   useUpdateWeeklyScheduleMutation,
   useUpdateWorkoutLogMutation,
 } from "@/store/api/workoutsApi";
@@ -166,6 +169,7 @@ function WorkoutsViewContent() {
   const [createWorkoutLog, { isLoading: isAddingExercise }] =
     useCreateWorkoutLogMutation();
   const [updateWorkoutLog] = useUpdateWorkoutLogMutation();
+  const [reorderWorkoutLogs] = useReorderWorkoutLogsMutation();
   const [deleteWorkoutLog] = useDeleteWorkoutLogMutation();
 
   const exercises = useMemo(
@@ -305,6 +309,24 @@ function WorkoutsViewContent() {
     }
   }
 
+  function getCompletedSetIndices(log: WorkoutLog): number[] {
+    const sets = Math.max(1, log.sets || 1);
+    if (Array.isArray(log.completedSetIndices)) {
+      return log.completedSetIndices.filter(
+        (idx) => Number.isInteger(idx) && idx >= 0 && idx < sets
+      );
+    }
+    return log.completed ? Array.from({ length: sets }, (_, i) => i) : [];
+  }
+
+  function getEarnedBurn(log: WorkoutLog): number {
+    const sets = Math.max(1, log.sets || 1);
+    const count = getCompletedSetIndices(log).length;
+    if (count === 0) return 0;
+    if (count >= sets) return log.caloriesBurned;
+    return Math.round((log.caloriesBurned * count) / sets);
+  }
+
   async function handleToggleCheckmark(log: WorkoutLog) {
     const nextCompleted = !log.completed;
     try {
@@ -319,6 +341,38 @@ function WorkoutsViewContent() {
       );
     } catch {
       toast.error("Could not update workout status.");
+    }
+  }
+
+  async function handleToggleSet(log: WorkoutLog, setIndex: number) {
+    const current = getCompletedSetIndices(log);
+    const exists = current.includes(setIndex);
+    const next = exists
+      ? current.filter((idx) => idx !== setIndex)
+      : [...current, setIndex].sort((a, b) => a - b);
+    try {
+      await updateWorkoutLog({
+        id: log.id,
+        body: { completedSetIndices: next },
+      }).unwrap();
+    } catch {
+      toast.error("Could not update set status.");
+    }
+  }
+
+  async function handleMoveLog(index: number, direction: -1 | 1) {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= logs.length) return;
+    const reordered = [...logs];
+    const [moved] = reordered.splice(index, 1);
+    reordered.splice(targetIndex, 0, moved);
+    try {
+      await reorderWorkoutLogs({
+        date: selectedDate,
+        orderedIds: reordered.map((l) => l.id),
+      }).unwrap();
+    } catch {
+      toast.error("Could not reorder workouts.");
     }
   }
 
@@ -775,8 +829,11 @@ function WorkoutsViewContent() {
           </Card>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {logs.map((log) => {
+            {logs.map((log, logIndex) => {
               const splitMeta = WORKOUT_SPLIT_META[log.split];
+              const completedIndices = getCompletedSetIndices(log);
+              const earnedBurn = getEarnedBurn(log);
+              const setsCount = Math.max(1, log.sets || 1);
               return (
                 <Card
                   key={log.id}
@@ -852,11 +909,35 @@ function WorkoutsViewContent() {
                           </p>
                         </div>
 
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1">
                           <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2.5 py-0.5 font-mono text-xs font-semibold text-amber-700 dark:text-amber-300">
                             <Flame className="size-3" aria-hidden="true" />
-                            ~{log.caloriesBurned} kcal est.
+                            {earnedBurn > 0 && earnedBurn < log.caloriesBurned
+                              ? `~${earnedBurn} / ${log.caloriesBurned} kcal est.`
+                              : `~${log.caloriesBurned} kcal est.`}
                           </span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            disabled={logIndex === 0}
+                            aria-label={`Move ${log.exerciseName} up`}
+                            onClick={() => handleMoveLog(logIndex, -1)}
+                            className="size-7 text-muted-foreground hover:text-foreground"
+                          >
+                            <ArrowUp className="size-3.5" aria-hidden="true" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            disabled={logIndex === logs.length - 1}
+                            aria-label={`Move ${log.exerciseName} down`}
+                            onClick={() => handleMoveLog(logIndex, 1)}
+                            className="size-7 text-muted-foreground hover:text-foreground"
+                          >
+                            <ArrowDown className="size-3.5" aria-hidden="true" />
+                          </Button>
                           <Button
                             type="button"
                             variant="ghost"
@@ -865,11 +946,52 @@ function WorkoutsViewContent() {
                             onClick={() =>
                               handleDeleteLog(log.id, log.exerciseName)
                             }
-                            className="text-muted-foreground hover:text-destructive"
+                            className="size-7 text-muted-foreground hover:text-destructive"
                           >
                             <Trash2 className="size-3.5" aria-hidden="true" />
                           </Button>
                         </div>
+                      </div>
+
+                      {/* Per-Set Checkboxes */}
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {Array.from({ length: setsCount }, (_, setIdx) => {
+                          const checked = completedIndices.includes(setIdx);
+                          const unitText =
+                            log.measureType === "SECONDS"
+                              ? `${log.durationSeconds ?? 30}s`
+                              : `${log.reps} reps`;
+                          return (
+                            <button
+                              key={setIdx}
+                              type="button"
+                              aria-pressed={checked}
+                              onClick={() => handleToggleSet(log, setIdx)}
+                              className={cn(
+                                "inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors",
+                                checked
+                                  ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                  : "border-border/70 bg-muted/25 text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                              )}
+                            >
+                              <span
+                                className={cn(
+                                  "flex size-3.5 items-center justify-center rounded border",
+                                  checked
+                                    ? "border-emerald-500 bg-emerald-500 text-white"
+                                    : "border-muted-foreground/40 bg-background"
+                                )}
+                              >
+                                {checked && (
+                                  <Check className="size-2.5 stroke-[3]" aria-hidden="true" />
+                                )}
+                              </span>
+                              <span>
+                                Set {setIdx + 1} · {unitText}
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
 
                       {/* Sets & Reps Stepper Controls */}
@@ -917,7 +1039,7 @@ function WorkoutsViewContent() {
                           >
                             <Minus className="size-3" aria-hidden="true" />
                           </Button>
-                          <span className="min-w-6.5text-center font-mono font-semibold">
+                          <span className="min-w-6.5 text-center font-mono font-semibold">
                             {log.reps}
                           </span>
                           <Button

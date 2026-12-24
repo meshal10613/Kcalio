@@ -22,7 +22,7 @@ Kcalio/
 │       ├── types/                  # Domain-split TypeScript interfaces (enum, user, food, meal, metrics, workout, dashboard)
 │       └── proxy.ts                # Next.js 16 request proxy for SSR auth & token refresh
 │
-├── server/                         # Fastify 5 + TypeScript REST API (Port 4000)
+├── server/                         # Fastify 5 + TypeScript REST API (Port 5000)
 │   ├── .env                        # Development server env
 │   ├── .env.example                # Server env template
 │   ├── .env.production             # Production server env
@@ -100,9 +100,9 @@ pnpm db:seed
 pnpm dev
 ```
 
-- API server: `http://localhost:4000`
-- Health endpoint: `http://localhost:4000/api/v1/health`
-- Interactive Swagger UI: `http://localhost:4000/docs`
+- API server: `http://localhost:5000`
+- Health endpoint: `http://localhost:5000/api/v1/health`
+- Interactive Swagger UI: `http://localhost:5000/docs`
 
 ### 3. Install and Run `client/`
 
@@ -114,14 +114,30 @@ pnpm dev
 
 Open `http://localhost:3000` to register and verify via OTP, or sign in with the seeded administrator account configured in `server/.env` (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`, default `admin@kcalio.local` / `KcalioAdmin@2026`).
 
-## Docker Compose (External PostgreSQL)
+## Separate Docker Compose + Caddy Reverse Proxy
 
-PostgreSQL is intentionally **not** bundled in `docker-compose.yml` so you can connect to your host PostgreSQL or a managed cloud database. By default, `docker-compose.yml` connects to `host.docker.internal:5432` (override by exporting `DATABASE_URL`).
+`server/` and `client/` each have their own standalone `docker-compose.yml` and `Caddyfile`:
 
-```bash
-# Example with custom external database URL
-DATABASE_URL="postgresql://postgres:postgres@host.docker.internal:5432/calorie_dashboard_dev?schema=public" docker compose up --build
-```
+- **`server/docker-compose.yml` + `server/Caddyfile`** (`redis`, `migrate`, `server`, `caddy-server` on ports `4080`/`4443`):
+  ```bash
+  cd server
+  JWT_SECRET="replace-with-a-real-64-char-random-secret" \
+  SEED_ADMIN_PASSWORD="StrongAdminPassword123!" \
+  VAPID_PUBLIC_KEY="..." VAPID_PRIVATE_KEY="..." VAPID_SUBJECT="mailto:admin@yourdomain.com" \
+  API_SITE_ADDRESS="api.yourdomain.com" \
+  DATABASE_URL="postgresql://postgres:postgres@host.docker.internal:5432/calorie_dashboard_dev?schema=public" \
+  docker compose up --build -d
+  ```
+- **`client/docker-compose.yml` + `client/Caddyfile`** (`client`, `caddy-client` on ports `80`/`443`):
+  ```bash
+  cd client
+  JWT_SECRET="replace-with-a-real-64-char-random-secret" \
+  CLIENT_SITE_ADDRESS="yourdomain.com" \
+  NEXT_PUBLIC_APP_URL="https://yourdomain.com" \
+  NEXT_PUBLIC_API_URL="https://api.yourdomain.com" \
+  API_INTERNAL_URL="https://api.yourdomain.com" \
+  docker compose up --build -d
+  ```
 
 ## Verification Scripts
 

@@ -52,6 +52,11 @@ import {
 import { NotificationsService } from "./app/modules/notifications/notifications.service";
 import { createMetricsRoutes } from "./app/modules/metrics/metrics.route";
 import { MetricsService } from "./app/modules/metrics/metrics.service";
+import {
+  createAdminSettingsRoutes,
+  createPublicSettingsRoutes,
+} from "./app/modules/settings/settings.route";
+import { SettingsService } from "./app/modules/settings/settings.service";
 import { createUsersRoutes } from "./app/modules/users/users.route";
 import { UsersService } from "./app/modules/users/users.service";
 import {
@@ -217,14 +222,21 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
   });
 
   const { authenticate, requireRole } = createAuthGuards(cache, prisma);
-  const authService = new AuthService(prisma, cache);
-  const usersService = new UsersService(prisma, cache, authService);
+  const settingsService = new SettingsService(prisma, cache);
+  const authService = new AuthService(prisma, cache, settingsService);
+  const usersService = new UsersService(
+    prisma,
+    cache,
+    authService,
+    settingsService
+  );
   const notificationsService = new NotificationsService(prisma, pushDispatcher);
   const foodsService = new FoodsService(
     prisma,
     cache,
     storage,
-    notificationsService
+    notificationsService,
+    settingsService
   );
   const mealsService = new MealsService(prisma, cache);
   const dashboardService = new DashboardService(prisma, cache);
@@ -234,11 +246,12 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
   if (storage instanceof LocalStorageService) {
     app.get("/uploads/:filename", async (request, reply) => {
       const { filename } = request.params as { filename: string };
-      if (!/^[a-zA-Z0-9._-]+\.webp$/.test(filename)) {
+      if (filename.includes("..") || !/^[a-zA-Z0-9._-]+\.webp$/.test(filename)) {
         return reply.code(404).send({ error: "Not found" });
       }
-      const filePath = path.join(storage.rootDir, filename);
-      if (!filePath.startsWith(storage.rootDir)) {
+      const rootDir = path.resolve(storage.rootDir);
+      const filePath = path.resolve(rootDir, filename);
+      if (!filePath.startsWith(rootDir + path.sep)) {
         return reply.code(404).send({ error: "Not found" });
       }
       try {
@@ -302,6 +315,13 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
       await api.register(
         createAdminExercisesRoutes(workoutsService, authenticate, requireRole),
         { prefix: "/admin/exercises" }
+      );
+      await api.register(createPublicSettingsRoutes(settingsService), {
+        prefix: "/settings",
+      });
+      await api.register(
+        createAdminSettingsRoutes(settingsService, authenticate, requireRole),
+        { prefix: "/admin/settings" }
       );
     },
     { prefix: "/api/v1" }

@@ -63,11 +63,13 @@ model DailyWorkoutLog {
   reps            Int
   measureType     WorkoutMeasureType @default(REPS)
   durationSeconds Int?
-  kcalPerSet      Float
-  caloriesBurned  Int
-  completed       Boolean            @default(false)
-  completedAt     DateTime?
-  animationKey    String             @default("full_body")
+  kcalPerSet          Float
+  caloriesBurned      Int
+  completed           Boolean            @default(false)
+  completedSetIndices Int[]              @default([])
+  completedAt         DateTime?
+  sortOrder           Int                @default(0)
+  animationKey        String             @default("full_body")
   videoPath       String?
   posterPath      String?
   notes           String?

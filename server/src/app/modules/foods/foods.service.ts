@@ -8,8 +8,10 @@ import {
 import {
   BadRequestError,
   ConflictError,
+  ForbiddenError,
   NotFoundError,
 } from "../../lib/errors";
+import type { SettingsService } from "../settings/settings.service";
 import { processFoodImage } from "../../lib/images";
 import { inferFoodCategory, type CookingStyle } from "../../lib/nutrition";
 import type { SavedImagePair, StorageService } from "../../lib/storage";
@@ -127,7 +129,8 @@ export class FoodsService {
     private readonly prisma: PrismaClient,
     private readonly cache: CacheService,
     private readonly storage: StorageService,
-    private readonly notifications?: NotificationsService
+    private readonly notifications?: NotificationsService,
+    private readonly settings?: SettingsService
   ) {}
 
   async listPublicFoods(
@@ -373,6 +376,15 @@ export class FoodsService {
     data: CreateFoodRequestBody,
     imageBuffer: Buffer | null
   ): Promise<FoodRequestDTO> {
+    const siteSettings = await this.settings?.getSettings();
+    if (siteSettings && !siteSettings.foodRequestsEnabled) {
+      throw new ForbiddenError(
+        "Food requests are currently disabled by the administrator."
+      );
+    }
+    const maxPending =
+      siteSettings?.maxPendingFoodRequests ??
+      FOOD_LIMITS.MAX_PENDING_REQUESTS_PER_USER;
     const normalizedName = normalizeFoodName(data.name);
 
     const [pendingCount, catalogDuplicate, pendingDuplicate] = await Promise.all([
@@ -393,8 +405,10 @@ export class FoodsService {
       }),
     ]);
 
-    if (pendingCount >= FOOD_LIMITS.MAX_PENDING_REQUESTS_PER_USER) {
-      throw new BadRequestError(FOOD_MESSAGES.REQUEST_LIMIT_REACHED);
+    if (pendingCount >= maxPending) {
+      throw new BadRequestError(
+        `You already have ${maxPending} pending food requests. Please wait for review.`
+      );
     }
     if (catalogDuplicate) {
       throw new ConflictError(FOOD_MESSAGES.REQUEST_DUPLICATE_CATALOG);

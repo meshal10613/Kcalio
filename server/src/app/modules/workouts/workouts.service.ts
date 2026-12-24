@@ -115,6 +115,21 @@ function toExerciseDTO(row: {
   };
 }
 
+function computeEarnedWorkoutBurn(log: {
+  sets: number;
+  caloriesBurned: number;
+  completed: boolean;
+  completedSetIndices?: number[] | null;
+}): number {
+  const indicesCount = log.completedSetIndices?.length ?? 0;
+  if (indicesCount > 0 && log.sets > 0) {
+    return Math.round(
+      log.caloriesBurned * (Math.min(indicesCount, log.sets) / log.sets)
+    );
+  }
+  return log.completed ? Math.round(log.caloriesBurned) : 0;
+}
+
 function toWorkoutLogDTO(row: {
   id: string;
   userId: string;
@@ -132,7 +147,9 @@ function toWorkoutLogDTO(row: {
   kcalPerSet: number;
   caloriesBurned: number;
   completed: boolean;
+  completedSetIndices?: number[] | null;
   completedAt: Date | null;
+  sortOrder?: number | null;
   animationKey: string;
   videoPath?: string | null;
   posterPath?: string | null;
@@ -157,7 +174,14 @@ function toWorkoutLogDTO(row: {
     kcalPerSet: row.kcalPerSet,
     caloriesBurned: row.caloriesBurned,
     completed: row.completed,
+    completedSetIndices:
+      row.completedSetIndices && row.completedSetIndices.length > 0
+        ? row.completedSetIndices
+        : row.completed
+          ? Array.from({ length: row.sets }, (_, i) => i)
+          : [],
     completedAt: row.completedAt?.toISOString() ?? null,
+    sortOrder: row.sortOrder ?? 0,
     animationKey: row.animationKey,
     videoPath: row.videoPath ?? null,
     posterPath: row.posterPath ?? null,
@@ -415,7 +439,7 @@ export class WorkoutsService {
         userId,
         date: { gte: start, lte: end },
       },
-      orderBy: [{ completed: "asc" }, { createdAt: "asc" }],
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     });
 
     const logs = rows.map(toWorkoutLogDTO);
@@ -425,8 +449,8 @@ export class WorkoutsService {
 
     for (const log of logs) {
       totalPlannedKcal += log.caloriesBurned;
+      totalBurnedKcal += computeEarnedWorkoutBurn(log);
       if (log.completed) {
-        totalBurnedKcal += log.caloriesBurned;
         completedCount += 1;
       }
     }
@@ -491,6 +515,13 @@ export class WorkoutsService {
       bodyWeightKg: user?.weight ?? null,
     });
     const completed = Boolean(body.completed);
+    const { start: dayStart, end: dayEnd } = dayRangeFromKey(body.date);
+    const existingCount = await this.prisma.dailyWorkoutLog.count({
+      where: { userId, date: { gte: dayStart, lte: dayEnd } },
+    });
+    const completedSetIndices = completed
+      ? Array.from({ length: body.sets }, (_, i) => i)
+      : [];
 
     const log = await this.prisma.dailyWorkoutLog.create({
       data: {
@@ -509,7 +540,9 @@ export class WorkoutsService {
         kcalPerSet: body.kcalPerSet,
         caloriesBurned,
         completed,
+        completedSetIndices,
         completedAt: completed ? new Date() : null,
+        sortOrder: existingCount,
         animationKey: resolvedAnimationKey,
         videoPath: resolvedVideoPath,
         posterPath: resolvedPosterPath,
@@ -661,10 +694,32 @@ export class WorkoutsService {
       kcalPerSet: nextKcalPerSet,
       bodyWeightKg: user?.weight ?? null,
     });
+    let nextCompletedSetIndices: number[] =
+      existing.completedSetIndices && existing.completedSetIndices.length > 0
+        ? existing.completedSetIndices.filter((idx) => idx >= 0 && idx < nextSets)
+        : existing.completed
+          ? Array.from({ length: nextSets }, (_, i) => i)
+          : [];
+
+    if (updates.completedSetIndices !== undefined) {
+      nextCompletedSetIndices = Array.from(
+        new Set(
+          updates.completedSetIndices.filter((idx) => idx >= 0 && idx < nextSets)
+        )
+      ).sort((a, b) => a - b);
+    } else if (updates.completed !== undefined) {
+      nextCompletedSetIndices = updates.completed
+        ? Array.from({ length: nextSets }, (_, i) => i)
+        : [];
+    }
+
     const nextCompleted =
-      updates.completed !== undefined ? updates.completed : existing.completed;
-    const completedChanged =
-      updates.completed !== undefined && updates.completed !== existing.completed;
+      updates.completedSetIndices !== undefined
+        ? nextCompletedSetIndices.length >= nextSets && nextSets > 0
+        : updates.completed !== undefined
+          ? updates.completed
+          : nextCompletedSetIndices.length >= nextSets && nextSets > 0;
+    const completedChanged = nextCompleted !== existing.completed;
 
     const updated = await this.prisma.dailyWorkoutLog.update({
       where: { id: existing.id },
@@ -681,6 +736,7 @@ export class WorkoutsService {
         kcalPerSet: nextKcalPerSet,
         caloriesBurned: nextCaloriesBurned,
         completed: nextCompleted,
+        completedSetIndices: nextCompletedSetIndices,
         completedAt: completedChanged
           ? nextCompleted
             ? new Date()
@@ -719,6 +775,31 @@ export class WorkoutsService {
       this.cache.del(cacheKeys.userProfile(userId)),
     ]);
     return { deleted: true, id: existing.id };
+  }
+
+  async reorderWorkoutLogs(
+    userId: string,
+    dateKey: string,
+    orderedIds: string[]
+  ): Promise<{ updatedCount: number }> {
+    const { start, end } = dayRangeFromKey(dateKey);
+    const owned = await this.prisma.dailyWorkoutLog.findMany({
+      where: { userId, date: { gte: start, lte: end }, id: { in: orderedIds } },
+      select: { id: true },
+    });
+    const ownedSet = new Set(owned.map((r) => r.id));
+    const filteredIds = orderedIds.filter((id) => ownedSet.has(id));
+
+    await this.prisma.$transaction(
+      filteredIds.map((id, index) =>
+        this.prisma.dailyWorkoutLog.update({
+          where: { id },
+          data: { sortOrder: index },
+        })
+      )
+    );
+
+    return { updatedCount: filteredIds.length };
   }
 
   async getWeeklySchedule(userId: string) {

@@ -115,8 +115,10 @@ export class DashboardService {
         },
         select: {
           date: true,
+          sets: true,
           caloriesBurned: true,
           completed: true,
+          completedSetIndices: true,
         },
         orderBy: [{ date: "asc" }, { createdAt: "asc" }],
       }),
@@ -299,11 +301,26 @@ export class DashboardService {
         color: CHART_PALETTE[idx % CHART_PALETTE.length] ?? "#10b981",
       }));
 
+    const earnedBurn = (w: {
+      sets?: number;
+      caloriesBurned: number;
+      completed: boolean;
+      completedSetIndices?: number[] | null;
+    }) => {
+      const idxCount = w.completedSetIndices?.length ?? 0;
+      if (idxCount > 0 && w.sets && w.sets > 0) {
+        return Math.round(
+          w.caloriesBurned * (Math.min(idxCount, w.sets) / w.sets)
+        );
+      }
+      return w.completed ? Math.round(w.caloriesBurned) : 0;
+    };
+
     for (const workout of windowWorkouts) {
       const key = toDateKey(workout.date);
       const point = dayTotalsMap.get(key);
-      if (point && workout.completed) {
-        point.burnedKcal += Math.round(workout.caloriesBurned);
+      if (point) {
+        point.burnedKcal += earnedBurn(workout);
       }
     }
 
@@ -311,7 +328,7 @@ export class DashboardService {
       (workout) => toDateKey(workout.date) === targetDateKey
     );
     const caloriesBurnedToday = selectedDayWorkouts.reduce(
-      (acc, w) => (w.completed ? acc + Math.round(w.caloriesBurned) : acc),
+      (acc, w) => acc + earnedBurn(w),
       0
     );
     const plannedBurnKcalToday = selectedDayWorkouts.reduce(

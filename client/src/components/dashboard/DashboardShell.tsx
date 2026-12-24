@@ -6,12 +6,15 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
+  ClipboardList,
   Dumbbell,
   LayoutDashboard,
   LogOut,
   Menu,
-  ShieldCheck,
+  Settings,
   UserCircle,
+  Users,
+  UtensilsCrossed,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -35,6 +38,7 @@ import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/store";
 import { useLogoutMutation } from "@/store/api/authApi";
 import { useDeletePushSubscriptionMutation } from "@/store/api/notificationsApi";
+import { useGetPublicSiteSettingsQuery } from "@/store/api/settingsApi";
 
 const NAV_ITEMS = [
   {
@@ -53,7 +57,7 @@ const NAV_ITEMS = [
     icon: Dumbbell,
   },
   {
-    href: "/dashboard/profile",
+    href: "/profile",
     label: "Profile & Goal",
     icon: UserCircle,
   },
@@ -67,23 +71,45 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
   const [logout, { isLoading: isLoggingOut }] = useLogoutMutation();
   const [deletePushSubscription] = useDeletePushSubscriptionMutation();
+  const { data: siteSettingsData } = useGetPublicSiteSettingsQuery();
+  const siteSettings = siteSettingsData?.settings;
   const appName = APP_NAME;
   const navItems =
     user?.role === "ADMIN"
       ? [
           {
-            href: "/dashboard",
+            href: "/admin",
             label: "System Monitor",
             icon: LayoutDashboard,
           },
           {
-            href: "/dashboard/admin",
-            label: "Admin Controls",
-            icon: ShieldCheck,
+            href: "/admin/users",
+            label: "Users",
+            icon: Users,
           },
           {
-            href: "/dashboard/profile",
-            label: "Admin Profile",
+            href: "/admin/foods",
+            label: "Foods",
+            icon: UtensilsCrossed,
+          },
+          {
+            href: "/admin/requests",
+            label: "Requests",
+            icon: ClipboardList,
+          },
+          {
+            href: "/admin/exercises",
+            label: "Workouts",
+            icon: Dumbbell,
+          },
+          {
+            href: "/admin/settings",
+            label: "Settings",
+            icon: Settings,
+          },
+          {
+            href: "/profile",
+            label: "Profile",
             icon: UserCircle,
           },
         ]
@@ -145,8 +171,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const active =
-                  item.href === "/dashboard"
-                    ? pathname === "/dashboard"
+                  item.href === "/dashboard" || item.href === "/admin"
+                    ? pathname === item.href
                     : pathname.startsWith(item.href);
 
                 return (
@@ -197,7 +223,10 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               <Menu className="size-4" aria-hidden="true" />
             </Button>
 
-            <Link href="/dashboard" className="flex items-center gap-2.5">
+            <Link
+              href={user?.role === "ADMIN" ? "/admin" : "/dashboard"}
+              className="flex items-center gap-2.5"
+            >
               <div className="flex size-9 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-white shadow-2xs">
                 <Image
                   src="/logo/l.webp"
@@ -226,8 +255,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             {navItems.map((item) => {
               const Icon = item.icon;
               const active =
-                item.href === "/dashboard"
-                  ? pathname === "/dashboard"
+                item.href === "/dashboard" || item.href === "/admin"
+                  ? pathname === item.href
                   : pathname.startsWith(item.href);
 
               return (
@@ -303,7 +332,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                   </>
                 )}
                 <DropdownMenuItem asChild>
-                  <Link href="/dashboard/profile" className="cursor-pointer">
+                  <Link href="/profile" className="cursor-pointer">
                     <UserCircle className="mr-2 size-4" aria-hidden="true" />
                     Profile &amp; Settings
                   </Link>
@@ -328,6 +357,15 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         tabIndex={-1}
         className="mx-auto w-full max-w-7xl flex-1 px-4 pt-5 pb-24 sm:px-6 sm:pt-6 lg:pb-10"
       >
+        {(siteSettings?.maintenanceMode || siteSettings?.announcementBanner) && (
+          <div className="mb-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-xs font-medium text-amber-800 dark:text-amber-200">
+            {siteSettings.maintenanceMode && (
+              <span className="mr-2 font-semibold">Maintenance Mode:</span>
+            )}
+            {siteSettings.announcementBanner ||
+              "Platform maintenance is currently active."}
+          </div>
+        )}
         {children}
       </main>
 
@@ -340,8 +378,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           {navItems.map((item) => {
             const Icon = item.icon;
             const active =
-              item.href === "/dashboard"
-                ? pathname === "/dashboard"
+              item.href === "/dashboard" || item.href === "/admin"
+                ? pathname === item.href
                 : pathname.startsWith(item.href);
 
             return (

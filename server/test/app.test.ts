@@ -331,7 +331,9 @@ function createMockPrisma() {
       kcalPerSet: number;
       caloriesBurned: number;
       completed: boolean;
+      completedSetIndices: number[];
       completedAt: Date | null;
+      sortOrder: number;
       animationKey: string;
       videoPath: string | null;
       posterPath: string | null;
@@ -1310,6 +1312,19 @@ function createMockPrisma() {
       }),
     },
     dailyWorkoutLog: {
+      count: vi.fn(
+        async ({
+          where,
+        }: {
+          where: { userId: string; date?: { gte?: Date; lte?: Date } };
+        }) =>
+          Array.from(dailyWorkoutLogs.values()).filter((r) => {
+            if (r.userId !== where.userId) return false;
+            if (where.date?.gte && r.date < where.date.gte) return false;
+            if (where.date?.lte && r.date > where.date.lte) return false;
+            return true;
+          }).length
+      ),
       findMany: vi.fn(
         async ({
           where,
@@ -1342,7 +1357,11 @@ function createMockPrisma() {
           kcalPerSet: Number(data.kcalPerSet),
           caloriesBurned: Number(data.caloriesBurned),
           completed: Boolean(data.completed),
+          completedSetIndices: Array.isArray(data.completedSetIndices)
+            ? (data.completedSetIndices as number[])
+            : [],
           completedAt: (data.completedAt as Date | null) ?? null,
+          sortOrder: Number(data.sortOrder ?? 0),
           animationKey: String(data.animationKey),
           videoPath: (data.videoPath as string | null) ?? null,
           posterPath: (data.posterPath as string | null) ?? null,
@@ -1377,6 +1396,45 @@ function createMockPrisma() {
         dailyWorkoutLogs.delete(where.id);
         return { id: where.id };
       }),
+    },
+    siteSettings: {
+      upsert: vi.fn(
+        async ({
+          create,
+          update,
+        }: {
+          where: { id: string };
+          create: Record<string, unknown>;
+          update: Record<string, unknown>;
+        }) => {
+          const state = (mockPrisma as unknown as {
+            __siteSettings?: Record<string, unknown>;
+          });
+          if (!state.__siteSettings) {
+            state.__siteSettings = {
+              id: "default",
+              registrationEnabled: true,
+              loginEnabled: true,
+              maintenanceMode: false,
+              foodRequestsEnabled: true,
+              publicProfilesEnabled: true,
+              pushNotificationsEnabled: true,
+              defaultDailyCalorieGoal: 2000,
+              maxPendingFoodRequests: 5,
+              announcementBanner: null,
+              updatedById: null,
+              createdAt: new Date(),
+              updatedAt: new Date(),
+              ...create,
+            };
+          } else if (Object.keys(update).length > 0) {
+            Object.assign(state.__siteSettings, update, {
+              updatedAt: new Date(),
+            });
+          }
+          return { ...state.__siteSettings };
+        }
+      ),
     },
   };
 
@@ -3280,6 +3338,75 @@ describe("Fastify API integration", () => {
       expect(attribution).toContain(`home/${slug}/video.mp4`);
       expect(attribution).toContain(`home/${slug}/poster.webp`);
     }
+
+    await app.close();
+  });
+
+  it("allows ADMIN to toggle SiteSettings (e.g., disable registration) and blocks normal users with 403", async () => {
+    const cache = new InMemoryCacheService();
+    const { mockPrisma } = createMockPrisma();
+    const { app } = await buildApp({
+      prisma: mockPrisma,
+      cache,
+      pingPostgres: async () => ({ ok: true, latencyMs: 1 }),
+      enableRateLimit: false,
+      enableSwagger: false,
+      logger: false,
+    });
+
+    const userLogin = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/login",
+      payload: { email: "user@kcalio.local", password: "SecretPass123!" },
+    });
+    const userCookie = userLogin.cookies.find((c) => c.name === "access_token")!.value;
+
+    const adminLogin = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/login",
+      payload: { email: "admin@kcalio.local", password: "SecretPass123!" },
+    });
+    const adminCookie = adminLogin.cookies.find((c) => c.name === "access_token")!.value;
+
+    const userPatch = await app.inject({
+      method: "PATCH",
+      url: "/api/v1/admin/settings",
+      cookies: { access_token: userCookie },
+      payload: { registrationEnabled: false },
+    });
+    expect(userPatch.statusCode).toBe(403);
+
+    const adminPatch = await app.inject({
+      method: "PATCH",
+      url: "/api/v1/admin/settings",
+      cookies: { access_token: adminCookie },
+      payload: {
+        registrationEnabled: false,
+        announcementBanner: "Registrations paused",
+      },
+    });
+    expect(adminPatch.statusCode).toBe(200);
+    expect(adminPatch.json().settings.registrationEnabled).toBe(false);
+
+    const pubRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/settings/public",
+    });
+    expect(pubRes.statusCode).toBe(200);
+    expect(pubRes.json().settings.registrationEnabled).toBe(false);
+    expect(pubRes.json().settings.announcementBanner).toBe("Registrations paused");
+
+    const blockedReg = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/register",
+      payload: {
+        name: "Blocked Signup",
+        email: "blocked@kcalio.local",
+        password: "Password123!",
+        confirmPassword: "Password123!",
+      },
+    });
+    expect(blockedReg.statusCode).toBe(403);
 
     await app.close();
   });

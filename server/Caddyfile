@@ -1,0 +1,32 @@
+# Kcalio Fastify API Reverse Proxy (Standalone server/ deployment)
+# - Local / HTTP:  API_SITE_ADDRESS=:80 (or http://api.localhost)
+# - Production:    API_SITE_ADDRESS=api.yourdomain.com (automatic Let's Encrypt HTTPS)
+# - Upstream:      SERVER_UPSTREAM=127.0.0.1:5000 (or server:5000 in Docker)
+
+{$API_SITE_ADDRESS:http://api.localhost} {
+	encode zstd gzip
+
+	# Allow multipart food image uploads (Fastify enforces 5 MB per file)
+	request_body {
+		max_size 10MB
+	}
+
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		-Server
+	}
+
+	@api path /api/v1/* /uploads/* /docs /docs/*
+	handle @api {
+		reverse_proxy {$SERVER_UPSTREAM:127.0.0.1:5000} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+
+	handle {
+		respond "Not Found" 404
+	}
+}

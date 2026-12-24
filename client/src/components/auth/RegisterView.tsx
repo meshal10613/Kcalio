@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { registerSchema } from "@/lib/validations";
 import { useRegisterMutation } from "@/store/api/authApi";
+import { useGetPublicSiteSettingsQuery } from "@/store/api/settingsApi";
 
 export function RegisterView() {
   const router = useRouter();
@@ -38,6 +39,32 @@ export function RegisterView() {
   const [formError, setFormError] = useState<string | null>(null);
 
   const [registerUser, { isLoading }] = useRegisterMutation();
+  const { data: siteSettingsData } = useGetPublicSiteSettingsQuery();
+  const registrationEnabled =
+    siteSettingsData?.settings?.registrationEnabled ?? true;
+
+  if (!registrationEnabled) {
+    return (
+      <Card className="border-border/70 bg-card/95 shadow-lg backdrop-blur-xs">
+        <CardHeader className="space-y-1.5">
+          <CardTitle className="text-2xl font-bold tracking-tight">
+            Registration Closed
+          </CardTitle>
+          <CardDescription>
+            New account registration is currently disabled by the site administrator.
+          </CardDescription>
+        </CardHeader>
+        <CardFooter>
+          <Button asChild variant="outline" className="w-full gap-2">
+            <Link href="/login">
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              Back to Sign In
+            </Link>
+          </Button>
+        </CardFooter>
+      </Card>
+    );
+  }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

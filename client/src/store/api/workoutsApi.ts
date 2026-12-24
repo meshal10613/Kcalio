@@ -4,6 +4,7 @@ import type {
   CatalogExercise,
   CreateWorkoutExerciseRequest,
   CreateWorkoutLogRequest,
+  ReorderWorkoutLogsRequest,
   UpdateWorkoutLogRequest,
   WeeklyScheduleDay,
   WorkoutDailyResponse,
@@ -98,12 +99,25 @@ export const workoutsApi = baseApi.injectEndpoints({
         body,
       }),
       async onQueryStarted({ id, body }, { dispatch, getState, queryFulfilled }) {
-        if (body.completed === undefined) return;
+        if (body.completed === undefined && body.completedSetIndices === undefined) {
+          return;
+        }
         const state = getState();
         const cachedArgs = workoutsApi.util.selectCachedArgsForQuery(
           state,
           "getDailyWorkouts"
         );
+        const earnedFor = (log: WorkoutLog) => {
+          const sets = Math.max(1, log.sets || 1);
+          const indices = Array.isArray(log.completedSetIndices)
+            ? log.completedSetIndices
+            : log.completed
+              ? Array.from({ length: sets }, (_, i) => i)
+              : [];
+          if (indices.length === 0) return 0;
+          if (indices.length >= sets) return log.caloriesBurned;
+          return Math.round((log.caloriesBurned * indices.length) / sets);
+        };
         const patches = cachedArgs.map((arg) =>
           dispatch(
             workoutsApi.util.updateQueryData(
@@ -111,20 +125,45 @@ export const workoutsApi = baseApi.injectEndpoints({
               arg,
               (draft) => {
                 const target = draft.logs.find((l) => l.id === id);
-                if (!target || target.completed === body.completed) return;
-                target.completed = Boolean(body.completed);
-                target.completedAt = body.completed
-                  ? new Date().toISOString()
-                  : null;
-                const delta = body.completed ? 1 : -1;
-                draft.summary.completedCount = Math.max(
-                  0,
-                  draft.summary.completedCount + delta
-                );
+                if (!target) return;
+                const sets = Math.max(1, target.sets || 1);
+                const prevEarned = earnedFor(target);
+                const prevCompleted = target.completed;
+
+                if (body.completedSetIndices !== undefined) {
+                  const uniqueSorted = Array.from(
+                    new Set(
+                      body.completedSetIndices.filter(
+                        (idx) => Number.isInteger(idx) && idx >= 0 && idx < sets
+                      )
+                    )
+                  ).sort((a, b) => a - b);
+                  target.completedSetIndices = uniqueSorted;
+                  target.completed = uniqueSorted.length >= sets;
+                  target.completedAt = target.completed
+                    ? target.completedAt ?? new Date().toISOString()
+                    : null;
+                } else if (body.completed !== undefined) {
+                  target.completed = Boolean(body.completed);
+                  target.completedSetIndices = body.completed
+                    ? Array.from({ length: sets }, (_, i) => i)
+                    : [];
+                  target.completedAt = body.completed
+                    ? new Date().toISOString()
+                    : null;
+                }
+
+                const nextEarned = earnedFor(target);
                 draft.summary.totalBurnedKcal = Math.max(
                   0,
-                  draft.summary.totalBurnedKcal + delta * target.caloriesBurned
+                  draft.summary.totalBurnedKcal - prevEarned + nextEarned
                 );
+                if (prevCompleted !== target.completed) {
+                  draft.summary.completedCount = Math.max(
+                    0,
+                    draft.summary.completedCount + (target.completed ? 1 : -1)
+                  );
+                }
               }
             )
           )
@@ -138,6 +177,50 @@ export const workoutsApi = baseApi.injectEndpoints({
         }
       },
       invalidatesTags: ["WorkoutLogs", "DashboardStats", "UserProfile"],
+    }),
+    reorderWorkoutLogs: builder.mutation<
+      { logs: WorkoutLog[] },
+      ReorderWorkoutLogsRequest
+    >({
+      query: (body) => ({
+        url: "/workouts/logs/reorder",
+        method: "PATCH",
+        body,
+      }),
+      async onQueryStarted({ date, orderedIds }, { dispatch, queryFulfilled }) {
+        const patch = dispatch(
+          workoutsApi.util.updateQueryData(
+            "getDailyWorkouts",
+            { date },
+            (draft) => {
+              const orderMap = new Map(
+                orderedIds.map((logId, index) => [logId, index])
+              );
+              draft.logs.sort(
+                (a, b) =>
+                  (orderMap.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+                  (orderMap.get(b.id) ?? Number.MAX_SAFE_INTEGER)
+              );
+              draft.logs.forEach((l, idx) => {
+                l.sortOrder = idx;
+              });
+            }
+          )
+        );
+        try {
+          await queryFulfilled;
+        } catch {
+          patch.undo();
+        }
+      },
+      invalidatesTags: ["WorkoutLogs"],
+    }),
+    syncGithubExercises: builder.mutation<{ syncedCount: number }, void>({
+      query: () => ({
+        url: "/admin/exercises/sync-github",
+        method: "POST",
+      }),
+      invalidatesTags: ["WorkoutExercises"],
     }),
     deleteWorkoutLog: builder.mutation<{ deleted: boolean; id: string }, string>({
       query: (id) => ({
@@ -173,6 +256,8 @@ export const {
   useCreateWorkoutLogMutation,
   useAddSplitRoutineToDayMutation,
   useUpdateWorkoutLogMutation,
+  useReorderWorkoutLogsMutation,
+  useSyncGithubExercisesMutation,
   useDeleteWorkoutLogMutation,
   useGetWeeklyScheduleQuery,
   useUpdateWeeklyScheduleMutation,

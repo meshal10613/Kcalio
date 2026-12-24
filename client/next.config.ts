@@ -15,7 +15,7 @@ function resolveOriginCandidates(): string[] {
       origins.add(parsed.origin);
       if (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") {
         origins.add(
-          `${parsed.protocol}//${parsed.hostname === "localhost" ? "127.0.0.1" : "localhost"}:${parsed.port || "4000"}`,
+          `${parsed.protocol}//${parsed.hostname === "localhost" ? "127.0.0.1" : "localhost"}:${parsed.port || "5000"}`,
         );
       }
     } catch {

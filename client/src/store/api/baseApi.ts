@@ -109,6 +109,7 @@ export const baseApi = createApi({
     "WorkoutExercises",
     "WorkoutLogs",
     "WeeklySchedule",
+    "SiteSettings",
   ],
   endpoints: () => ({}),
 });

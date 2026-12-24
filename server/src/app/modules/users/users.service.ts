@@ -31,6 +31,7 @@ import type { PrismaClient } from "../../generated/prisma/client";
 import { AUTH_CONSTANTS } from "../auth/auth.constant";
 import type { UserProfileDTO } from "../auth/auth.interface";
 import { AuthService, toUserProfileDTO } from "../auth/auth.service";
+import type { SettingsService } from "../settings/settings.service";
 import { computeStreaksAndBadges } from "../streaks/streaks.service";
 import { USER_PUBLIC_SELECT, USERS_MESSAGES } from "./users.constant";
 import type {
@@ -89,7 +90,8 @@ export class UsersService {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly cache: CacheService,
-    private readonly authService: AuthService
+    private readonly authService: AuthService,
+    private readonly settings?: SettingsService
   ) {}
 
   async getProfile(userId: string): Promise<UserProfileDTO> {
@@ -534,6 +536,10 @@ export class UsersService {
   }
 
   async getPublicProfileByUsername(username: string) {
+    const siteSettings = await this.settings?.getSettings();
+    if (siteSettings && !siteSettings.publicProfilesEnabled) {
+      throw new NotFoundError("Public profiles are disabled.");
+    }
     const trimmed = username.trim();
     const user = await this.prisma.user.findFirst({
       where: { username: { equals: trimmed, mode: "insensitive" } },

@@ -1,7 +1,7 @@
 # REST API Reference
 
-Base URL (local development): `http://localhost:4000/api`  
-Interactive OpenAPI / Swagger UI: `http://localhost:4000/docs`
+Base URL (local development): `http://localhost:5000/api/v1`  
+Interactive OpenAPI / Swagger UI: `http://localhost:5000/docs`
 
 All protected routes accept either the `access_token` HttpOnly cookie or an `Authorization: Bearer <token>` header. Validation and domain errors return a standardized JSON envelope:
 

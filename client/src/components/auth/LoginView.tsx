@@ -22,6 +22,7 @@ import {
   useLoginMutation,
   type ApiAuthErrorData,
 } from "@/store/api/authApi";
+import { useGetPublicSiteSettingsQuery } from "@/store/api/settingsApi";
 
 export function LoginView() {
   const router = useRouter();
@@ -43,6 +44,8 @@ export function LoginView() {
   });
 
   const [login, { isLoading }] = useLoginMutation();
+  const { data: siteSettingsData } = useGetPublicSiteSettingsQuery();
+  const siteSettings = siteSettingsData?.settings;
 
   async function executeLogin(
     targetEmail: string,
@@ -105,7 +108,8 @@ export function LoginView() {
     } else if (res.data?.user?.needsOnboarding) {
       router.replace("/onboarding");
     } else {
-      router.replace(safeCallback);
+      const roleDefault = res.data?.user?.role === "ADMIN" ? "/admin" : "/dashboard";
+      router.replace(safeCallback === "/dashboard" ? roleDefault : safeCallback);
     }
     router.refresh();
   }
@@ -161,6 +165,13 @@ export function LoginView() {
                 className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive"
               >
                 {formError}
+              </div>
+            )}
+
+            {siteSettings?.maintenanceMode && (
+              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+                {siteSettings.announcementBanner ||
+                  "Maintenance mode is active. Only administrators can sign in."}
               </div>
             )}
 
@@ -268,16 +279,18 @@ export function LoginView() {
               )}
             </Button>
 
-            <p className="text-center text-xs text-muted-foreground">
-              New to Kcalio?{" "}
-              <Link
-                href="/register"
-                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-              >
-                <UserPlus className="size-3.5" aria-hidden="true" />
-                Create an account
-              </Link>
-            </p>
+            {(siteSettings?.registrationEnabled ?? true) && (
+              <p className="text-center text-xs text-muted-foreground">
+                New to Kcalio?{" "}
+                <Link
+                  href="/register"
+                  className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                >
+                  <UserPlus className="size-3.5" aria-hidden="true" />
+                  Create an account
+                </Link>
+              </p>
+            )}
           </CardFooter>
         </form>
       </Card>

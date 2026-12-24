@@ -14,6 +14,8 @@ import {
   createWorkoutExerciseBodySchema,
   createWorkoutLogBodySchema,
   deleteWorkoutResponseSchema,
+  reorderWorkoutLogsBodySchema,
+  reorderWorkoutLogsResponseSchema,
   syncGithubExercisesResponseSchema,
   updateCatalogExerciseBodySchema,
   updateWeeklyScheduleBodySchema,
@@ -226,6 +228,32 @@ export function createWorkoutsRoutes(
         },
       },
       controller.addSplitRoutineToDay
+    );
+
+    app.patch(
+      "/logs/reorder",
+      {
+        preHandler: requireUser,
+        schema: {
+          tags: ["Workouts"],
+          summary: "Reorder daily workout logs",
+          security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+          body: reorderWorkoutLogsBodySchema,
+          response: {
+            200: reorderWorkoutLogsResponseSchema,
+            400: errorResponseSchema,
+            401: errorResponseSchema,
+          },
+        },
+      },
+      async (request, reply) => {
+        const result = await workoutsService.reorderWorkoutLogs(
+          request.authUser!.sub,
+          request.body.date,
+          request.body.orderedIds
+        );
+        return reply.code(200).send(result);
+      }
     );
 
     app.patch(

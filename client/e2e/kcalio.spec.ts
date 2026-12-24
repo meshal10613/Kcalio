@@ -1,7 +1,7 @@
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
-const API_URL = process.env.E2E_API_URL ?? "http://localhost:4000";
+const API_URL = process.env.E2E_API_URL ?? "http://localhost:5000";
 const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL ?? "e2e-admin@kcalio.local";
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? "E2eAdminPass123!";
 const USER_EMAIL = process.env.E2E_USER_EMAIL ?? "e2e-user@kcalio.local";

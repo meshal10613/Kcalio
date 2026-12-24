@@ -12,7 +12,7 @@ async function RootRedirector() {
     if (auth.user.mustChangePassword) {
       redirect("/change-password");
     }
-    redirect("/dashboard");
+    redirect(auth.user.role === "ADMIN" ? "/admin" : "/dashboard");
   }
   redirect("/login");
   return null;
