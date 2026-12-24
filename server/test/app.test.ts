@@ -3444,4 +3444,75 @@ describe("Fastify API integration", () => {
 
     await app.close();
   });
+
+  it("enforces mustChangePassword in server auth guard allowing only profile read, change-password, and logout", async () => {
+    const { mockPrisma } = createMockPrisma();
+    const cache = new InMemoryCacheService();
+    const admin = await mockPrisma.user.findUnique({
+      where: { email: "admin@kcalio.local" },
+      select: { id: true },
+    });
+    await mockPrisma.account.update({
+      where: { userId: admin!.id },
+      data: { mustChangePassword: true },
+    });
+    const { app } = await buildApp({
+      prisma: mockPrisma,
+      cache,
+      pingPostgres: async () => ({ ok: true, latencyMs: 1 }),
+      enableRateLimit: false,
+      enableSwagger: false,
+      logger: false,
+    });
+
+    const loginRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/login",
+      payload: {
+        email: "admin@kcalio.local",
+        password: "SecretPass123!",
+      },
+    });
+    expect(loginRes.statusCode).toBe(200);
+    expect(loginRes.json().user.mustChangePassword).toBe(true);
+    const accessCookie = loginRes.cookies.find((c) => c.name === "access_token")!.value;
+
+    // Profile read is allowed
+    const profileRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/users/profile",
+      cookies: { access_token: accessCookie },
+    });
+    expect(profileRes.statusCode).toBe(200);
+
+    // Other authenticated endpoints are blocked with 403
+    const usersRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/users",
+      cookies: { access_token: accessCookie },
+    });
+    expect(usersRes.statusCode).toBe(403);
+
+    // Forced password change is allowed
+    const changeRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/users/change-password",
+      cookies: { access_token: accessCookie },
+      payload: {
+        newPassword: "NewAdminPassword123!",
+        confirmPassword: "NewAdminPassword123!",
+      },
+    });
+    expect(changeRes.statusCode).toBe(200);
+
+    const newCookie = changeRes.cookies.find((c) => c.name === "access_token")!.value;
+    const usersAfterRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/users",
+      cookies: { access_token: newCookie },
+    });
+    expect(usersAfterRes.statusCode).toBe(200);
+
+    await app.close();
+  });
 });

@@ -47,7 +47,16 @@ export function createAuthGuards(cache: CacheService, prisma: PrismaClient) {
       cache.getString(cacheKeys.revokedBefore(payload.sub)),
       prisma.user.findUnique({
         where: { id: payload.sub },
-        select: { status: true, role: true, revokedBefore: true },
+        select: {
+          status: true,
+          role: true,
+          revokedBefore: true,
+          account: {
+            select: {
+              mustChangePassword: true,
+            },
+          },
+        },
       }),
     ]);
 
@@ -81,10 +90,31 @@ export function createAuthGuards(cache: CacheService, prisma: PrismaClient) {
       throw new UnauthorizedError("Account verification required.");
     }
 
+    const mustChangePassword = Boolean(
+      user.account?.mustChangePassword ?? payload.mustChangePassword
+    );
+
+    if (mustChangePassword) {
+      const routeUrl = request.routeOptions?.url ?? request.url.split("?")[0];
+      const method = request.method.toUpperCase();
+      const isAllowed =
+        (method === "GET" && routeUrl === "/api/v1/users/profile") ||
+        (method === "POST" && routeUrl === "/api/v1/users/change-password") ||
+        (method === "POST" && routeUrl === "/api/v1/auth/logout");
+
+      if (!isAllowed) {
+        throw new ForbiddenError(
+          "Password change is required before accessing other resources.",
+          "MUST_CHANGE_PASSWORD"
+        );
+      }
+    }
+
     // Use live database role so role mutations take effect without waiting for JWT expiry
     request.authUser = {
       ...payload,
       role: user.role as Role,
+      mustChangePassword,
     };
   }
 
