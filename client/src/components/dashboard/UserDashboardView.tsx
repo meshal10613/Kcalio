@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useStore } from "react-redux";
 import {
   Activity,
   ArrowRight,
@@ -20,8 +21,13 @@ import { toast } from "sonner";
 import { DailyGoalProgressBar } from "@/components/dashboard/DailyGoalProgressBar";
 import { FoodImage } from "@/components/dashboard/FoodImage";
 import type { MealModalPrefill } from "@/components/dashboard/MealEntryModal";
-import { StreaksPanel } from "@/components/dashboard/StreaksPanel";
 import { StatsGrid } from "@/components/dashboard/stats/StatsGrid";
+
+const StreaksPanel = dynamic(
+  () =>
+    import("@/components/dashboard/StreaksPanel").then((m) => m.StreaksPanel),
+  { ssr: false, loading: () => <Skeleton className="h-32 w-full rounded-2xl" /> }
+);
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -52,16 +58,18 @@ import {
   parseCalendarDate,
   toDateKey,
 } from "@/lib/utils";
-import { useAppSelector } from "@/store";
-import { useGetDashboardStatsQuery } from "@/store/api/dashboardApi";
+import { useAppSelector, type AppDispatch, type RootState } from "@/store";
+import { dashboardApi, useGetDashboardStatsQuery } from "@/store/api/dashboardApi";
 import {
+  mealsApi,
   useDeleteMealMutation,
   useGetFoodsQuery,
   useGetMealSlotsQuery,
   useGetMealsQuery,
 } from "@/store/api/mealsApi";
+import type { DashboardStatsResponse } from "@/types/dashboard";
 import type { MealPeriod } from "@/types/enum";
-import type { MealLogDTO } from "@/types/meal";
+import type { MealLogDTO, MealSlotDefinition } from "@/types/meal";
 
 const DashboardCharts = dynamic(
   () =>
@@ -106,18 +114,55 @@ function shiftDateKeyLocal(dateKey: string, delta: number): string {
   return toDateKey(d);
 }
 
-export function UserDashboardView() {
+export interface UserDashboardViewProps {
+  initialDate?: string;
+  initialStats?: DashboardStatsResponse;
+  initialMeals?: { meals: MealLogDTO[]; slots?: MealSlotDefinition[] };
+}
+
+export function UserDashboardView(props: UserDashboardViewProps = {}) {
   const user = useAppSelector((state) => state.user.user);
   if (user?.role === "ADMIN") {
     return <AdminMonitorView />;
   }
-  return <UserDashboardContent />;
+  return <UserDashboardContent {...props} />;
 }
 
-function UserDashboardContent() {
+function UserDashboardContent({
+  initialDate,
+  initialStats,
+  initialMeals,
+}: UserDashboardViewProps) {
   const user = useAppSelector((state) => state.user.user);
-  const [selectedDate, setSelectedDate] = useState<string>(() =>
-    getTodayDateKey(user?.timezone)
+  const store = useStore<RootState>();
+
+  useState(() => {
+    if (initialDate) {
+      const appDispatch = store.dispatch as AppDispatch;
+      if (initialStats) {
+        appDispatch(
+          dashboardApi.util.upsertQueryData(
+            "getDashboardStats",
+            { date: initialDate },
+            initialStats
+          )
+        );
+      }
+      if (initialMeals) {
+        appDispatch(
+          mealsApi.util.upsertQueryData(
+            "getMeals",
+            { date: initialDate },
+            initialMeals
+          )
+        );
+      }
+    }
+    return true;
+  });
+
+  const [selectedDate, setSelectedDate] = useState<string>(
+    () => initialDate ?? getTodayDateKey(user?.timezone)
   );
   const [periodFilter, setPeriodFilter] = useState<"ALL" | MealPeriod>("ALL");
 
@@ -363,16 +408,20 @@ function UserDashboardContent() {
       </div>
 
       {/* Interactive Recharts Visualizations */}
-      <DashboardCharts stats={stats} isLoading={isStatsLoading} />
+      <Suspense fallback={<Skeleton className="h-85 w-full rounded-2xl" />}>
+        <DashboardCharts stats={stats} isLoading={isStatsLoading} />
+      </Suspense>
 
       {/* Live Portion & Cooking-Style Simulator */}
-      <InteractiveCalorieSimulator
-        foods={foods}
-        selectedDate={selectedDate}
-        currentTotalKcal={totalKcal}
-        dailyGoal={dailyGoal}
-        onPrefillModal={(prefill) => openAddModal(prefill)}
-      />
+      <Suspense fallback={<Skeleton className="h-65 w-full rounded-2xl" />}>
+        <InteractiveCalorieSimulator
+          foods={foods}
+          selectedDate={selectedDate}
+          currentTotalKcal={totalKcal}
+          dailyGoal={dailyGoal}
+          onPrefillModal={(prefill) => openAddModal(prefill)}
+        />
+      </Suspense>
 
       {/* 8-Slot Daily Timeline */}
       <Card className="border-border/70 bg-card shadow-xs">

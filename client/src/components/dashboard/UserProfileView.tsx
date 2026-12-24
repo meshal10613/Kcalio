@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   AtSign,
@@ -21,9 +22,20 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AvatarPicker } from "@/components/AvatarPicker";
-import { PhoneNumberField } from "@/components/PhoneNumberField";
 import { UserAvatar } from "@/components/UserAvatar";
-import { BadgesPanel } from "@/components/dashboard/BadgesPanel";
+import { Skeleton } from "@/components/ui/skeleton";
+
+const PhoneNumberField = dynamic(
+  () =>
+    import("@/components/PhoneNumberField").then((m) => m.PhoneNumberField),
+  { ssr: false, loading: () => <Skeleton className="h-10 w-full rounded-md" /> }
+);
+
+const BadgesPanel = dynamic(
+  () =>
+    import("@/components/dashboard/BadgesPanel").then((m) => m.BadgesPanel),
+  { ssr: false, loading: () => <Skeleton className="h-44 w-full rounded-2xl" /> }
+);
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {

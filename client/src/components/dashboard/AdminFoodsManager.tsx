@@ -50,6 +50,7 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useCursorPagination } from "@/hooks/useCursorPagination";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { cn } from "@/lib/utils";
 import {
   useApproveFoodRequestMutation,
@@ -85,14 +86,16 @@ export function AdminFoodsPanel() {
   const [cookingStyle, setCookingStyle] = useState<CookingStyle>("STANDARD");
   const [imageFile, setImageFile] = useState<File | null>(null);
 
-  const foodFilterKey = `${search.trim()}|${needsImage}|${includeArchived}`;
+  const debouncedSearch = useDebouncedValue(search, 300).trim();
+  const effectiveSearch = debouncedSearch.length >= 2 ? debouncedSearch : undefined;
+  const foodFilterKey = `${effectiveSearch ?? ""}|${needsImage}|${includeArchived}`;
   const {
     data,
     isLoading,
     isError: isFoodsError,
     refetch: refetchFoods,
   } = useGetAdminFoodsQuery({
-    search: search.trim() || undefined,
+    search: effectiveSearch,
     needsImage,
     includeArchived,
     limit: 50,
@@ -113,7 +116,7 @@ export function AdminFoodsPanel() {
     if (!foodsNextCursor) return;
     try {
       const res = await fetchMoreFoods({
-        search: search.trim() || undefined,
+        search: effectiveSearch,
         needsImage,
         includeArchived,
         cursor: foodsNextCursor,

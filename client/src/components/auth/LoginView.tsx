@@ -1,11 +1,19 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Loader2, Lock, Mail, UserPlus } from "lucide-react";
 import { toast } from "sonner";
-import { SessionLimitModal } from "@/components/auth/SessionLimitModal";
+
+const SessionLimitModal = dynamic(
+  () =>
+    import("@/components/auth/SessionLimitModal").then(
+      (m) => m.SessionLimitModal
+    ),
+  { ssr: false }
+);
 import { Button } from "@/components/ui/button";
 import {
   Card,

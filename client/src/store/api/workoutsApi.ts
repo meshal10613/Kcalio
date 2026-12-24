@@ -76,6 +76,69 @@ export const workoutsApi = baseApi.injectEndpoints({
         method: "POST",
         body,
       }),
+      async onQueryStarted(body, { dispatch, getState, queryFulfilled }) {
+        const state = getState();
+        const cachedArgs = workoutsApi.util.selectCachedArgsForQuery(
+          state,
+          "getDailyWorkouts"
+        );
+        const tempId = `temp-${Date.now()}`;
+        const optimisticLog: WorkoutLog = {
+          id: tempId,
+          userId: "",
+          date: body.date,
+          split: body.split,
+          customSplitName: body.customSplitName ?? null,
+          exerciseName: body.exerciseName ?? "Exercise",
+          targetMuscle: body.targetMuscle,
+          sets: body.sets,
+          reps: body.reps,
+          measureType: body.measureType ?? "REPS",
+          durationSeconds: body.durationSeconds ?? null,
+          kcalPerSet: body.kcalPerSet,
+          caloriesBurned: Math.round(body.sets * body.kcalPerSet),
+          completed: Boolean(body.completed),
+          completedSetIndices: body.completed
+            ? Array.from({ length: body.sets }, (_, i) => i)
+            : [],
+          completedAt: body.completed ? new Date().toISOString() : null,
+          sortOrder: 999,
+          animationKey: body.animationKey ?? "full_body",
+          notes: body.notes ?? null,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+
+        const patches = cachedArgs
+          .filter((arg) => !arg?.date || arg.date === body.date)
+          .map((arg) =>
+            dispatch(
+              workoutsApi.util.updateQueryData("getDailyWorkouts", arg, (draft) => {
+                draft.logs.push(optimisticLog);
+                draft.summary.totalCount = draft.logs.length;
+                draft.summary.totalPlannedKcal += optimisticLog.caloriesBurned;
+              })
+            )
+          );
+
+        try {
+          const { data } = await queryFulfilled;
+          for (const arg of cachedArgs) {
+            dispatch(
+              workoutsApi.util.updateQueryData("getDailyWorkouts", arg, (draft) => {
+                const idx = draft.logs.findIndex((l) => l.id === tempId);
+                if (idx !== -1) {
+                  draft.logs[idx] = data.log;
+                }
+              })
+            );
+          }
+        } catch {
+          for (const patch of patches) {
+            patch.undo();
+          }
+        }
+      },
       invalidatesTags: ["WorkoutLogs", "DashboardStats", "UserProfile"],
     }),
     addSplitRoutineToDay: builder.mutation<

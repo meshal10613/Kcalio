@@ -81,6 +81,67 @@ export const mealsApi = baseApi.injectEndpoints({
         method: "POST",
         body,
       }),
+      async onQueryStarted(payload, { dispatch, getState, queryFulfilled }) {
+        const state = getState();
+        const cachedArgs = mealsApi.util.selectCachedArgsForQuery(
+          state,
+          "getMeals"
+        );
+        const tempId = `temp-${Date.now()}`;
+        const optimisticDate = payload.date ?? new Date().toISOString().slice(0, 10);
+        const optimisticSlot = payload.slot ?? payload.period ?? "LUNCH";
+        const optimisticMeal: MealLogDTO = {
+          id: tempId,
+          userId: "",
+          foodItemId: payload.foodItemId,
+          date: optimisticDate,
+          eatenAt: payload.eatenAt ?? null,
+          period: optimisticSlot,
+          slot: optimisticSlot,
+          foodName: "Saving meal...",
+          foodImageUrl: null,
+          category: "Meals",
+          grams: payload.grams,
+          kcalPer100g: 0,
+          totalKcal: 0,
+          proteinGrams: null,
+          carbsGrams: null,
+          fatGrams: null,
+          macrosEstimated: false,
+          cookingStyle: payload.cookingStyle,
+          notes: payload.notes ?? null,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+
+        const patches = cachedArgs
+          .filter((arg) => !arg?.date || arg.date === optimisticDate)
+          .map((arg) =>
+            dispatch(
+              mealsApi.util.updateQueryData("getMeals", arg, (draft) => {
+                draft.meals.unshift(optimisticMeal);
+              })
+            )
+          );
+
+        try {
+          const { data } = await queryFulfilled;
+          for (const arg of cachedArgs) {
+            dispatch(
+              mealsApi.util.updateQueryData("getMeals", arg, (draft) => {
+                const idx = draft.meals.findIndex((m) => m.id === tempId);
+                if (idx !== -1) {
+                  draft.meals[idx] = data.meal;
+                }
+              })
+            );
+          }
+        } catch {
+          for (const patch of patches) {
+            patch.undo();
+          }
+        }
+      },
       invalidatesTags: ["Meals", "DashboardStats", "UserProfile"],
     }),
 
@@ -90,6 +151,49 @@ export const mealsApi = baseApi.injectEndpoints({
         method: "PATCH",
         body,
       }),
+      async onQueryStarted({ id, ...updates }, { dispatch, getState, queryFulfilled }) {
+        const state = getState();
+        const cachedArgs = mealsApi.util.selectCachedArgsForQuery(
+          state,
+          "getMeals"
+        );
+        const patches = cachedArgs.map((arg) =>
+          dispatch(
+            mealsApi.util.updateQueryData("getMeals", arg, (draft) => {
+              const target = draft.meals.find((m) => m.id === id);
+              if (target) {
+                if (updates.grams !== undefined) target.grams = updates.grams;
+                if (updates.cookingStyle !== undefined) {
+                  target.cookingStyle = updates.cookingStyle;
+                }
+                if (updates.notes !== undefined) target.notes = updates.notes;
+                if (updates.slot ?? updates.period) {
+                  const nextSlot = updates.slot ?? updates.period!;
+                  target.period = nextSlot;
+                  target.slot = nextSlot;
+                }
+              }
+            })
+          )
+        );
+        try {
+          const { data } = await queryFulfilled;
+          for (const arg of cachedArgs) {
+            dispatch(
+              mealsApi.util.updateQueryData("getMeals", arg, (draft) => {
+                const idx = draft.meals.findIndex((m) => m.id === id);
+                if (idx !== -1) {
+                  draft.meals[idx] = data.meal;
+                }
+              })
+            );
+          }
+        } catch {
+          for (const patch of patches) {
+            patch.undo();
+          }
+        }
+      },
       invalidatesTags: ["Meals", "DashboardStats", "UserProfile"],
     }),
 

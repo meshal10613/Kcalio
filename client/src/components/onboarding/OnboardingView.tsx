@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
@@ -22,8 +23,14 @@ import { toast } from "sonner";
 import { isValidPhoneNumber } from "react-phone-number-input";
 import { AuthThemeToggler } from "@/components/AuthThemeToggler";
 import { AvatarPicker } from "@/components/AvatarPicker";
-import { PhoneNumberField } from "@/components/PhoneNumberField";
 import { UserAvatar } from "@/components/UserAvatar";
+import { Skeleton } from "@/components/ui/skeleton";
+
+const PhoneNumberField = dynamic(
+  () =>
+    import("@/components/PhoneNumberField").then((m) => m.PhoneNumberField),
+  { ssr: false, loading: () => <Skeleton className="h-10 w-full rounded-md" /> }
+);
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {

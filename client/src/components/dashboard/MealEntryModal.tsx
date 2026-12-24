@@ -42,6 +42,7 @@ import {
 } from "@/lib/utils";
 import { createFoodRequestSchema, createMealSchema } from "@/lib/validations";
 import { useCursorPagination } from "@/hooks/useCursorPagination";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useAppSelector } from "@/store";
 import {
   useAddMealMutation,
@@ -156,14 +157,15 @@ function MealEntryModalForm({
   const [reqImage, setReqImage] = useState<File | null>(null);
   const [reqError, setReqError] = useState<string | null>(null);
 
-  const trimmedSearch = searchTerm.trim();
+  const debouncedSearch = useDebouncedValue(searchTerm, 300).trim();
+  const effectiveSearch = debouncedSearch.length >= 2 ? debouncedSearch : "";
   const {
     data: searchedFoodsData,
     isFetching: isSearching,
     isError: isFoodsError,
     refetch: refetchFoods,
   } = useGetFoodsQuery(
-    trimmedSearch ? { search: trimmedSearch, limit: 30 } : { limit: 30 }
+    effectiveSearch ? { search: effectiveSearch, limit: 30 } : { limit: 30 }
   );
   const [fetchMoreFoods, { isFetching: isLoadingMoreFoods }] =
     useLazyGetFoodsQuery();
@@ -174,7 +176,7 @@ function MealEntryModalForm({
   } = useCursorPagination(
     searchedFoodsData?.foods ?? foods,
     searchedFoodsData?.nextCursor,
-    trimmedSearch
+    effectiveSearch
   );
   const {
     data: myRequestsData,
@@ -192,7 +194,7 @@ function MealEntryModalForm({
     if (!foodsNextCursor) return;
     try {
       const res = await fetchMoreFoods({
-        ...(trimmedSearch ? { search: trimmedSearch } : {}),
+        ...(effectiveSearch ? { search: effectiveSearch } : {}),
         cursor: foodsNextCursor,
         limit: 30,
       }).unwrap();

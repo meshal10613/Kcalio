@@ -39,6 +39,36 @@ export const notificationsApi = baseApi.injectEndpoints({
         url: `/notifications/${id}/read`,
         method: "PATCH",
       }),
+      async onQueryStarted(id, { dispatch, getState, queryFulfilled }) {
+        const state = getState();
+        const cachedArgs = notificationsApi.util.selectCachedArgsForQuery(
+          state,
+          "getNotifications"
+        );
+        const nowIso = new Date().toISOString();
+        const patches = cachedArgs.map((arg) =>
+          dispatch(
+            notificationsApi.util.updateQueryData(
+              "getNotifications",
+              arg,
+              (draft) => {
+                const target = draft.notifications.find((n) => n.id === id);
+                if (target && !target.readAt) {
+                  target.readAt = nowIso;
+                  draft.unreadCount = Math.max(0, draft.unreadCount - 1);
+                }
+              }
+            )
+          )
+        );
+        try {
+          await queryFulfilled;
+        } catch {
+          for (const patch of patches) {
+            patch.undo();
+          }
+        }
+      },
       invalidatesTags: ["Notifications"],
     }),
 

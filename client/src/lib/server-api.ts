@@ -84,3 +84,43 @@ export async function getServerAuthUser(): Promise<UserProfile | null> {
   const state = await getServerAuthState();
   return state.status === "authenticated" ? state.user : null;
 }
+
+export async function getServerApiJson<T>(path: string): Promise<T | null> {
+  const [cookieStore, headerStore] = await Promise.all([cookies(), headers()]);
+  const refreshedAccessToken = headerStore.get(REFRESHED_TOKEN_HEADER);
+  const accessToken =
+    refreshedAccessToken ?? cookieStore.get(ACCESS_TOKEN_COOKIE)?.value;
+  const refreshToken = cookieStore.get(REFRESH_TOKEN_COOKIE)?.value;
+
+  if (!accessToken && !refreshToken) {
+    return null;
+  }
+
+  const reqHeaders = new Headers();
+  if (refreshedAccessToken) {
+    reqHeaders.set("authorization", `Bearer ${refreshedAccessToken}`);
+  } else {
+    const cookiePairs: string[] = [];
+    if (accessToken) {
+      cookiePairs.push(`${ACCESS_TOKEN_COOKIE}=${encodeURIComponent(accessToken)}`);
+    }
+    if (refreshToken) {
+      cookiePairs.push(`${REFRESH_TOKEN_COOKIE}=${encodeURIComponent(refreshToken)}`);
+    }
+    if (cookiePairs.length > 0) {
+      reqHeaders.set("cookie", cookiePairs.join("; "));
+    }
+  }
+
+  try {
+    const res = await fetch(`${getInternalApiBaseUrl()}${path}`, {
+      method: "GET",
+      headers: reqHeaders,
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}

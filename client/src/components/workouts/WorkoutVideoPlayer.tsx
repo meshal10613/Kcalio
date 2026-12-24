@@ -52,7 +52,7 @@ export function WorkoutVideoPlayer({
         if (!entry) return;
         setIsVisible(entry.isIntersecting);
       },
-      { threshold: 0.2 }
+      { threshold: 0.1, rootMargin: "200px" }
     );
 
     observer.observe(el);
