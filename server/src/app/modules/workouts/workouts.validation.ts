@@ -46,6 +46,8 @@ export const catalogQuerySchema = z.object({
   split: workoutSplitSchema.optional(),
   search: z.string().trim().max(100).optional(),
   includeArchived: z.enum(["true", "false"]).optional(),
+  cursor: z.string().uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 
 export const createCatalogExerciseBodySchema = z.object({
@@ -93,6 +95,7 @@ export const updateCatalogExerciseBodySchema = z.object({
 
 export const catalogExercisesListResponseSchema = z.object({
   exercises: z.array(catalogExerciseDtoSchema),
+  nextCursor: z.string().nullable(),
 });
 
 export const catalogExerciseResponseSchema = z.object({

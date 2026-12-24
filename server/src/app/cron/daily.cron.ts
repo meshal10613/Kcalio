@@ -3,6 +3,8 @@ import type { PrismaClient } from "../generated/prisma/client";
 
 export const DAILY_CRON_DEFAULT_SCHEDULE = "0 0 * * *";
 const REVOKED_SESSION_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+const READ_NOTIFICATION_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+const UNREAD_NOTIFICATION_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 
 export interface CronLogger {
   info: (obj: unknown, msg?: string) => void;
@@ -13,6 +15,7 @@ export interface DailyMaintenanceResult {
   purgedSessions: number;
   clearedExpiredOtps: number;
   clearedExpiredResetTokens: number;
+  prunedNotifications: number;
   ranAt: string;
   durationMs: number;
 }
@@ -28,8 +31,10 @@ export async function runDailyMaintenanceJob(
   const startedAt = Date.now();
   const now = new Date();
   const staleRevokedBefore = new Date(now.getTime() - REVOKED_SESSION_RETENTION_MS);
+  const readNotifBefore = new Date(now.getTime() - READ_NOTIFICATION_RETENTION_MS);
+  const unreadNotifBefore = new Date(now.getTime() - UNREAD_NOTIFICATION_RETENTION_MS);
 
-  const [sessionsRes, otpsRes, resetTokensRes] = await Promise.all([
+  const [sessionsRes, otpsRes, resetTokensRes, notifRes] = await Promise.all([
     prisma.session.deleteMany({
       where: {
         OR: [
@@ -58,12 +63,23 @@ export async function runDailyMaintenanceJob(
         resetTokenExpiry: null,
       },
     }),
+    typeof prisma.notification?.deleteMany === "function"
+      ? prisma.notification.deleteMany({
+          where: {
+            OR: [
+              { readAt: { not: null, lt: readNotifBefore } },
+              { createdAt: { lt: unreadNotifBefore } },
+            ],
+          },
+        })
+      : Promise.resolve({ count: 0 }),
   ]);
 
   const result: DailyMaintenanceResult = {
     purgedSessions: sessionsRes.count,
     clearedExpiredOtps: otpsRes.count,
     clearedExpiredResetTokens: resetTokensRes.count,
+    prunedNotifications: notifRes.count,
     ranAt: now.toISOString(),
     durationMs: Date.now() - startedAt,
   };
@@ -94,6 +110,7 @@ export function startDailyCronJob(options: {
         purgedSessions: 0,
         clearedExpiredOtps: 0,
         clearedExpiredResetTokens: 0,
+        prunedNotifications: 0,
         ranAt: new Date().toISOString(),
         durationMs: 0,
       };

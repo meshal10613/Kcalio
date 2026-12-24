@@ -207,9 +207,10 @@ export class WorkoutsService {
   async listCatalogExercises(
     query: CatalogQuery,
     includeInactive = false
-  ): Promise<CatalogExerciseDTO[]> {
+  ): Promise<{ exercises: CatalogExerciseDTO[]; nextCursor: string | null }> {
     const search = query.search?.trim();
     const showArchived = includeInactive && query.includeArchived === "true";
+    const limit = Math.min(100, Math.max(1, query.limit ?? 60));
 
     const rows = await this.prisma.exercise.findMany({
       where: {
@@ -225,10 +226,19 @@ export class WorkoutsService {
             }
           : {}),
       },
-      orderBy: [{ environment: "asc" }, { split: "asc" }, { name: "asc" }],
+      orderBy: [{ environment: "asc" }, { split: "asc" }, { name: "asc" }, { id: "asc" }],
+      take: limit + 1,
+      ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
     });
 
-    return rows.map(toCatalogExerciseDTO);
+    const hasMore = rows.length > limit;
+    const pageRows = hasMore ? rows.slice(0, limit) : rows;
+    const nextCursor = hasMore ? (pageRows[pageRows.length - 1]?.id ?? null) : null;
+
+    return {
+      exercises: pageRows.map(toCatalogExerciseDTO),
+      nextCursor,
+    };
   }
 
   async createCatalogExercise(
@@ -634,45 +644,65 @@ export class WorkoutsService {
           (ex) => !existingNames.has(ex.name.trim().toLowerCase())
         );
 
-        const created = [];
-        for (const ex of toAdd) {
+        const rowsToInsert = toAdd.map((ex) => {
           const measureType = (ex.measureType ?? "REPS") as WorkoutMeasureType;
           const durationSeconds =
             measureType === "SECONDS"
               ? (ex.defaultDurationSeconds ?? ex.defaultReps ?? 30)
               : (ex.defaultDurationSeconds ?? null);
 
-          const row = await tx.dailyWorkoutLog.create({
-            data: {
-              userId,
-              date: dateUtc,
-              environment: ex.environment ?? "HOME",
-              split: ex.split,
-              customSplitName: ex.customSplitName,
-              exerciseName: ex.name,
-              targetMuscle: ex.targetMuscle,
+          return {
+            userId,
+            date: dateUtc,
+            environment: ex.environment ?? "HOME",
+            split: ex.split,
+            customSplitName: ex.customSplitName,
+            exerciseName: ex.name,
+            targetMuscle: ex.targetMuscle,
+            sets: ex.defaultSets,
+            reps: ex.defaultReps,
+            measureType,
+            durationSeconds,
+            kcalPerSet: ex.kcalPerSet,
+            caloriesBurned: calculateWorkoutCalories({
               sets: ex.defaultSets,
               reps: ex.defaultReps,
-              measureType,
               durationSeconds,
+              measureType,
               kcalPerSet: ex.kcalPerSet,
-              caloriesBurned: calculateWorkoutCalories({
-                sets: ex.defaultSets,
-                reps: ex.defaultReps,
-                durationSeconds,
-                measureType,
-                kcalPerSet: ex.kcalPerSet,
-                bodyWeightKg: user?.weight ?? null,
-              }),
-              completed: false,
-              completedAt: null,
-              sortOrder: nextSortOrder++,
-              animationKey: ex.animationKey,
-              videoPath: ex.videoPath ?? null,
-              posterPath: ex.posterPath ?? null,
+              bodyWeightKg: user?.weight ?? null,
+            }),
+            completed: false,
+            completedAt: null,
+            sortOrder: nextSortOrder++,
+            animationKey: ex.animationKey,
+            videoPath: ex.videoPath ?? null,
+            posterPath: ex.posterPath ?? null,
+          };
+        });
+
+        let created = [];
+        if (
+          rowsToInsert.length > 0 &&
+          typeof tx.dailyWorkoutLog.createMany === "function"
+        ) {
+          await tx.dailyWorkoutLog.createMany({ data: rowsToInsert });
+          const insertedNames = new Set(
+            rowsToInsert.map((r) => r.exerciseName)
+          );
+          const dayRows = await tx.dailyWorkoutLog.findMany({
+            where: {
+              userId,
+              date: { gte: start, lte: end },
             },
+            orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
           });
-          created.push(row);
+          created = dayRows.filter((r) => insertedNames.has(r.exerciseName));
+        } else {
+          for (const data of rowsToInsert) {
+            const row = await tx.dailyWorkoutLog.create({ data });
+            created.push(row);
+          }
         }
 
         return {

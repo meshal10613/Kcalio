@@ -59,10 +59,10 @@ export function createWorkoutsRoutes(
         },
       },
       async (request, reply) => {
-        const exercises = await workoutsService.listCatalogExercises(
+        const result = await workoutsService.listCatalogExercises(
           request.query
         );
-        return reply.code(200).send({ exercises });
+        return reply.code(200).send(result);
       }
     );
 
@@ -326,11 +326,11 @@ export function createAdminExercisesRoutes(
         },
       },
       async (request, reply) => {
-        const exercises = await workoutsService.listCatalogExercises(
+        const result = await workoutsService.listCatalogExercises(
           request.query,
           true
         );
-        return reply.code(200).send({ exercises });
+        return reply.code(200).send(result);
       }
     );
 

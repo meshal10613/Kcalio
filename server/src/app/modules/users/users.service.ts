@@ -727,13 +727,15 @@ export class UsersService {
       }),
       this.prisma.foodItem.count({ where: { isActive: true } }),
       this.prisma.exercise.count({ where: { isActive: true } }),
-      this.prisma.mealLog.findMany({
+      this.prisma.mealLog.groupBy({
+        by: ["date"],
         where: { date: { gte: startKeyDt, lte: endDate } },
-        select: { date: true },
+        _count: { _all: true },
       }),
-      this.prisma.dailyWorkoutLog.findMany({
+      this.prisma.dailyWorkoutLog.groupBy({
+        by: ["date"],
         where: { date: { gte: startKeyDt, lte: endDate }, completed: true },
-        select: { date: true },
+        _count: { _all: true },
       }),
       this.prisma.mealLog.groupBy({
         by: ["category"],
@@ -757,12 +759,12 @@ export class UsersService {
     const mealByDay = new Map<string, number>();
     for (const m of mealsLast7) {
       const key = toDateKey(m.date);
-      mealByDay.set(key, (mealByDay.get(key) ?? 0) + 1);
+      mealByDay.set(key, (mealByDay.get(key) ?? 0) + m._count._all);
     }
     const workoutByDay = new Map<string, number>();
     for (const w of workoutsLast7) {
       const key = toDateKey(w.date);
-      workoutByDay.set(key, (workoutByDay.get(key) ?? 0) + 1);
+      workoutByDay.set(key, (workoutByDay.get(key) ?? 0) + w._count._all);
     }
 
     const dailyActivity: Array<{

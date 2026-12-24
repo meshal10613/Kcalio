@@ -213,15 +213,26 @@ async function loadStreakInputs(
       : Promise.resolve([]),
   ]);
 
-  if (hasQueryRaw(prisma)) {
+  if (
+    typeof (prisma as unknown as { $queryRaw?: unknown }).$queryRaw ===
+    "function"
+  ) {
+    const queryRaw = (
+      prisma as unknown as {
+        $queryRaw: <T = unknown>(
+          strings: TemplateStringsArray,
+          ...values: unknown[]
+        ) => Promise<T>;
+      }
+    ).$queryRaw.bind(prisma);
     const [mealAgg, workoutAgg] = await Promise.all([
-      prisma.$queryRaw<Array<{ date: Date; totalKcal: number }>>`
+      queryRaw<Array<{ date: Date; totalKcal: number }>>`
         SELECT "date", COALESCE(SUM("totalKcal"), 0)::double precision AS "totalKcal"
         FROM "MealLog"
         WHERE "userId" = ${user.id} AND "date" >= ${lookbackStart} AND "date" <= ${todayEnd}
         GROUP BY "date"
       `,
-      prisma.$queryRaw<
+      queryRaw<
         Array<{ date: Date; total: number; completed: number }>
       >`
         SELECT "date",
