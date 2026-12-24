@@ -67,3 +67,13 @@ export class ConflictError extends AppError {
     super(409, message, code, details);
   }
 }
+
+export class TooManyRequestsError extends AppError {
+  constructor(
+    message = "Too many requests.",
+    code = "TOO_MANY_REQUESTS",
+    details?: Record<string, unknown>
+  ) {
+    super(429, message, code, details);
+  }
+}

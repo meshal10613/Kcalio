@@ -3561,4 +3561,97 @@ describe("Fastify API integration", () => {
 
     await app.close();
   });
+
+  it("enforces per-account OTP resend cooldown, send limit, and does not reset attempt counter on new OTP", async () => {
+    const { mockPrisma } = createMockPrisma();
+    const cache = new InMemoryCacheService();
+    const { app } = await buildApp({
+      prisma: mockPrisma,
+      cache,
+      pingPostgres: async () => ({ ok: true, latencyMs: 1 }),
+      enableRateLimit: false,
+      enableSwagger: false,
+      logger: false,
+    });
+
+    const regRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/register",
+      payload: {
+        name: "OTP Limit User",
+        email: "otplimit@kcalio.local",
+        password: "SecretPass123!",
+        confirmPassword: "SecretPass123!",
+      },
+    });
+    expect(regRes.statusCode).toBe(201);
+
+    // 1. Immediate resend must be blocked by cooldown (429)
+    const immediateResend = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/send-otp",
+      payload: { email: "otplimit@kcalio.local" },
+    });
+    expect(immediateResend.statusCode).toBe(429);
+
+    // 2. Fail 3 OTP attempts, clear cooldown in cache, resend OTP -> attempt counter must NOT reset
+    for (let i = 0; i < 3; i += 1) {
+      const bad = await app.inject({
+        method: "POST",
+        url: "/api/v1/auth/verify-otp",
+        payload: { email: "otplimit@kcalio.local", otp: "000000" },
+      });
+      expect(bad.statusCode).toBe(400);
+    }
+
+    const user = await mockPrisma.user.findUnique({
+      where: { email: "otplimit@kcalio.local" },
+      select: { id: true },
+    });
+    await cache.del(`kcalio:auth:otp-cooldown:${user!.id}`);
+
+    const resendRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/send-otp",
+      payload: { email: "otplimit@kcalio.local" },
+    });
+    expect(resendRes.statusCode).toBe(200);
+    const newOtp = resendRes.json().devPreviewOtp as string;
+
+    // 2 more failures (total 5) should lock out even the new OTP
+    for (let i = 0; i < 2; i += 1) {
+      const bad = await app.inject({
+        method: "POST",
+        url: "/api/v1/auth/verify-otp",
+        payload: { email: "otplimit@kcalio.local", otp: "000000" },
+      });
+      expect(bad.statusCode).toBe(400);
+    }
+
+    const lockedTry = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/verify-otp",
+      payload: { email: "otplimit@kcalio.local", otp: newOtp },
+    });
+    expect(lockedTry.statusCode).toBe(400);
+
+    // 3. Per-account send limit (5 sends in window -> 6th returns 429 even without cooldown)
+    for (let i = 0; i < 5; i += 1) {
+      await cache.del(`kcalio:auth:otp-cooldown:${user!.id}`);
+      await app.inject({
+        method: "POST",
+        url: "/api/v1/auth/send-otp",
+        payload: { email: "otplimit@kcalio.local" },
+      });
+    }
+    await cache.del(`kcalio:auth:otp-cooldown:${user!.id}`);
+    const overLimit = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/send-otp",
+      payload: { email: "otplimit@kcalio.local" },
+    });
+    expect(overLimit.statusCode).toBe(429);
+
+    await app.close();
+  });
 });

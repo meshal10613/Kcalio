@@ -2,6 +2,8 @@ export const AUTH_CONSTANTS = {
   BCRYPT_SALT_ROUNDS: 12,
   MAX_ACTIVE_SESSIONS: 3,
   MAX_OTP_ATTEMPTS: 5,
+  MAX_OTP_SENDS_PER_WINDOW: 5,
+  OTP_COOLDOWN_SECONDS: 60,
   DUMMY_BCRYPT_HASH:
     "$2b$12$CwTycUXWue0Thq9StjUM0uJ8lN8a/fQ5Y7/s2K6pTQvQ5o0gW7L9m",
   RESET_TOKEN_EXPIRES_MS: 30 * 60 * 1000,
@@ -46,4 +48,8 @@ export const AUTH_MESSAGES = {
   INVALID_OTP: "Verification code is invalid or has expired.",
   TOO_MANY_OTP_ATTEMPTS:
     "Too many incorrect verification attempts. Please request a new OTP code.",
+  OTP_RESEND_COOLDOWN:
+    "Please wait before requesting another verification code.",
+  TOO_MANY_OTP_SENDS:
+    "Too many verification code requests. Please try again later.",
 } as const;

@@ -12,6 +12,7 @@ import {
   BadRequestError,
   ConflictError,
   ForbiddenError,
+  TooManyRequestsError,
   UnauthorizedError,
 } from "../../lib/errors";
 import {
@@ -271,6 +272,44 @@ export class AuthService {
     return this.issueDualTokenSession(user, userAgent, issuedAtMs);
   }
 
+  private async enforceOtpSendLimits(userId: string): Promise<void> {
+    const cooldownKey = cacheKeys.otpCooldown(userId);
+    const activeCooldown = await this.cache.getString(cooldownKey);
+    if (activeCooldown) {
+      throw new TooManyRequestsError(
+        AUTH_MESSAGES.OTP_RESEND_COOLDOWN,
+        "OTP_RESEND_COOLDOWN"
+      );
+    }
+
+    const sendCountKey = cacheKeys.otpSendCount(userId);
+    const rawCount = await this.cache.getString(sendCountKey);
+    const currentCount = Number(rawCount ?? "0");
+    if (
+      Number.isFinite(currentCount) &&
+      currentCount >= AUTH_CONSTANTS.MAX_OTP_SENDS_PER_WINDOW
+    ) {
+      throw new TooManyRequestsError(
+        AUTH_MESSAGES.TOO_MANY_OTP_SENDS,
+        "TOO_MANY_OTP_SENDS"
+      );
+    }
+
+    const nextCount = (Number.isFinite(currentCount) ? currentCount : 0) + 1;
+    await Promise.all([
+      this.cache.setString(
+        sendCountKey,
+        String(nextCount),
+        CACHE_TTL.OTP_SEND_WINDOW_SECONDS
+      ),
+      this.cache.setString(
+        cooldownKey,
+        "1",
+        CACHE_TTL.OTP_COOLDOWN_SECONDS
+      ),
+    ]);
+  }
+
   private async createAndSendAccountOtp(
     userId: string,
     email: string,
@@ -286,7 +325,6 @@ export class AuthService {
       data: {
         otp: hashedOtp,
         otpExpiresIn: otpExpiry,
-        otpAttempts: 0,
       },
     });
 
@@ -351,6 +389,19 @@ export class AuthService {
         email: true,
       },
     });
+
+    await Promise.all([
+      this.cache.setString(
+        cacheKeys.otpCooldown(createdUser.id),
+        "1",
+        CACHE_TTL.OTP_COOLDOWN_SECONDS
+      ),
+      this.cache.setString(
+        cacheKeys.otpSendCount(createdUser.id),
+        "1",
+        CACHE_TTL.OTP_SEND_WINDOW_SECONDS
+      ),
+    ]);
 
     const mailResult = await sendOtpEmail({
       to: createdUser.email,
@@ -485,9 +536,17 @@ export class AuthService {
       await Promise.all([
         this.prisma.account.update({
           where: { id: accountId },
-          data: { otp: null, otpExpiresIn: null, otpAttempts: 0 },
+          data: {
+            otp: null,
+            otpExpiresIn: null,
+            otpAttempts: AUTH_CONSTANTS.MAX_OTP_ATTEMPTS,
+          },
         }),
-        this.cache.del(attemptsKey),
+        this.cache.setString(
+          attemptsKey,
+          String(AUTH_CONSTANTS.MAX_OTP_ATTEMPTS),
+          CACHE_TTL.OTP_ATTEMPTS_SECONDS
+        ),
       ]);
       throw new BadRequestError(
         AUTH_MESSAGES.TOO_MANY_OTP_ATTEMPTS,
@@ -508,9 +567,17 @@ export class AuthService {
         await Promise.all([
           this.prisma.account.update({
             where: { id: accountId },
-            data: { otp: null, otpExpiresIn: null, otpAttempts: 0 },
+            data: {
+              otp: null,
+              otpExpiresIn: null,
+              otpAttempts: AUTH_CONSTANTS.MAX_OTP_ATTEMPTS,
+            },
           }),
-          this.cache.del(attemptsKey),
+          this.cache.setString(
+            attemptsKey,
+            String(AUTH_CONSTANTS.MAX_OTP_ATTEMPTS),
+            CACHE_TTL.OTP_ATTEMPTS_SECONDS
+          ),
         ]);
         throw new BadRequestError(
           AUTH_MESSAGES.TOO_MANY_OTP_ATTEMPTS,
@@ -823,6 +890,8 @@ export class AuthService {
       return { message: AUTH_MESSAGES.FORGOT_PASSWORD_SENT };
     }
 
+    await this.enforceOtpSendLimits(user.id);
+
     const rawToken = generateSecureHexToken(32);
     const hashedToken = hashToken(rawToken);
     const expiry = new Date(Date.now() + AUTH_CONSTANTS.RESET_TOKEN_EXPIRES_MS);
@@ -838,7 +907,6 @@ export class AuthService {
         resetTokenExpiry: expiry,
         otp: hashedOtp,
         otpExpiresIn: otpExpiry,
-        otpAttempts: 0,
       },
     });
 
@@ -882,7 +950,7 @@ export class AuthService {
       return { message: AUTH_MESSAGES.OTP_SENT };
     }
 
-    await this.cache.del(cacheKeys.otpAttempts(user.id));
+    await this.enforceOtpSendLimits(user.id);
 
     const mailResult = await this.createAndSendAccountOtp(
       user.id,

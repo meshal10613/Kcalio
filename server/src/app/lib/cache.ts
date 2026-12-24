@@ -24,6 +24,8 @@ export const cacheKeys = {
   revokedAccessJti: (jti: string) => `kcalio:auth:revoked-jti:${jti}`,
   revokedBefore: (userId: string) => `kcalio:auth:revoked-before:${userId}`,
   otpAttempts: (userId: string) => `kcalio:auth:otp-attempts:${userId}`,
+  otpCooldown: (userId: string) => `kcalio:auth:otp-cooldown:${userId}`,
+  otpSendCount: (userId: string) => `kcalio:auth:otp-sends:${userId}`,
   refreshGrace: (sessionId: string) => `kcalio:auth:refresh-grace:${sessionId}`,
   siteSettings: () => `kcalio:site:settings`,
 } as const;
@@ -33,6 +35,8 @@ export const CACHE_TTL = {
   FOODS_LIST_SECONDS: 600,
   DASHBOARD_STATS_SECONDS: 300,
   OTP_ATTEMPTS_SECONDS: 900,
+  OTP_COOLDOWN_SECONDS: 60,
+  OTP_SEND_WINDOW_SECONDS: 900,
   REFRESH_GRACE_SECONDS: 10,
   SITE_SETTINGS_SECONDS: 60,
   VERSION_SECONDS: 86400,
