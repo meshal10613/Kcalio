@@ -32,44 +32,21 @@ import { createAuthGuards, extractAccessToken } from "./app/plugins/auth";
 import { registerRateLimitPlugin } from "./app/plugins/rate-limit";
 import { registerSecurityPlugins } from "./app/plugins/security";
 import { registerSwaggerPlugins } from "./app/plugins/swagger";
-import { createAuthRoutes } from "./app/modules/auth/auth.route";
 import { AuthService } from "./app/modules/auth/auth.service";
-import { createDashboardRoutes } from "./app/modules/dashboard/dashboard.route";
 import { DashboardService } from "./app/modules/dashboard/dashboard.service";
-import {
-  createAdminFoodRequestsRoutes,
-  createAdminFoodsRoutes,
-  createFoodRequestsRoutes,
-  createFoodsRoutes,
-} from "./app/modules/foods/foods.route";
 import { FoodsService } from "./app/modules/foods/foods.service";
-import { createHealthRoutes } from "./app/modules/health/health.route";
-import { createMealsRoutes } from "./app/modules/meals/meals.route";
 import { MealsService } from "./app/modules/meals/meals.service";
 import {
   BullMqPushDispatcher,
   NoopPushDispatcher,
   type PushDispatcher,
 } from "./app/modules/notifications/notifications.queue";
-import {
-  createNotificationsRoutes,
-  createPushRoutes,
-} from "./app/modules/notifications/notifications.route";
 import { NotificationsService } from "./app/modules/notifications/notifications.service";
-import { createMetricsRoutes } from "./app/modules/metrics/metrics.route";
 import { MetricsService } from "./app/modules/metrics/metrics.service";
-import {
-  createAdminSettingsRoutes,
-  createPublicSettingsRoutes,
-} from "./app/modules/settings/settings.route";
 import { SettingsService } from "./app/modules/settings/settings.service";
-import { createUsersRoutes } from "./app/modules/users/users.route";
 import { UsersService } from "./app/modules/users/users.service";
-import {
-  createAdminExercisesRoutes,
-  createWorkoutsRoutes,
-} from "./app/modules/workouts/workouts.route";
 import { WorkoutsService } from "./app/modules/workouts/workouts.service";
+import { registerRoutes } from "./app/routes/routes";
 
 export interface BuildAppOptions {
   prisma?: PrismaClient;
@@ -322,65 +299,21 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
     });
   }
 
-  await app.register(
-    async (api) => {
-      await api.register(
-        createHealthRoutes({
-          pingPostgres: options.pingPostgres ?? pingPostgres,
-          cache,
-        })
-      );
-      await api.register(createAuthRoutes(authService), { prefix: "/auth" });
-      await api.register(createUsersRoutes(usersService, authenticate, requireRole), {
-        prefix: "/users",
-      });
-      await api.register(createFoodsRoutes(foodsService, authenticate), {
-        prefix: "/foods",
-      });
-      await api.register(createFoodRequestsRoutes(foodsService, authenticate), {
-        prefix: "/food-requests",
-      });
-      await api.register(
-        createAdminFoodsRoutes(foodsService, authenticate, requireRole),
-        { prefix: "/admin/foods" }
-      );
-      await api.register(
-        createAdminFoodRequestsRoutes(foodsService, authenticate, requireRole),
-        { prefix: "/admin/food-requests" }
-      );
-      await api.register(createPushRoutes(notificationsService, authenticate), {
-        prefix: "/push",
-      });
-      await api.register(
-        createNotificationsRoutes(notificationsService, authenticate),
-        { prefix: "/notifications" }
-      );
-      await api.register(createMealsRoutes(mealsService, authenticate, requireRole), {
-        prefix: "/meals",
-      });
-      await api.register(createDashboardRoutes(dashboardService, authenticate), {
-        prefix: "/dashboard",
-      });
-      await api.register(createMetricsRoutes(metricsService, authenticate, requireRole), {
-        prefix: "/metrics",
-      });
-      await api.register(createWorkoutsRoutes(workoutsService, authenticate, requireRole), {
-        prefix: "/workouts",
-      });
-      await api.register(
-        createAdminExercisesRoutes(workoutsService, authenticate, requireRole),
-        { prefix: "/admin/exercises" }
-      );
-      await api.register(createPublicSettingsRoutes(settingsService), {
-        prefix: "/settings",
-      });
-      await api.register(
-        createAdminSettingsRoutes(settingsService, authenticate, requireRole),
-        { prefix: "/admin/settings" }
-      );
-    },
-    { prefix: "/api/v1" }
-  );
+  await registerRoutes(app, {
+    cache,
+    pingPostgres: options.pingPostgres ?? pingPostgres,
+    authenticate,
+    requireRole,
+    authService,
+    usersService,
+    foodsService,
+    notificationsService,
+    mealsService,
+    dashboardService,
+    metricsService,
+    workoutsService,
+    settingsService,
+  });
 
   return { app, cache };
 }

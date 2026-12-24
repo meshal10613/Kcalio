@@ -4556,4 +4556,31 @@ describe("Fastify API integration", () => {
       })
     ).toBe(".example.com");
   });
+
+  it("serves default root route / and root /health route alongside /api/v1/health", async () => {
+    const { mockPrisma } = createMockPrisma();
+    const cache = new InMemoryCacheService();
+    const { app } = await buildApp({
+      prisma: mockPrisma,
+      cache,
+      pingPostgres: async () => ({ ok: true, latencyMs: 1 }),
+      enableRateLimit: false,
+      enableSwagger: false,
+      logger: false,
+    });
+
+    const rootRes = await app.inject({ method: "GET", url: "/" });
+    expect(rootRes.statusCode).toBe(200);
+    expect(rootRes.json()).toMatchObject({
+      service: "kcalio-server",
+      status: "ok",
+      apiPrefix: "/api/v1",
+    });
+
+    const rootHealthRes = await app.inject({ method: "GET", url: "/health" });
+    expect(rootHealthRes.statusCode).toBe(200);
+    expect(rootHealthRes.json().status).toBe("ok");
+
+    await app.close();
+  });
 });
