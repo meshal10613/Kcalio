@@ -48,6 +48,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { useCursorPagination } from "@/hooks/useCursorPagination";
 import { cn } from "@/lib/utils";
 import {
   useApproveFoodRequestMutation,
@@ -55,6 +56,8 @@ import {
   useCreateAdminFoodMutation,
   useGetAdminFoodRequestsQuery,
   useGetAdminFoodsQuery,
+  useLazyGetAdminFoodRequestsQuery,
+  useLazyGetAdminFoodsQuery,
   useRejectFoodRequestMutation,
   useUpdateAdminFoodMutation,
 } from "@/store/api/mealsApi";
@@ -81,18 +84,40 @@ export function AdminFoodsPanel() {
   const [cookingStyle, setCookingStyle] = useState<CookingStyle>("STANDARD");
   const [imageFile, setImageFile] = useState<File | null>(null);
 
+  const foodFilterKey = `${search.trim()}|${needsImage}|${includeArchived}`;
   const { data, isLoading } = useGetAdminFoodsQuery({
     search: search.trim() || undefined,
     needsImage,
     includeArchived,
     limit: 50,
   });
+  const [fetchMoreFoods, { isFetching: isLoadingMoreFoods }] =
+    useLazyGetAdminFoodsQuery();
+  const {
+    items: foods,
+    nextCursor: foodsNextCursor,
+    appendPage: appendFoodsPage,
+  } = useCursorPagination(data?.foods ?? [], data?.nextCursor, foodFilterKey);
 
   const [createFood, { isLoading: isCreating }] = useCreateAdminFoodMutation();
   const [updateFood, { isLoading: isUpdating }] = useUpdateAdminFoodMutation();
   const [archiveFood] = useArchiveAdminFoodMutation();
 
-  const foods = data?.foods ?? [];
+  async function handleLoadMoreFoods() {
+    if (!foodsNextCursor) return;
+    try {
+      const res = await fetchMoreFoods({
+        search: search.trim() || undefined,
+        needsImage,
+        includeArchived,
+        cursor: foodsNextCursor,
+        limit: 50,
+      }).unwrap();
+      appendFoodsPage(res.foods, res.nextCursor);
+    } catch {
+      toast.error("Could not load more foods.");
+    }
+  }
 
   function openCreate() {
     setEditingFood(null);
@@ -302,6 +327,25 @@ export function AdminFoodsPanel() {
                 ))}
               </TableBody>
             </Table>
+            {foodsNextCursor && (
+              <div className="mt-4 flex justify-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isLoadingMoreFoods}
+                  onClick={handleLoadMoreFoods}
+                >
+                  {isLoadingMoreFoods && (
+                    <Loader2
+                      className="mr-2 size-3.5 animate-spin"
+                      aria-hidden="true"
+                    />
+                  )}
+                  Load more foods
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </CardContent>
@@ -461,12 +505,35 @@ export function AdminFoodRequestsPanel() {
     status: statusFilter,
     limit: 50,
   });
+  const [fetchMoreRequests, { isFetching: isLoadingMoreRequests }] =
+    useLazyGetAdminFoodRequestsQuery();
+  const {
+    items: requests,
+    nextCursor: requestsNextCursor,
+    appendPage: appendRequestsPage,
+  } = useCursorPagination(
+    data?.requests ?? [],
+    data?.nextCursor,
+    statusFilter
+  );
   const [approveRequest, { isLoading: isApproving }] =
     useApproveFoodRequestMutation();
   const [rejectRequest, { isLoading: isRejecting }] =
     useRejectFoodRequestMutation();
 
-  const requests = data?.requests ?? [];
+  async function handleLoadMoreRequests() {
+    if (!requestsNextCursor) return;
+    try {
+      const res = await fetchMoreRequests({
+        status: statusFilter,
+        cursor: requestsNextCursor,
+        limit: 50,
+      }).unwrap();
+      appendRequestsPage(res.requests, res.nextCursor);
+    } catch {
+      toast.error("Could not load more food requests.");
+    }
+  }
 
   function openApprove(req: FoodRequestDTO) {
     setApprovingReq(req);
@@ -644,6 +711,25 @@ export function AdminFoodRequestsPanel() {
                 )}
               </div>
             ))}
+            {requestsNextCursor && (
+              <div className="pt-2 flex justify-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isLoadingMoreRequests}
+                  onClick={handleLoadMoreRequests}
+                >
+                  {isLoadingMoreRequests && (
+                    <Loader2
+                      className="mr-2 size-3.5 animate-spin"
+                      aria-hidden="true"
+                    />
+                  )}
+                  Load more requests
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </CardContent>

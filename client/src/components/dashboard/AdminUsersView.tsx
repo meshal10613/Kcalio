@@ -33,9 +33,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useCursorPagination } from "@/hooks/useCursorPagination";
 import { useAppSelector } from "@/store";
 import {
   useGetAdminUsersQuery,
+  useLazyGetAdminUsersQuery,
   useUpdateUserStatusMutation,
 } from "@/store/api/authApi";
 import type { UserStatus } from "@/types/enum";
@@ -63,9 +65,29 @@ const STATUS_BADGE_MAP: Record<
 
 export function AdminUsersView() {
   const currentUser = useAppSelector((state) => state.user.user);
-  const { data, isLoading, isError, refetch } = useGetAdminUsersQuery();
+  const { data, isLoading, isError, refetch } = useGetAdminUsersQuery({
+    limit: 50,
+  });
+  const [fetchMoreUsers, { isFetching: isLoadingMore }] =
+    useLazyGetAdminUsersQuery();
+  const {
+    items: users,
+    nextCursor,
+    appendPage,
+    reset: resetPagination,
+  } = useCursorPagination(data?.users ?? [], data?.nextCursor, "admin-users");
   const [updateStatus] = useUpdateUserStatusMutation();
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+
+  async function handleLoadMore() {
+    if (!nextCursor) return;
+    try {
+      const res = await fetchMoreUsers({ cursor: nextCursor, limit: 50 }).unwrap();
+      appendPage(res.users, res.nextCursor);
+    } catch {
+      toast.error("Could not load more users.");
+    }
+  }
 
   async function handleStatusChange(
     userId: string,
@@ -110,7 +132,10 @@ export function AdminUsersView() {
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => refetch()}
+          onClick={() => {
+            resetPagination();
+            refetch();
+          }}
         >
           Refresh List
         </Button>
@@ -160,7 +185,7 @@ export function AdminUsersView() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(data?.users ?? []).map((u) => {
+                  {users.map((u) => {
                     const isSelf = currentUser?.id === u.id;
                     const busy = updatingId === u.id;
                     const badgeMeta = STATUS_BADGE_MAP[u.status];
@@ -293,6 +318,25 @@ export function AdminUsersView() {
                   })}
                 </TableBody>
               </Table>
+              {nextCursor && (
+                <div className="mt-4 flex justify-center">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isLoadingMore}
+                    onClick={handleLoadMore}
+                  >
+                    {isLoadingMore && (
+                      <Loader2
+                        className="mr-2 size-3.5 animate-spin"
+                        aria-hidden="true"
+                      />
+                    )}
+                    Load more users
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </CardContent>

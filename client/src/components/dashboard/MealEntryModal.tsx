@@ -40,6 +40,7 @@ import {
   getCurrentSlotKey,
 } from "@/lib/utils";
 import { createFoodRequestSchema, createMealSchema } from "@/lib/validations";
+import { useCursorPagination } from "@/hooks/useCursorPagination";
 import { useAppSelector } from "@/store";
 import {
   useAddMealMutation,
@@ -47,6 +48,7 @@ import {
   useGetFoodsQuery,
   useGetMealSlotsQuery,
   useGetMyFoodRequestsQuery,
+  useLazyGetFoodsQuery,
   useUpdateMealMutation,
 } from "@/store/api/mealsApi";
 import type { CookingStyle, MealPeriod } from "@/types/enum";
@@ -153,8 +155,20 @@ function MealEntryModalForm({
   const [reqImage, setReqImage] = useState<File | null>(null);
   const [reqError, setReqError] = useState<string | null>(null);
 
+  const trimmedSearch = searchTerm.trim();
   const { data: searchedFoodsData, isFetching: isSearching } = useGetFoodsQuery(
-    searchTerm.trim() ? { search: searchTerm.trim(), limit: 30 } : { limit: 30 }
+    trimmedSearch ? { search: trimmedSearch, limit: 30 } : { limit: 30 }
+  );
+  const [fetchMoreFoods, { isFetching: isLoadingMoreFoods }] =
+    useLazyGetFoodsQuery();
+  const {
+    items: catalogFoods,
+    nextCursor: foodsNextCursor,
+    appendPage: appendFoodsPage,
+  } = useCursorPagination(
+    searchedFoodsData?.foods ?? foods,
+    searchedFoodsData?.nextCursor,
+    trimmedSearch
   );
   const { data: myRequestsData, isLoading: isLoadingMyRequests } =
     useGetMyFoodRequestsQuery();
@@ -164,7 +178,19 @@ function MealEntryModalForm({
   const [createFoodRequest, { isLoading: isSubmittingRequest }] =
     useCreateFoodRequestMutation();
 
-  const catalogFoods = searchedFoodsData?.foods ?? foods;
+  async function handleLoadMoreFoods() {
+    if (!foodsNextCursor) return;
+    try {
+      const res = await fetchMoreFoods({
+        ...(trimmedSearch ? { search: trimmedSearch } : {}),
+        cursor: foodsNextCursor,
+        limit: 30,
+      }).unwrap();
+      appendFoodsPage(res.foods, res.nextCursor);
+    } catch {
+      toast.error("Could not load more foods.");
+    }
+  }
   const activeKcalPer100g =
     selectedFood?.kcalPer100g ?? editingMeal?.kcalPer100g ?? 0;
   const liveKcal = calculateMealCalories(grams, activeKcalPer100g, cookingStyle);
@@ -405,6 +431,25 @@ function MealEntryModalForm({
                     </button>
                   );
                 })
+              )}
+              {foodsNextCursor && (
+                <div className="pt-1 flex justify-center">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    disabled={isLoadingMoreFoods}
+                    onClick={handleLoadMoreFoods}
+                  >
+                    {isLoadingMoreFoods && (
+                      <Loader2
+                        className="mr-1.5 size-3 animate-spin"
+                        aria-hidden="true"
+                      />
+                    )}
+                    Load more foods
+                  </Button>
+                </div>
               )}
             </div>
           </div>

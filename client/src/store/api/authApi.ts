@@ -255,8 +255,17 @@ export const authApi = baseApi.injectEndpoints({
       },
     }),
 
-    getAdminUsers: builder.query<{ users: AdminUserSummary[] }, void>({
-      query: () => "/users",
+    getAdminUsers: builder.query<
+      { users: AdminUserSummary[]; nextCursor: string | null },
+      { cursor?: string; limit?: number } | void
+    >({
+      query: (params) => {
+        const qs = new URLSearchParams();
+        if (params?.cursor) qs.set("cursor", params.cursor);
+        if (params?.limit) qs.set("limit", String(params.limit));
+        const queryStr = qs.toString();
+        return `/users${queryStr ? `?${queryStr}` : ""}`;
+      },
       providesTags: ["AdminUsers"],
     }),
 
@@ -292,6 +301,7 @@ export const {
   useGetProfileQuery,
   useUpdateProfileMutation,
   useGetAdminUsersQuery,
+  useLazyGetAdminUsersQuery,
   useGetAdminMonitorStatsQuery,
   useUpdateUserStatusMutation,
 } = authApi;
