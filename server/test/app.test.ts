@@ -3410,4 +3410,38 @@ describe("Fastify API integration", () => {
 
     await app.close();
   });
+
+  it("rejects POST /users/change-password with 403 when mustChangePassword is false", async () => {
+    const { mockPrisma } = createMockPrisma();
+    const cache = new InMemoryCacheService();
+    const { app } = await buildApp({
+      prisma: mockPrisma,
+      cache,
+      pingPostgres: async () => ({ ok: true, latencyMs: 1 }),
+      enableRateLimit: false,
+      enableSwagger: false,
+      logger: false,
+    });
+
+    const loginRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/login",
+      payload: { email: "user@kcalio.local", password: "SecretPass123!" },
+    });
+    expect(loginRes.statusCode).toBe(200);
+    const accessCookie = loginRes.cookies.find((c) => c.name === "access_token")!.value;
+
+    const changeRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/users/change-password",
+      cookies: { access_token: accessCookie },
+      payload: {
+        newPassword: "NewPassword123!",
+        confirmPassword: "NewPassword123!",
+      },
+    });
+    expect(changeRes.statusCode).toBe(403);
+
+    await app.close();
+  });
 });

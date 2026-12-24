@@ -13,7 +13,12 @@ import {
   isAvatarValidForGender,
   type AvatarId,
 } from "../../lib/avatars";
-import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors";
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "../../lib/errors";
 import {
   calculateAge,
   calculateBmi,
@@ -358,11 +363,24 @@ export class UsersService {
   ): Promise<PasswordUpdateResult> {
     const existingUser = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: USER_PUBLIC_SELECT,
+      select: {
+        ...USER_PUBLIC_SELECT,
+        account: {
+          select: {
+            mustChangePassword: true,
+          },
+        },
+      },
     });
 
     if (!existingUser) {
       throw new NotFoundError(USERS_MESSAGES.USER_NOT_FOUND);
+    }
+
+    if (!existingUser.account?.mustChangePassword) {
+      throw new ForbiddenError(
+        "Current password is required to change your password."
+      );
     }
 
     const tokens = await this.applyPasswordChange(
