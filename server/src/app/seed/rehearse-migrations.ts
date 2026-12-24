@@ -4,6 +4,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import {
   CookingStyle,
+  FoodRequestStatus,
   Gender,
   MealPeriod,
   PrismaClient,
@@ -82,74 +83,74 @@ async function main() {
       {
         id: "legacy-food-1",
         userId: admin.id,
-        userRole: "ADMIN",
+        userRole: Role.ADMIN,
         name: "Cooked White Rice",
         category: "Grains & Rice",
         kcalPer100g: 130,
         proteinPer100g: 2.7,
         carbsPer100g: 28.2,
         fatPer100g: 0.3,
-        defaultCookingStyle: "STANDARD",
+        defaultCookingStyle: CookingStyle.STANDARD,
       },
       {
         id: "legacy-food-2",
         userId: admin.id,
-        userRole: "ADMIN",
+        userRole: Role.ADMIN,
         name: "  cooked white rice ", // duplicate normalized name by admin -> should merge
         category: "Grains & Rice",
         kcalPer100g: 130,
         proteinPer100g: 2.7,
         carbsPer100g: 28.2,
         fatPer100g: 0.3,
-        defaultCookingStyle: "STANDARD",
+        defaultCookingStyle: CookingStyle.STANDARD,
       },
       {
         id: "legacy-food-3",
         userId: admin.id,
-        userRole: "ADMIN",
+        userRole: Role.ADMIN,
         name: "Ilish Bhuna",
         category: "Fish & Protein",
         kcalPer100g: 265,
         proteinPer100g: 19,
         carbsPer100g: 2.5,
         fatPer100g: 20,
-        defaultCookingStyle: "RICH_BHUNA",
+        defaultCookingStyle: CookingStyle.RICH_BHUNA,
       },
       {
         id: "legacy-food-4",
         userId: userA.id,
-        userRole: "USER",
+        userRole: Role.USER,
         name: "Cooked White Rice", // already in admin catalog -> skipped from requests
         category: "Grains & Rice",
         kcalPer100g: 130,
         proteinPer100g: 2.7,
         carbsPer100g: 28.2,
         fatPer100g: 0.3,
-        defaultCookingStyle: "STANDARD",
+        defaultCookingStyle: CookingStyle.STANDARD,
       },
       {
         id: "legacy-food-5",
         userId: userA.id,
-        userRole: "USER",
+        userRole: Role.USER,
         name: "Homemade Beef Tehari", // user-owned unique food -> becomes PENDING request
         category: "Grains & Rice",
         kcalPer100g: 235,
         proteinPer100g: 12.5,
         carbsPer100g: 26.0,
         fatPer100g: 9.0,
-        defaultCookingStyle: "RICH_BHUNA",
+        defaultCookingStyle: CookingStyle.RICH_BHUNA,
       },
       {
         id: "legacy-food-6",
         userId: userB.id,
-        userRole: "USER",
+        userRole: Role.USER,
         name: "Chingri Malai Curry", // user-owned unique food -> becomes PENDING request
         category: "Fish & Protein",
         kcalPer100g: 185,
         proteinPer100g: 15.0,
         carbsPer100g: 4.0,
         fatPer100g: 12.0,
-        defaultCookingStyle: "RICH_BHUNA",
+        defaultCookingStyle: CookingStyle.RICH_BHUNA,
       },
     ];
 
@@ -277,7 +278,7 @@ async function main() {
     });
     const globalFoodsCount = await db.foodItem.count();
     const pendingRequestsCount = await db.foodRequest.count({
-      where: { status: "PENDING" },
+      where: { status: FoodRequestStatus.PENDING },
     });
     const linkedMealsCount = await db.mealLog.count({
       where: { foodItemId: { not: null } },

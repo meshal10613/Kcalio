@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AuthRetryState } from "@/components/auth/AuthRetryState";
 import { AuthCardSkeleton } from "@/components/skeletons/PageSkeletons";
 import { getServerAuthState } from "@/lib/server-api";
+import { Role } from "@/types/enum";
 
 async function RootRedirector() {
   const auth = await getServerAuthState();
@@ -13,7 +14,7 @@ async function RootRedirector() {
     if (auth.user.mustChangePassword) {
       redirect("/change-password");
     }
-    redirect(auth.user.role === "ADMIN" ? "/admin" : "/dashboard");
+    redirect(auth.user.role === Role.ADMIN ? "/admin" : "/dashboard");
   }
   redirect("/login");
   return null;

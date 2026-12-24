@@ -78,11 +78,15 @@ import { useGetFoodsQuery } from "@/store/api/mealsApi";
 import { useTheme } from "next-themes";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useTranslation } from "@/i18n/I18nProvider";
-import type {
+import {
   ActivityLevel,
+  AppLanguage,
   DietaryPreference,
   FitnessGoal,
   Gender,
+  Role,
+  ThemePreference,
+  UserStatus,
 } from "@/types/enum";
 import type { UserProfile } from "@/types/user";
 
@@ -105,7 +109,7 @@ const TIMEZONE_OPTIONS = [
 ];
 
 function ProfileEditorForm({ user }: { user: UserProfile }) {
-  const isAdmin = user.role === "ADMIN";
+  const isAdmin = user.role === Role.ADMIN;
   const { setTheme } = useTheme();
   const { t, setLanguage } = useTranslation();
   const [name, setName] = useState(user.name);
@@ -120,26 +124,27 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
     user.dailyCalorieGoal,
   );
   const [fitnessGoal, setFitnessGoal] = useState<FitnessGoal>(
-    user.fitnessGoal ?? "MAINTAIN_WEIGHT"
+    user.fitnessGoal ?? FitnessGoal.MAINTAIN_WEIGHT
   );
   const [activityLevel, setActivityLevel] = useState<ActivityLevel>(
-    user.activityLevel ?? "MODERATE"
+    user.activityLevel ?? ActivityLevel.MODERATE
   );
   const [dietaryPreference, setDietaryPreference] = useState<DietaryPreference>(
-    user.dietaryPreference ?? "BALANCED"
+    user.dietaryPreference ?? DietaryPreference.BALANCED
   );
   const [targetWeightInput, setTargetWeightInput] = useState(
     user.targetWeight !== null && user.targetWeight !== undefined
       ? String(user.targetWeight)
       : ""
   );
-  const [preferredLanguage, setPreferredLanguage] = useState<"en" | "bn">(
-    user.preferredLanguage === "bn" ? "bn" : "en"
+  const [preferredLanguage, setPreferredLanguage] = useState<AppLanguage>(
+    user.preferredLanguage === AppLanguage.BN ? AppLanguage.BN : AppLanguage.EN
   );
-  const [themePreference, setThemePreference] = useState<"light" | "dark" | "system">(
-    user.themePreference === "dark" || user.themePreference === "system"
+  const [themePreference, setThemePreference] = useState<ThemePreference>(
+    user.themePreference === ThemePreference.DARK ||
+      user.themePreference === ThemePreference.SYSTEM
       ? user.themePreference
-      : "light"
+      : ThemePreference.LIGHT
   );
   const [autoCalculateCalories, setAutoCalculateCalories] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState(user.phoneNumber ?? "");
@@ -265,15 +270,15 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
               <CardTitle className="flex flex-wrap items-center gap-2 text-lg">
                 Profile &amp; Daily Calorie Target
                 <StatusBadge
-                  tone={user.role === "ADMIN" ? "special" : "info"}
+                  tone={user.role === Role.ADMIN ? "special" : "info"}
                   label={user.role}
                   className="text-[10px]"
                 />
                 <StatusBadge
                   tone={
-                    user.status === "ACTIVE"
+                    user.status === UserStatus.ACTIVE
                       ? "success"
-                      : user.status === "PENDING"
+                      : user.status === UserStatus.PENDING
                         ? "warning"
                         : "danger"
                   }
@@ -435,8 +440,8 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
               </legend>
               <div className="grid grid-cols-3 gap-2 pt-0.5">
                 {[
-                  { label: "Man", value: "MAN" as const },
-                  { label: "Woman", value: "WOMAN" as const },
+                  { label: "Man", value: Gender.MAN },
+                  { label: "Woman", value: Gender.WOMAN },
                   { label: "Unset", value: "" as const },
                 ].map((option) => {
                   const selected = gender === option.value;
@@ -527,12 +532,12 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="LOSE_WEIGHT">{t("goal.LOSE_WEIGHT")}</SelectItem>
-                  <SelectItem value="GAIN_WEIGHT">{t("goal.GAIN_WEIGHT")}</SelectItem>
-                  <SelectItem value="GAIN_MUSCLE">{t("goal.GAIN_MUSCLE")}</SelectItem>
-                  <SelectItem value="BODY_RECOMPOSITION">{t("goal.BODY_RECOMPOSITION")}</SelectItem>
-                  <SelectItem value="MAINTAIN_WEIGHT">{t("goal.MAINTAIN_WEIGHT")}</SelectItem>
-                  <SelectItem value="IMPROVE_FITNESS">{t("goal.IMPROVE_FITNESS")}</SelectItem>
+                  <SelectItem value={FitnessGoal.LOSE_WEIGHT}>{t("goal.LOSE_WEIGHT")}</SelectItem>
+                  <SelectItem value={FitnessGoal.GAIN_WEIGHT}>{t("goal.GAIN_WEIGHT")}</SelectItem>
+                  <SelectItem value={FitnessGoal.GAIN_MUSCLE}>{t("goal.GAIN_MUSCLE")}</SelectItem>
+                  <SelectItem value={FitnessGoal.BODY_RECOMPOSITION}>{t("goal.BODY_RECOMPOSITION")}</SelectItem>
+                  <SelectItem value={FitnessGoal.MAINTAIN_WEIGHT}>{t("goal.MAINTAIN_WEIGHT")}</SelectItem>
+                  <SelectItem value={FitnessGoal.IMPROVE_FITNESS}>{t("goal.IMPROVE_FITNESS")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -565,11 +570,11 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="SEDENTARY">{t("activity.SEDENTARY")}</SelectItem>
-                  <SelectItem value="LIGHT">{t("activity.LIGHT")}</SelectItem>
-                  <SelectItem value="MODERATE">{t("activity.MODERATE")}</SelectItem>
-                  <SelectItem value="ACTIVE">{t("activity.ACTIVE")}</SelectItem>
-                  <SelectItem value="VERY_ACTIVE">{t("activity.VERY_ACTIVE")}</SelectItem>
+                  <SelectItem value={ActivityLevel.SEDENTARY}>{t("activity.SEDENTARY")}</SelectItem>
+                  <SelectItem value={ActivityLevel.LIGHT}>{t("activity.LIGHT")}</SelectItem>
+                  <SelectItem value={ActivityLevel.MODERATE}>{t("activity.MODERATE")}</SelectItem>
+                  <SelectItem value={ActivityLevel.ACTIVE}>{t("activity.ACTIVE")}</SelectItem>
+                  <SelectItem value={ActivityLevel.VERY_ACTIVE}>{t("activity.VERY_ACTIVE")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -584,11 +589,11 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="BALANCED">{t("dietary.BALANCED")}</SelectItem>
-                  <SelectItem value="HIGH_PROTEIN">{t("dietary.HIGH_PROTEIN")}</SelectItem>
-                  <SelectItem value="LOW_CARB">{t("dietary.LOW_CARB")}</SelectItem>
-                  <SelectItem value="VEGETARIAN">{t("dietary.VEGETARIAN")}</SelectItem>
-                  <SelectItem value="HALAL_TRADITIONAL">{t("dietary.HALAL_TRADITIONAL")}</SelectItem>
+                  <SelectItem value={DietaryPreference.BALANCED}>{t("dietary.BALANCED")}</SelectItem>
+                  <SelectItem value={DietaryPreference.HIGH_PROTEIN}>{t("dietary.HIGH_PROTEIN")}</SelectItem>
+                  <SelectItem value={DietaryPreference.LOW_CARB}>{t("dietary.LOW_CARB")}</SelectItem>
+                  <SelectItem value={DietaryPreference.VEGETARIAN}>{t("dietary.VEGETARIAN")}</SelectItem>
+                  <SelectItem value={DietaryPreference.HALAL_TRADITIONAL}>{t("dietary.HALAL_TRADITIONAL")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -597,14 +602,14 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
               <Label htmlFor="profile-language">{t("nav.language")}</Label>
               <Select
                 value={preferredLanguage}
-                onValueChange={(val) => setPreferredLanguage(val as "en" | "bn")}
+                onValueChange={(val) => setPreferredLanguage(val as AppLanguage)}
               >
                 <SelectTrigger id="profile-language" className="h-9">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="en">{t("lang.en")}</SelectItem>
-                  <SelectItem value="bn">{t("lang.bn")}</SelectItem>
+                  <SelectItem value={AppLanguage.EN}>{t("lang.en")}</SelectItem>
+                  <SelectItem value={AppLanguage.BN}>{t("lang.bn")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -614,16 +619,16 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
               <Select
                 value={themePreference}
                 onValueChange={(val) =>
-                  setThemePreference(val as "light" | "dark" | "system")
+                  setThemePreference(val as ThemePreference)
                 }
               >
                 <SelectTrigger id="profile-theme" className="h-9">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="light">{t("theme.light")}</SelectItem>
-                  <SelectItem value="dark">{t("theme.dark")}</SelectItem>
-                  <SelectItem value="system">{t("theme.system")}</SelectItem>
+                  <SelectItem value={ThemePreference.LIGHT}>{t("theme.light")}</SelectItem>
+                  <SelectItem value={ThemePreference.DARK}>{t("theme.dark")}</SelectItem>
+                  <SelectItem value={ThemePreference.SYSTEM}>{t("theme.system")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -895,7 +900,7 @@ export function UserProfileView() {
         </Card>
       </div>
 
-      {user && user.role !== "ADMIN" && (
+      {user && user.role !== Role.ADMIN && (
         <>
           <Card className="border-border/70 bg-card shadow-xs">
             <CardHeader>

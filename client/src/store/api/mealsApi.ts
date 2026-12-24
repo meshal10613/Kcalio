@@ -1,5 +1,5 @@
 import { baseApi } from "@/store/api/baseApi";
-import type { CookingStyle, MealPeriod } from "@/types/enum";
+import { MealPeriod, type CookingStyle } from "@/types/enum";
 import type {
   FoodItemDTO,
   FoodRequestDTO,
@@ -89,7 +89,7 @@ export const mealsApi = baseApi.injectEndpoints({
         );
         const tempId = `temp-${Date.now()}`;
         const optimisticDate = payload.date ?? new Date().toISOString().slice(0, 10);
-        const optimisticSlot = payload.slot ?? payload.period ?? "LUNCH";
+        const optimisticSlot = payload.slot ?? payload.period ?? MealPeriod.LUNCH;
         const optimisticMeal: MealLogDTO = {
           id: tempId,
           userId: "",

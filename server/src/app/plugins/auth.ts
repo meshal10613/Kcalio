@@ -7,7 +7,7 @@ import {
   UnauthorizedError,
 } from "../lib/errors";
 import type { SettingsService } from "../modules/settings/settings.service";
-import type { Role } from "../lib/nutrition";
+import { Role, UserStatus } from "../lib/nutrition";
 import {
   ACCESS_TOKEN_COOKIE,
   verifyAccessToken,
@@ -112,18 +112,18 @@ export function createAuthGuards(
       throw new UnauthorizedError("Session invalidated after credential or status change.");
     }
 
-    if (user.status === "BLOCKED") {
+    if (user.status === UserStatus.BLOCKED) {
       throw new ForbiddenError(
         "Your account has been blocked by an administrator and cannot log in.",
         "ACCOUNT_BLOCKED"
       );
     }
 
-    if (user.status !== "ACTIVE") {
+    if (user.status !== UserStatus.ACTIVE) {
       throw new UnauthorizedError("Account verification required.");
     }
 
-    if (settings && user.role !== "ADMIN") {
+    if (settings && user.role !== Role.ADMIN) {
       const siteSettings = await settings.getSettings();
       if (siteSettings.maintenanceMode) {
         throw new ServiceUnavailableError(

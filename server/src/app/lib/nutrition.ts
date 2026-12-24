@@ -1,20 +1,65 @@
-export type Role = "USER" | "ADMIN";
+import {
+  Role,
+  UserStatus,
+  Gender,
+  MealPeriod,
+  CookingStyle,
+  WorkoutSplit,
+  WorkoutMeasureType,
+  WorkoutEnvironment,
+  FoodRequestStatus,
+  FitnessGoal,
+  ActivityLevel,
+  DietaryPreference,
+} from "../generated/prisma/enums.js";
 
-export type UserStatus = "PENDING" | "ACTIVE" | "BLOCKED";
+export {
+  Role,
+  UserStatus,
+  Gender,
+  MealPeriod,
+  CookingStyle,
+  WorkoutSplit,
+  WorkoutMeasureType,
+  WorkoutEnvironment,
+  FoodRequestStatus,
+  FitnessGoal,
+  ActivityLevel,
+  DietaryPreference,
+};
 
-export type Gender = "MAN" | "WOMAN";
+export enum AppLanguage {
+  EN = "en",
+  BN = "bn",
+}
 
-export type MealPeriod =
-  | "MIDNIGHT_SNACK"
-  | "PRE_DAWN"
-  | "BREAKFAST"
-  | "MORNING_SNACK"
-  | "LUNCH"
-  | "AFTERNOON_SNACK"
-  | "DINNER"
-  | "SUPPER";
+export enum ThemePreference {
+  LIGHT = "light",
+  DARK = "dark",
+  SYSTEM = "system",
+}
+
+export enum WorkoutAnimationKey {
+  PUSHUP = "pushup",
+  PRESS = "press",
+  SQUAT = "squat",
+  LUNGE = "lunge",
+  PULL = "pull",
+  CURL = "curl",
+  PLANK = "plank",
+  CARDIO = "cardio",
+  FULL_BODY = "full_body",
+}
+
+export enum MetricRange {
+  D7 = "7d",
+  D30 = "30d",
+  D90 = "90d",
+  ALL = "all",
+}
 
 export type MealSlotKey = MealPeriod;
+export const MealSlotKey = MealPeriod;
 
 export interface MealSlotDefinition {
   key: MealSlotKey;
@@ -27,7 +72,7 @@ export interface MealSlotDefinition {
 
 export const MEAL_SLOTS: readonly MealSlotDefinition[] = [
   {
-    key: "MIDNIGHT_SNACK",
+    key: MealPeriod.MIDNIGHT_SNACK,
     label: "Midnight snack",
     startHour: 0,
     endHour: 3,
@@ -35,7 +80,7 @@ export const MEAL_SLOTS: readonly MealSlotDefinition[] = [
     color: "#6366f1",
   },
   {
-    key: "PRE_DAWN",
+    key: MealPeriod.PRE_DAWN,
     label: "Pre-dawn / Sehri",
     startHour: 3,
     endHour: 6,
@@ -43,7 +88,7 @@ export const MEAL_SLOTS: readonly MealSlotDefinition[] = [
     color: "#8b5cf6",
   },
   {
-    key: "BREAKFAST",
+    key: MealPeriod.BREAKFAST,
     label: "Breakfast",
     startHour: 6,
     endHour: 9,
@@ -51,7 +96,7 @@ export const MEAL_SLOTS: readonly MealSlotDefinition[] = [
     color: "#f59e0b",
   },
   {
-    key: "MORNING_SNACK",
+    key: MealPeriod.MORNING_SNACK,
     label: "Mid-morning snack",
     startHour: 9,
     endHour: 12,
@@ -59,7 +104,7 @@ export const MEAL_SLOTS: readonly MealSlotDefinition[] = [
     color: "#14b8a6",
   },
   {
-    key: "LUNCH",
+    key: MealPeriod.LUNCH,
     label: "Lunch",
     startHour: 12,
     endHour: 15,
@@ -67,7 +112,7 @@ export const MEAL_SLOTS: readonly MealSlotDefinition[] = [
     color: "#0ea5e9",
   },
   {
-    key: "AFTERNOON_SNACK",
+    key: MealPeriod.AFTERNOON_SNACK,
     label: "Afternoon snack",
     startHour: 15,
     endHour: 18,
@@ -75,7 +120,7 @@ export const MEAL_SLOTS: readonly MealSlotDefinition[] = [
     color: "#10b981",
   },
   {
-    key: "DINNER",
+    key: MealPeriod.DINNER,
     label: "Dinner",
     startHour: 18,
     endHour: 21,
@@ -83,7 +128,7 @@ export const MEAL_SLOTS: readonly MealSlotDefinition[] = [
     color: "#f97316",
   },
   {
-    key: "SUPPER",
+    key: MealPeriod.SUPPER,
     label: "Late supper",
     startHour: 21,
     endHour: 24,
@@ -98,16 +143,12 @@ export const MEAL_SLOT_KEYS = MEAL_SLOTS.map((s) => s.key) as [
 ];
 
 export const LEGACY_MEAL_PERIOD_MAP: Record<string, MealSlotKey> = {
-  MORNING: "BREAKFAST",
-  MIDDAY: "LUNCH",
-  AFTERNOON: "AFTERNOON_SNACK",
-  EVENING: "DINNER",
-  SNACK: "SUPPER",
+  MORNING: MealPeriod.BREAKFAST,
+  MIDDAY: MealPeriod.LUNCH,
+  AFTERNOON: MealPeriod.AFTERNOON_SNACK,
+  EVENING: MealPeriod.DINNER,
+  SNACK: MealPeriod.SUPPER,
 };
-
-export type CookingStyle = "LIGHT_JHOL" | "STANDARD" | "RICH_BHUNA";
-
-export type WorkoutMeasureType = "REPS" | "SECONDS";
 
 export const DEFAULT_TIMEZONE = "Asia/Dhaka";
 
@@ -120,23 +161,10 @@ export function isValidTimeZone(timeZone: string): boolean {
   }
 }
 
-export type WorkoutSplit =
-  | "CHEST_DAY"
-  | "BACK_DAY"
-  | "LEG_DAY"
-  | "SHOULDER_DAY"
-  | "ARM_DAY"
-  | "CORE_ABS"
-  | "FULL_BODY"
-  | "CARDIO_HIIT"
-  | "PUSH"
-  | "PULL"
-  | "CUSTOM";
-
 export const COOKING_STYLE_MULTIPLIER: Record<CookingStyle, number> = {
-  LIGHT_JHOL: 0.88,
-  STANDARD: 1.0,
-  RICH_BHUNA: 1.22,
+  [CookingStyle.LIGHT_JHOL]: 0.88,
+  [CookingStyle.STANDARD]: 1.0,
+  [CookingStyle.RICH_BHUNA]: 1.22,
 };
 
 export const MEAL_PERIOD_LABELS: Record<MealPeriod, string> = Object.fromEntries(
@@ -160,7 +188,7 @@ export function resolveMealSlot(
   const matched = MEAL_SLOTS.find(
     (s) => hour >= s.startHour && hour < s.endHour
   );
-  return matched ? matched.key : "MIDNIGHT_SNACK";
+  return matched ? matched.key : MealPeriod.MIDNIGHT_SNACK;
 }
 
 export const CHART_PALETTE = [
@@ -206,7 +234,7 @@ export function calculateBmr(options: {
     return null;
   }
   const base = 10 * weightKg + 6.25 * heightCm - 5 * age;
-  return Math.round(gender === "MAN" ? base + 5 : base - 161);
+  return Math.round(gender === Gender.MAN ? base + 5 : base - 161);
 }
 
 export function calculateMealCalories(
@@ -241,12 +269,12 @@ export function calculateWorkoutCalories(
       : {
           sets: setsOrOptions,
           reps,
-          measureType: "REPS",
+          measureType: WorkoutMeasureType.REPS,
           kcalPerSet: kcalPerSet ?? 0,
         };
 
   const safeSets = Math.max(0, Number(opts.sets) || 0);
-  if (opts.measureType === "SECONDS") {
+  if (opts.measureType === WorkoutMeasureType.SECONDS) {
     const durationSec = Math.max(1, Number(opts.durationSeconds ?? opts.reps) || 30);
     const totalHours = (safeSets * durationSec) / 3600;
     const weightKg =
@@ -414,68 +442,36 @@ export function inferFoodCategory(foodName: string): string {
 }
 
 
-export type FitnessGoal =
-  | "LOSE_WEIGHT"
-  | "GAIN_WEIGHT"
-  | "GAIN_MUSCLE"
-  | "BODY_RECOMPOSITION"
-  | "MAINTAIN_WEIGHT"
-  | "IMPROVE_FITNESS";
+export const FITNESS_GOAL_VALUES = Object.values(FitnessGoal) as [
+  FitnessGoal,
+  ...FitnessGoal[],
+];
 
-export type ActivityLevel =
-  | "SEDENTARY"
-  | "LIGHT"
-  | "MODERATE"
-  | "ACTIVE"
-  | "VERY_ACTIVE";
+export const ACTIVITY_LEVEL_VALUES = Object.values(ActivityLevel) as [
+  ActivityLevel,
+  ...ActivityLevel[],
+];
 
-export type DietaryPreference =
-  | "BALANCED"
-  | "HIGH_PROTEIN"
-  | "LOW_CARB"
-  | "VEGETARIAN"
-  | "HALAL_TRADITIONAL";
-
-export const FITNESS_GOAL_VALUES = [
-  "LOSE_WEIGHT",
-  "GAIN_WEIGHT",
-  "GAIN_MUSCLE",
-  "BODY_RECOMPOSITION",
-  "MAINTAIN_WEIGHT",
-  "IMPROVE_FITNESS",
-] as const;
-
-export const ACTIVITY_LEVEL_VALUES = [
-  "SEDENTARY",
-  "LIGHT",
-  "MODERATE",
-  "ACTIVE",
-  "VERY_ACTIVE",
-] as const;
-
-export const DIETARY_PREFERENCE_VALUES = [
-  "BALANCED",
-  "HIGH_PROTEIN",
-  "LOW_CARB",
-  "VEGETARIAN",
-  "HALAL_TRADITIONAL",
-] as const;
+export const DIETARY_PREFERENCE_VALUES = Object.values(DietaryPreference) as [
+  DietaryPreference,
+  ...DietaryPreference[],
+];
 
 export const ACTIVITY_MULTIPLIER: Record<ActivityLevel, number> = {
-  SEDENTARY: 1.2,
-  LIGHT: 1.375,
-  MODERATE: 1.55,
-  ACTIVE: 1.725,
-  VERY_ACTIVE: 1.9,
+  [ActivityLevel.SEDENTARY]: 1.2,
+  [ActivityLevel.LIGHT]: 1.375,
+  [ActivityLevel.MODERATE]: 1.55,
+  [ActivityLevel.ACTIVE]: 1.725,
+  [ActivityLevel.VERY_ACTIVE]: 1.9,
 };
 
 export const GOAL_CALORIE_DELTA: Record<FitnessGoal, number> = {
-  LOSE_WEIGHT: -450,
-  GAIN_WEIGHT: 400,
-  GAIN_MUSCLE: 250,
-  BODY_RECOMPOSITION: -150,
-  MAINTAIN_WEIGHT: 0,
-  IMPROVE_FITNESS: 0,
+  [FitnessGoal.LOSE_WEIGHT]: -450,
+  [FitnessGoal.GAIN_WEIGHT]: 400,
+  [FitnessGoal.GAIN_MUSCLE]: 250,
+  [FitnessGoal.BODY_RECOMPOSITION]: -150,
+  [FitnessGoal.MAINTAIN_WEIGHT]: 0,
+  [FitnessGoal.IMPROVE_FITNESS]: 0,
 };
 
 export interface PersonalizedRecommendations {
@@ -513,9 +509,9 @@ export function calculatePersonalizedRecommendations(input: {
   targetWeightKg?: number | null;
   dailyCalorieGoalOverride?: number | null;
 }): PersonalizedRecommendations {
-  const goal: FitnessGoal = input.fitnessGoal ?? "MAINTAIN_WEIGHT";
-  const activity: ActivityLevel = input.activityLevel ?? "MODERATE";
-  const dietary: DietaryPreference = input.dietaryPreference ?? "BALANCED";
+  const goal: FitnessGoal = input.fitnessGoal ?? FitnessGoal.MAINTAIN_WEIGHT;
+  const activity: ActivityLevel = input.activityLevel ?? ActivityLevel.MODERATE;
+  const dietary: DietaryPreference = input.dietaryPreference ?? DietaryPreference.BALANCED;
 
   const bmr = calculateBmr({
     weightKg: input.weightKg,
@@ -541,28 +537,28 @@ export function calculatePersonalizedRecommendations(input: {
   let carbsPct = 0.45;
   let fatPct = 0.3;
 
-  if (goal === "GAIN_MUSCLE" || goal === "BODY_RECOMPOSITION") {
+  if (goal === FitnessGoal.GAIN_MUSCLE || goal === FitnessGoal.BODY_RECOMPOSITION) {
     proteinPct = 0.32;
     carbsPct = 0.43;
     fatPct = 0.25;
-  } else if (goal === "LOSE_WEIGHT") {
+  } else if (goal === FitnessGoal.LOSE_WEIGHT) {
     proteinPct = 0.3;
     carbsPct = 0.4;
     fatPct = 0.3;
-  } else if (goal === "GAIN_WEIGHT") {
+  } else if (goal === FitnessGoal.GAIN_WEIGHT) {
     proteinPct = 0.24;
     carbsPct = 0.5;
     fatPct = 0.26;
   }
 
-  if (dietary === "HIGH_PROTEIN") {
+  if (dietary === DietaryPreference.HIGH_PROTEIN) {
     proteinPct = Math.max(proteinPct, 0.35);
     carbsPct = Math.max(0.3, 1 - proteinPct - fatPct);
-  } else if (dietary === "LOW_CARB") {
+  } else if (dietary === DietaryPreference.LOW_CARB) {
     carbsPct = 0.25;
     proteinPct = 0.32;
     fatPct = 0.43;
-  } else if (dietary === "VEGETARIAN") {
+  } else if (dietary === DietaryPreference.VEGETARIAN) {
     proteinPct = Math.max(0.22, proteinPct - 0.03);
     carbsPct = 1 - proteinPct - fatPct;
   }
@@ -573,9 +569,9 @@ export function calculatePersonalizedRecommendations(input: {
 
   const safeWeight = input.weightKg && input.weightKg > 0 ? input.weightKg : 65;
   const activityWaterBonus =
-    activity === "ACTIVE" || activity === "VERY_ACTIVE"
+    activity === ActivityLevel.ACTIVE || activity === ActivityLevel.VERY_ACTIVE
       ? 500
-      : activity === "MODERATE"
+      : activity === ActivityLevel.MODERATE
         ? 250
         : 0;
   const dailyWaterGoalMl = Math.round(safeWeight * 35 + activityWaterBonus);
@@ -592,17 +588,17 @@ export function calculatePersonalizedRecommendations(input: {
         : input.weightKg < input.targetWeightKg - 0.2
           ? "gain"
           : "maintain"
-      : goal === "LOSE_WEIGHT"
+      : goal === FitnessGoal.LOSE_WEIGHT
         ? "lose"
-        : goal === "GAIN_WEIGHT" || goal === "GAIN_MUSCLE"
+        : goal === FitnessGoal.GAIN_WEIGHT || goal === FitnessGoal.GAIN_MUSCLE
           ? "gain"
           : "maintain";
 
   const mealDistribution: Array<{ slot: MealPeriod; label: string; share: number }> = [
-    { slot: "BREAKFAST", label: "Breakfast", share: 0.25 },
-    { slot: "LUNCH", label: "Lunch", share: 0.35 },
-    { slot: "AFTERNOON_SNACK", label: "Afternoon snack", share: 0.12 },
-    { slot: "DINNER", label: "Dinner", share: 0.28 },
+    { slot: MealPeriod.BREAKFAST, label: "Breakfast", share: 0.25 },
+    { slot: MealPeriod.LUNCH, label: "Lunch", share: 0.35 },
+    { slot: MealPeriod.AFTERNOON_SNACK, label: "Afternoon snack", share: 0.12 },
+    { slot: MealPeriod.DINNER, label: "Dinner", share: 0.28 },
   ];
 
   const suggestedMealPlan = mealDistribution.map((item) => {
@@ -617,7 +613,7 @@ export function calculatePersonalizedRecommendations(input: {
   });
 
   const foodAlternatives =
-    dietary === "VEGETARIAN"
+    dietary === DietaryPreference.VEGETARIAN
       ? [
           { category: "Protein", primary: "Masoor Dal (Lentils)", alternative: "Paneer / Chickpeas" },
           { category: "Grains", primary: "White Rice", alternative: "Brown Rice / Lal Ruti" },

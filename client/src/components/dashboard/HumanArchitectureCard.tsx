@@ -18,7 +18,7 @@ import {
   formatKcal,
   getBmiInsight,
 } from "@/lib/utils";
-import type { Gender } from "@/types/enum";
+import { Gender } from "@/types/enum";
 
 type FocusZone = "overview" | "metabolism" | "proportion" | "energy";
 
@@ -46,7 +46,7 @@ export function HumanArchitectureCard({
   const resolvedWeight = weightKg && weightKg > 0 ? weightKg : 68;
   const resolvedHeight = heightCm && heightCm > 0 ? heightCm : 170;
   const resolvedAge = age ?? 26;
-  const resolvedGender: Gender = gender ?? "MAN";
+  const resolvedGender: Gender = gender ?? Gender.MAN;
   const hasRealMeasurements = Boolean(
     weightKg && weightKg > 0 && heightCm && heightCm > 0
   );
@@ -70,11 +70,11 @@ export function HumanArchitectureCard({
   const frameFactor = 0.82 + ((bmiNorm - 16) / 19) * 0.44; // 0.82..1.26
 
   const shoulderHalf =
-    (resolvedGender === "MAN" ? 31 : 26) * (0.94 + (frameFactor - 1) * 0.35);
+    (resolvedGender === Gender.MAN ? 31 : 26) * (0.94 + (frameFactor - 1) * 0.35);
   const waistHalf =
-    (resolvedGender === "MAN" ? 18 : 16.5) * frameFactor;
+    (resolvedGender === Gender.MAN ? 18 : 16.5) * frameFactor;
   const hipHalf =
-    (resolvedGender === "MAN" ? 21 : 24) * (0.9 + (frameFactor - 1) * 0.48);
+    (resolvedGender === Gender.MAN ? 21 : 24) * (0.9 + (frameFactor - 1) * 0.48);
 
   const accentStroke =
     bmi < 18.5
@@ -343,7 +343,7 @@ export function HumanArchitectureCard({
               y={shoulderY + 35}
               className="fill-muted-foreground font-mono text-[9px]"
             >
-              {resolvedAge} yrs · {resolvedGender === "MAN" ? "M" : "F"}
+              {resolvedAge} yrs · {resolvedGender === Gender.MAN ? "M" : "F"}
             </text>
           </svg>
 
@@ -406,7 +406,7 @@ export function HumanArchitectureCard({
                 {resolvedHeight} cm · {resolvedWeight} kg
               </p>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
-                Age {resolvedAge} · {resolvedGender === "MAN" ? "Man" : "Woman"}
+                Age {resolvedAge} · {resolvedGender === Gender.MAN ? "Man" : "Woman"}
               </p>
             </div>
 

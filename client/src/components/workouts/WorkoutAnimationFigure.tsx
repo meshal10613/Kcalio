@@ -2,7 +2,7 @@
 
 import { CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { WorkoutAnimationKey } from "@/types/enum";
+import { WorkoutAnimationKey } from "@/types/enum";
 
 interface WorkoutAnimationFigureProps {
   animationKey: WorkoutAnimationKey;
@@ -55,7 +55,7 @@ export function WorkoutAnimationFigure({
           strokeLinecap="round"
         />
 
-        {animationKey === "pushup" && (
+        {animationKey === WorkoutAnimationKey.PUSHUP && (
           <g className={completed ? "" : "kcalio-anim-pushup"}>
             {/* Floor push-up figure */}
             <circle cx="58" cy="40" r="5" fill={strokeColor} />
@@ -65,7 +65,7 @@ export function WorkoutAnimationFigure({
           </g>
         )}
 
-        {animationKey === "press" && (
+        {animationKey === WorkoutAnimationKey.PRESS && (
           <g>
             {/* Torso on bench/standing */}
             <circle cx="40" cy="28" r="5" fill={strokeColor} />
@@ -83,7 +83,7 @@ export function WorkoutAnimationFigure({
           </g>
         )}
 
-        {animationKey === "squat" && (
+        {animationKey === WorkoutAnimationKey.SQUAT && (
           <g className={completed ? "" : "kcalio-anim-squat"}>
             <circle cx="40" cy="20" r="5" fill={strokeColor} />
             <line x1="40" y1="26" x2="38" y2="45" stroke={strokeColor} strokeWidth="5.5" strokeLinecap="round" />
@@ -107,7 +107,7 @@ export function WorkoutAnimationFigure({
           </g>
         )}
 
-        {animationKey === "lunge" && (
+        {animationKey === WorkoutAnimationKey.LUNGE && (
           <g className={completed ? "" : "kcalio-anim-lunge"}>
             <circle cx="40" cy="19" r="5" fill={strokeColor} />
             <line x1="40" y1="25" x2="40" y2="46" stroke={strokeColor} strokeWidth="5.5" strokeLinecap="round" />
@@ -130,7 +130,7 @@ export function WorkoutAnimationFigure({
           </g>
         )}
 
-        {animationKey === "pull" && (
+        {animationKey === WorkoutAnimationKey.PULL && (
           <g>
             {/* Pull-up bar */}
             <line x1="16" y1="14" x2="64" y2="14" stroke={accentColor} strokeWidth="3" strokeLinecap="round" />
@@ -145,7 +145,7 @@ export function WorkoutAnimationFigure({
           </g>
         )}
 
-        {animationKey === "curl" && (
+        {animationKey === WorkoutAnimationKey.CURL && (
           <g>
             <circle cx="38" cy="20" r="5" fill={strokeColor} />
             <line x1="38" y1="26" x2="38" y2="48" stroke={strokeColor} strokeWidth="5.5" strokeLinecap="round" />
@@ -160,7 +160,7 @@ export function WorkoutAnimationFigure({
           </g>
         )}
 
-        {animationKey === "plank" && (
+        {animationKey === WorkoutAnimationKey.PLANK && (
           <g className={completed ? "" : "kcalio-anim-plank"}>
             <circle cx="60" cy="47" r="4.5" fill={strokeColor} />
             <line x1="18" y1="53" x2="56" y2="51" stroke={strokeColor} strokeWidth="5.5" strokeLinecap="round" />
@@ -176,7 +176,7 @@ export function WorkoutAnimationFigure({
           </g>
         )}
 
-        {animationKey === "cardio" && (
+        {animationKey === WorkoutAnimationKey.CARDIO && (
           <g className={completed ? "" : "kcalio-anim-cardio-hop"}>
             <circle cx="40" cy="20" r="5" fill={strokeColor} />
             <line x1="40" y1="26" x2="40" y2="46" stroke={strokeColor} strokeWidth="5.5" strokeLinecap="round" />
@@ -205,7 +205,7 @@ export function WorkoutAnimationFigure({
           </g>
         )}
 
-        {animationKey === "full_body" && (
+        {animationKey === WorkoutAnimationKey.FULL_BODY && (
           <g className={completed ? "" : "kcalio-anim-full-body"}>
             <circle cx="40" cy="19" r="5" fill={strokeColor} />
             <line x1="40" y1="25" x2="40" y2="46" stroke={strokeColor} strokeWidth="5.5" strokeLinecap="round" />

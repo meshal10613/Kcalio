@@ -6,6 +6,7 @@ import { useTheme } from "next-themes";
 import { useTranslation } from "@/i18n/I18nProvider";
 import { useAppSelector } from "@/store";
 import { useUpdateProfileMutation } from "@/store/api/authApi";
+import { ThemePreference } from "@/types/enum";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -27,7 +28,7 @@ export function AuthThemeToggler() {
     () => false
   );
 
-  function selectTheme(next: "light" | "dark" | "system") {
+  function selectTheme(next: ThemePreference) {
     setTheme(next);
     if (user) {
       void updateProfile({
@@ -38,7 +39,7 @@ export function AuthThemeToggler() {
     }
   }
 
-  const isDark = mounted && resolvedTheme === "dark";
+  const isDark = mounted && resolvedTheme === ThemePreference.DARK;
 
   return (
     <DropdownMenu>
@@ -63,38 +64,38 @@ export function AuthThemeToggler() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
         <DropdownMenuItem
-          onClick={() => selectTheme("light")}
+          onClick={() => selectTheme(ThemePreference.LIGHT)}
           className="flex items-center justify-between"
         >
           <span className="flex items-center gap-2">
             <Sun className="size-4 text-amber-500" aria-hidden="true" />
             {t("theme.light")}
           </span>
-          {mounted && theme === "light" && (
+          {mounted && theme === ThemePreference.LIGHT && (
             <span className="text-xs text-primary font-medium">{t("theme.active")}</span>
           )}
         </DropdownMenuItem>
         <DropdownMenuItem
-          onClick={() => selectTheme("dark")}
+          onClick={() => selectTheme(ThemePreference.DARK)}
           className="flex items-center justify-between"
         >
           <span className="flex items-center gap-2">
             <Moon className="size-4 text-sky-400" aria-hidden="true" />
             {t("theme.dark")}
           </span>
-          {mounted && theme === "dark" && (
+          {mounted && theme === ThemePreference.DARK && (
             <span className="text-xs text-primary font-medium">{t("theme.active")}</span>
           )}
         </DropdownMenuItem>
         <DropdownMenuItem
-          onClick={() => selectTheme("system")}
+          onClick={() => selectTheme(ThemePreference.SYSTEM)}
           className="flex items-center justify-between"
         >
           <span className="flex items-center gap-2">
             <Monitor className="size-4 text-muted-foreground" aria-hidden="true" />
             {t("theme.system")}
           </span>
-          {mounted && theme === "system" && (
+          {mounted && theme === ThemePreference.SYSTEM && (
             <span className="text-xs text-primary font-medium">{t("theme.active")}</span>
           )}
         </DropdownMenuItem>

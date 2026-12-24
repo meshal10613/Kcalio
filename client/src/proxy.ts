@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getInternalApiBaseUrl } from "./lib/env";
 import type { UserProfile } from "./types/user";
+import { Role } from "./types/enum";
 
 export const ACCESS_TOKEN_COOKIE = "access_token";
 export const REFRESH_TOKEN_COOKIE = "refresh_token";
@@ -253,7 +254,7 @@ export async function proxy(request: NextRequest) {
     if (claims) {
       const target = claims.mustChangePassword
         ? "/change-password"
-        : claims.role === "ADMIN"
+        : claims.role === Role.ADMIN
           ? "/admin"
           : "/dashboard";
       const response = NextResponse.redirect(new URL(target, request.url));
@@ -285,7 +286,7 @@ export async function proxy(request: NextRequest) {
       (pathname.startsWith("/admin-dashboard") ||
         pathname.startsWith("/dashboard/admin") ||
         pathname.startsWith("/admin")) &&
-      claims.role !== "ADMIN"
+      claims.role !== Role.ADMIN
     ) {
       const response = NextResponse.redirect(new URL("/dashboard", request.url));
       applySetCookies(response, refreshedSetCookies);
@@ -295,7 +296,7 @@ export async function proxy(request: NextRequest) {
     if (
       (pathname.startsWith("/dashboard") ||
         pathname.startsWith("/onboarding")) &&
-      claims.role === "ADMIN"
+      claims.role === Role.ADMIN
     ) {
       const response = NextResponse.redirect(new URL("/admin", request.url));
       applySetCookies(response, refreshedSetCookies);

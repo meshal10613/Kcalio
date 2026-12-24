@@ -6,6 +6,7 @@ import {
 import { BadRequestError, NotFoundError } from "../../lib/errors";
 import {
   COOKING_STYLE_MULTIPLIER,
+  CookingStyle,
   DEFAULT_TIMEZONE,
   calculateMealCalories,
   dayRangeFromKey,
@@ -14,7 +15,6 @@ import {
   parseCalendarDate,
   resolveMealSlot,
   toDateKey,
-  type CookingStyle,
   type MealPeriod,
 } from "../../lib/nutrition";
 import { MACRO_FALLBACK_RATIOS } from "../dashboard/dashboard.constant";
@@ -84,7 +84,7 @@ function computeMacroSnapshot(
     carbsPer100g: number;
     fatPer100g: number;
   } | null,
-  cookingStyle: CookingStyle = "STANDARD"
+  cookingStyle: CookingStyle = CookingStyle.STANDARD
 ): {
   proteinGrams: number;
   carbsGrams: number;

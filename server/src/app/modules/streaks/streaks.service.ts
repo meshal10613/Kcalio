@@ -1,5 +1,5 @@
 import type { PrismaClient } from "../../generated/prisma/client";
-import { DEFAULT_TIMEZONE, getTodayDateKey, toDateKey } from "../../lib/nutrition";
+import { DEFAULT_TIMEZONE, Role, getTodayDateKey, toDateKey } from "../../lib/nutrition";
 
 export interface DailyStreaksSummary {
   workoutStreak: number;
@@ -349,7 +349,7 @@ export async function awardEligibleBadges(
     timezone?: string | null;
   }
 ): Promise<void> {
-  if (user.role === "ADMIN") return;
+  if (user.role === Role.ADMIN) return;
   if (
     typeof prisma.userBadge?.findMany !== "function" ||
     typeof prisma.mealLog?.count !== "function" ||
@@ -391,7 +391,7 @@ export async function computeStreaksAndBadges(
   streaks: DailyStreaksSummary | null;
   badges: MilestoneBadgeDTO[];
 }> {
-  if (user.role === "ADMIN") {
+  if (user.role === Role.ADMIN) {
     return { streaks: null, badges: [] };
   }
 

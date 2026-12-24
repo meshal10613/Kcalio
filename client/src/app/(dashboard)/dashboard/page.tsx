@@ -6,6 +6,7 @@ import { getServerApiJson, getServerAuthUser } from "@/lib/server-api";
 import { getTodayDateKey } from "@/lib/utils";
 import type { DashboardStatsResponse } from "@/types/dashboard";
 import type { MealLogDTO, MealSlotDefinition } from "@/types/meal";
+import { Role } from "@/types/enum";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
 
 async function DashboardServerContent() {
   const user = await getServerAuthUser();
-  if (!user || user.role === "ADMIN") {
+  if (!user || user.role === Role.ADMIN) {
     return <UserDashboardView />;
   }
 

@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import type { Role } from "../../lib/nutrition";
+import { Role } from "../../lib/nutrition";
 import { errorResponseSchema } from "../auth/auth.validation";
 import { FoodsController } from "./foods.controller";
 import type { FoodsService } from "./foods.service";
@@ -100,7 +100,7 @@ export function createAdminFoodsRoutes(
   requireRole: RequireRoleFn
 ): FastifyPluginAsyncZod {
   const controller = new FoodsController(foodsService);
-  const requireAdmin = requireRole("ADMIN");
+  const requireAdmin = requireRole(Role.ADMIN);
 
   return async (app) => {
     app.addHook("preHandler", authenticate);
@@ -191,7 +191,7 @@ export function createAdminFoodRequestsRoutes(
   requireRole: RequireRoleFn
 ): FastifyPluginAsyncZod {
   const controller = new FoodsController(foodsService);
-  const requireAdmin = requireRole("ADMIN");
+  const requireAdmin = requireRole(Role.ADMIN);
 
   return async (app) => {
     app.addHook("preHandler", authenticate);

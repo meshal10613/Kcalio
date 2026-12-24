@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useTranslation } from "@/i18n/I18nProvider";
-import type { AppLanguage } from "@/i18n/translations";
+import { AppLanguage } from "@/types/enum";
 import { useAppSelector } from "@/store";
 import { useUpdateProfileMutation } from "@/store/api/authApi";
 
@@ -40,27 +40,27 @@ export function LanguageSwitcher() {
           className="h-9 gap-1.5 rounded-lg border-border/70 bg-background/80 px-2.5 text-xs font-medium backdrop-blur-xs"
         >
           <Globe className="size-3.5 text-primary" aria-hidden="true" />
-          <span>{language === "bn" ? "বাংলা" : "EN"}</span>
+          <span>{language === AppLanguage.BN ? "বাংলা" : "EN"}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-40">
         <DropdownMenuItem
-          onClick={() => handleSelect("en")}
+          onClick={() => handleSelect(AppLanguage.EN)}
           className="flex items-center justify-between"
         >
           <span>English</span>
-          {language === "en" && (
+          {language === AppLanguage.EN && (
             <span className="text-xs font-medium text-primary">
               {t("theme.active")}
             </span>
           )}
         </DropdownMenuItem>
         <DropdownMenuItem
-          onClick={() => handleSelect("bn")}
+          onClick={() => handleSelect(AppLanguage.BN)}
           className="flex items-center justify-between"
         >
           <span>বাংলা (Bangla)</span>
-          {language === "bn" && (
+          {language === AppLanguage.BN && (
             <span className="text-xs font-medium text-primary">
               {t("theme.active")}
             </span>

@@ -43,23 +43,23 @@ import {
   useLazyGetAdminUsersQuery,
   useUpdateUserStatusMutation,
 } from "@/store/api/authApi";
-import type { UserStatus } from "@/types/enum";
+import { Role, UserStatus } from "@/types/enum";
 
 const STATUS_BADGE_MAP: Record<
   UserStatus,
   { label: string; className: string }
 > = {
-  ACTIVE: {
+  [UserStatus.ACTIVE]: {
     label: "Active",
     className:
       "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
   },
-  PENDING: {
+  [UserStatus.PENDING]: {
     label: "Pending (OTP Required)",
     className:
       "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30",
   },
-  BLOCKED: {
+  [UserStatus.BLOCKED]: {
     label: "Blocked",
     className:
       "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30",
@@ -227,14 +227,14 @@ export function AdminUsersView() {
                         {badgeMeta.label}
                       </Badge>
                     </div>
-                    {!isSelf && u.role !== "ADMIN" && (
+                    {!isSelf && u.role !== Role.ADMIN && (
                       <div className="flex flex-wrap gap-2">
                         <Button
                           type="button"
                           size="sm"
-                          variant={u.status === "ACTIVE" ? "secondary" : "outline"}
-                          disabled={busy || u.status === "ACTIVE"}
-                          onClick={() => handleStatusChange(u.id, "ACTIVE", u.name)}
+                          variant={u.status === UserStatus.ACTIVE ? "secondary" : "outline"}
+                          disabled={busy || u.status === UserStatus.ACTIVE}
+                          onClick={() => handleStatusChange(u.id, UserStatus.ACTIVE, u.name)}
                           className="min-h-11 flex-1 gap-1"
                         >
                           <CheckCircle2 className="size-3.5" aria-hidden="true" />
@@ -243,9 +243,9 @@ export function AdminUsersView() {
                         <Button
                           type="button"
                           size="sm"
-                          variant={u.status === "PENDING" ? "secondary" : "outline"}
-                          disabled={busy || u.status === "PENDING"}
-                          onClick={() => handleStatusChange(u.id, "PENDING", u.name)}
+                          variant={u.status === UserStatus.PENDING ? "secondary" : "outline"}
+                          disabled={busy || u.status === UserStatus.PENDING}
+                          onClick={() => handleStatusChange(u.id, UserStatus.PENDING, u.name)}
                           className="min-h-11 flex-1 gap-1"
                         >
                           <Clock className="size-3.5" aria-hidden="true" />
@@ -254,9 +254,9 @@ export function AdminUsersView() {
                         <Button
                           type="button"
                           size="sm"
-                          variant={u.status === "BLOCKED" ? "destructive" : "outline"}
-                          disabled={busy || u.status === "BLOCKED"}
-                          onClick={() => handleStatusChange(u.id, "BLOCKED", u.name)}
+                          variant={u.status === UserStatus.BLOCKED ? "destructive" : "outline"}
+                          disabled={busy || u.status === UserStatus.BLOCKED}
+                          onClick={() => handleStatusChange(u.id, UserStatus.BLOCKED, u.name)}
                           className="min-h-11 flex-1 gap-1"
                         >
                           <ShieldAlert className="size-3.5" aria-hidden="true" />
@@ -312,7 +312,7 @@ export function AdminUsersView() {
                         <TableCell>
                           <Badge
                             variant={
-                              u.role === "ADMIN" ? "default" : "secondary"
+                              u.role === Role.ADMIN ? "default" : "secondary"
                             }
                             className="text-[11px]"
                           >
@@ -352,11 +352,11 @@ export function AdminUsersView() {
                                 type="button"
                                 size="xs"
                                 variant={
-                                  u.status === "ACTIVE" ? "default" : "outline"
+                                  u.status === UserStatus.ACTIVE ? "default" : "outline"
                                 }
-                                disabled={busy || u.status === "ACTIVE"}
+                                disabled={busy || u.status === UserStatus.ACTIVE}
                                 onClick={() =>
-                                  handleStatusChange(u.id, "ACTIVE", u.name)
+                                  handleStatusChange(u.id, UserStatus.ACTIVE, u.name)
                                 }
                                 className="gap-1"
                               >
@@ -370,13 +370,13 @@ export function AdminUsersView() {
                                 type="button"
                                 size="xs"
                                 variant={
-                                  u.status === "PENDING"
+                                  u.status === UserStatus.PENDING
                                     ? "secondary"
                                     : "outline"
                                 }
-                                disabled={busy || u.status === "PENDING"}
+                                disabled={busy || u.status === UserStatus.PENDING}
                                 onClick={() =>
-                                  handleStatusChange(u.id, "PENDING", u.name)
+                                  handleStatusChange(u.id, UserStatus.PENDING, u.name)
                                 }
                                 className="gap-1"
                               >
@@ -390,13 +390,13 @@ export function AdminUsersView() {
                                 type="button"
                                 size="xs"
                                 variant={
-                                  u.status === "BLOCKED"
+                                  u.status === UserStatus.BLOCKED
                                     ? "destructive"
                                     : "outline"
                                 }
-                                disabled={busy || u.status === "BLOCKED"}
+                                disabled={busy || u.status === UserStatus.BLOCKED}
                                 onClick={() =>
-                                  handleStatusChange(u.id, "BLOCKED", u.name)
+                                  handleStatusChange(u.id, UserStatus.BLOCKED, u.name)
                                 }
                                 className="gap-1"
                               >

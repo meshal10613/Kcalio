@@ -12,6 +12,8 @@ import {
   PrismaClient,
   Role,
   UserStatus,
+  WorkoutEnvironment,
+  WorkoutMeasureType,
   WorkoutSplit,
 } from "../generated/prisma/client";
 import {
@@ -737,12 +739,12 @@ async function main() {
       ) as Array<{
         slug: string;
         name: string;
-        environment: "HOME" | "GYM";
+        environment: WorkoutEnvironment;
         split: WorkoutSplit;
         muscles: string;
         equipment: string;
         level: string;
-        measureType: "REPS" | "SECONDS";
+        measureType: WorkoutMeasureType;
         defaultSets: number;
         defaultReps: number;
         defaultDurationSeconds: number | null;
@@ -775,8 +777,12 @@ async function main() {
         environment: ex.environment,
         split: ex.split as WorkoutSplit,
         muscles: ex.targetMuscle,
-        equipment: ex.environment === "GYM" ? "dumbbell/barbell" : "bodyweight",
-        measureType: "measureType" in ex ? ex.measureType : "REPS",
+        equipment:
+          ex.environment === WorkoutEnvironment.GYM
+            ? "dumbbell/barbell"
+            : "bodyweight",
+        measureType:
+          "measureType" in ex ? ex.measureType : WorkoutMeasureType.REPS,
         defaultSets: ex.defaultSets,
         defaultReps: ex.defaultReps,
         defaultDurationSeconds:
@@ -790,9 +796,13 @@ async function main() {
         environment: ex.environment,
         split: ex.split as WorkoutSplit,
         muscles: ex.targetMuscle,
-        equipment: ex.environment === "GYM" ? "dumbbell/barbell" : "bodyweight",
+        equipment:
+          ex.environment === WorkoutEnvironment.GYM
+            ? "dumbbell/barbell"
+            : "bodyweight",
         level: "beginner",
-        measureType: "measureType" in ex ? ex.measureType : "REPS",
+        measureType:
+          "measureType" in ex ? ex.measureType : WorkoutMeasureType.REPS,
         defaultSets: ex.defaultSets,
         defaultReps: ex.defaultReps,
         defaultDurationSeconds:

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { Role } from "../src/app/lib/nutrition";
 import type { PrismaClient } from "../src/app/generated/prisma/client";
 import { getTodayDateKey, parseCalendarDate, toDateKey } from "../src/app/lib/nutrition";
 import { computeStreaksAndBadges } from "../src/app/modules/streaks/streaks.service";
@@ -67,7 +68,7 @@ describe("computeStreaksAndBadges", () => {
 
     const { streaks } = await computeStreaksAndBadges(prisma, {
       id: "u1",
-      role: "USER",
+      role: Role.USER,
       dailyCalorieGoal: 2000,
       timezone: "UTC",
     });
@@ -96,7 +97,7 @@ describe("computeStreaksAndBadges", () => {
 
     const inProgress = await computeStreaksAndBadges(inProgressPrisma, {
       id: "u1",
-      role: "USER",
+      role: Role.USER,
       dailyCalorieGoal: 2000,
       timezone: "UTC",
     });
@@ -119,7 +120,7 @@ describe("computeStreaksAndBadges", () => {
 
     const overGoal = await computeStreaksAndBadges(overGoalPrisma, {
       id: "u1",
-      role: "USER",
+      role: Role.USER,
       dailyCalorieGoal: 2000,
       timezone: "UTC",
     });

@@ -2,8 +2,11 @@ import { baseApi } from "@/store/api/baseApi";
 import { clearUser, setUser, updateUserFields } from "@/store/userSlice";
 import type {
   ActivityLevel,
+  AppLanguage,
   DietaryPreference,
   FitnessGoal,
+  Gender,
+  ThemePreference,
   UserStatus,
 } from "@/types/enum";
 import type {
@@ -83,14 +86,14 @@ export interface UpdateProfileRequest {
   dateOfBirth?: string | null;
   height?: number | null;
   weight?: number | null;
-  gender?: "MAN" | "WOMAN" | null;
+  gender?: Gender | null;
   avatar?: string | null;
   fitnessGoal?: FitnessGoal;
   targetWeight?: number | null;
   activityLevel?: ActivityLevel;
   dietaryPreference?: DietaryPreference;
-  preferredLanguage?: "en" | "bn";
-  themePreference?: "light" | "dark" | "system";
+  preferredLanguage?: AppLanguage;
+  themePreference?: ThemePreference;
   autoCalculateCalories?: boolean;
 }
 

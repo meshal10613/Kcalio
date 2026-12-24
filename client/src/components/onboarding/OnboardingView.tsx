@@ -65,7 +65,7 @@ import {
 import { useAppSelector } from "@/store";
 import { useUpdateProfileMutation } from "@/store/api/authApi";
 import { useTranslation } from "@/i18n/I18nProvider";
-import type { ActivityLevel, DietaryPreference, FitnessGoal, Gender } from "@/types/enum";
+import { ActivityLevel, DietaryPreference, FitnessGoal, Gender } from "@/types/enum";
 import type { UserProfile } from "@/types/user";
 
 const ACTIVITY_OPTIONS = [
@@ -164,10 +164,10 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
   );
   const [activityLevel, setActivityLevel] = useState<string>("1.375");
   const [fitnessGoal, setFitnessGoal] = useState<FitnessGoal>(
-    user.fitnessGoal ?? "MAINTAIN_WEIGHT"
+    user.fitnessGoal ?? FitnessGoal.MAINTAIN_WEIGHT
   );
   const [dietaryPreference, setDietaryPreference] = useState<DietaryPreference>(
-    user.dietaryPreference ?? "BALANCED"
+    user.dietaryPreference ?? DietaryPreference.BALANCED
   );
   const [targetWeightInput, setTargetWeightInput] = useState<string>(
     user.targetWeight !== null && user.targetWeight !== undefined
@@ -181,10 +181,10 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
   const { t } = useTranslation();
 
   const ACTIVITY_ENUM_MAP: Record<string, ActivityLevel> = {
-    "1.2": "SEDENTARY",
-    "1.375": "LIGHT",
-    "1.55": "MODERATE",
-    "1.725": "ACTIVE",
+    "1.2": ActivityLevel.SEDENTARY,
+    "1.375": ActivityLevel.LIGHT,
+    "1.55": ActivityLevel.MODERATE,
+    "1.725": ActivityLevel.ACTIVE,
   };
 
   const [updateProfile, { isLoading }] = useUpdateProfileMutation();
@@ -227,7 +227,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
       return;
     }
 
-    if (gender !== "MAN" && gender !== "WOMAN") {
+    if (gender !== Gender.MAN && gender !== Gender.WOMAN) {
       setStepError("Please select your gender (Man or Woman).");
       return;
     }
@@ -300,7 +300,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
 
   async function handleFinishAndSave() {
     setStepError(null);
-    if (gender !== "MAN" && gender !== "WOMAN") {
+    if (gender !== Gender.MAN && gender !== Gender.WOMAN) {
       setStep(1);
       return;
     }
@@ -322,7 +322,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
         weight: weightNum,
         targetWeight: parsedTargetWeight,
         fitnessGoal,
-        activityLevel: ACTIVITY_ENUM_MAP[activityLevel] ?? "MODERATE",
+        activityLevel: ACTIVITY_ENUM_MAP[activityLevel] ?? ActivityLevel.MODERATE,
         dietaryPreference,
         dailyCalorieGoal,
         autoCalculateCalories: !goalEditedManually,
@@ -489,8 +489,8 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                     <div className="grid grid-cols-2 gap-3 pt-1">
                       {(
                         [
-                          { label: "Man", value: "MAN" },
-                          { label: "Woman", value: "WOMAN" },
+                          { label: "Man", value: Gender.MAN },
+                          { label: "Woman", value: Gender.WOMAN },
                         ] as const
                       ).map((opt) => {
                         const selected = gender === opt.value;
@@ -744,12 +744,12 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="LOSE_WEIGHT">{t("goal.LOSE_WEIGHT")}</SelectItem>
-                            <SelectItem value="GAIN_WEIGHT">{t("goal.GAIN_WEIGHT")}</SelectItem>
-                            <SelectItem value="GAIN_MUSCLE">{t("goal.GAIN_MUSCLE")}</SelectItem>
-                            <SelectItem value="BODY_RECOMPOSITION">{t("goal.BODY_RECOMPOSITION")}</SelectItem>
-                            <SelectItem value="MAINTAIN_WEIGHT">{t("goal.MAINTAIN_WEIGHT")}</SelectItem>
-                            <SelectItem value="IMPROVE_FITNESS">{t("goal.IMPROVE_FITNESS")}</SelectItem>
+                            <SelectItem value={FitnessGoal.LOSE_WEIGHT}>{t("goal.LOSE_WEIGHT")}</SelectItem>
+                            <SelectItem value={FitnessGoal.GAIN_WEIGHT}>{t("goal.GAIN_WEIGHT")}</SelectItem>
+                            <SelectItem value={FitnessGoal.GAIN_MUSCLE}>{t("goal.GAIN_MUSCLE")}</SelectItem>
+                            <SelectItem value={FitnessGoal.BODY_RECOMPOSITION}>{t("goal.BODY_RECOMPOSITION")}</SelectItem>
+                            <SelectItem value={FitnessGoal.MAINTAIN_WEIGHT}>{t("goal.MAINTAIN_WEIGHT")}</SelectItem>
+                            <SelectItem value={FitnessGoal.IMPROVE_FITNESS}>{t("goal.IMPROVE_FITNESS")}</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -766,11 +766,11 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="BALANCED">{t("dietary.BALANCED")}</SelectItem>
-                            <SelectItem value="HIGH_PROTEIN">{t("dietary.HIGH_PROTEIN")}</SelectItem>
-                            <SelectItem value="LOW_CARB">{t("dietary.LOW_CARB")}</SelectItem>
-                            <SelectItem value="VEGETARIAN">{t("dietary.VEGETARIAN")}</SelectItem>
-                            <SelectItem value="HALAL_TRADITIONAL">{t("dietary.HALAL_TRADITIONAL")}</SelectItem>
+                            <SelectItem value={DietaryPreference.BALANCED}>{t("dietary.BALANCED")}</SelectItem>
+                            <SelectItem value={DietaryPreference.HIGH_PROTEIN}>{t("dietary.HIGH_PROTEIN")}</SelectItem>
+                            <SelectItem value={DietaryPreference.LOW_CARB}>{t("dietary.LOW_CARB")}</SelectItem>
+                            <SelectItem value={DietaryPreference.VEGETARIAN}>{t("dietary.VEGETARIAN")}</SelectItem>
+                            <SelectItem value={DietaryPreference.HALAL_TRADITIONAL}>{t("dietary.HALAL_TRADITIONAL")}</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -844,7 +844,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                         {user.name}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {gender === "WOMAN" ? "Woman" : "Man"} · {computedAge ?? "—"} yrs ·{" "}
+                        {gender === Gender.WOMAN ? "Woman" : "Man"} · {computedAge ?? "—"} yrs ·{" "}
                         {phoneNumber}
                       </p>
                     </div>

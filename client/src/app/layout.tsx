@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Providers } from "@/components/Providers";
 import { AppShellSkeleton } from "@/components/skeletons/PageSkeletons";
+import { AppLanguage } from "@/types/enum";
 import { APP_NAME, APP_URL } from "@/lib/env";
 import "./globals.css";
 
@@ -60,7 +61,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="en"
+      lang={AppLanguage.EN}
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >

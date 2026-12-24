@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  ActivityLevel,
+  CookingStyle,
+  DietaryPreference,
+  FitnessGoal,
+  Gender,
+  MealPeriod,
   calculateAge,
   calculateBmi,
   calculateBmr,
@@ -18,10 +24,10 @@ import { mapLegacyMealPeriod } from "../src/app/seed/migrate-slots";
 
 describe("nutrition utilities", () => {
   it("calculates meal calories with cooking style multipliers", () => {
-    expect(calculateMealCalories(200, 150, "STANDARD")).toBe(300);
-    expect(calculateMealCalories(200, 150, "LIGHT_JHOL")).toBe(264);
-    expect(calculateMealCalories(200, 150, "RICH_BHUNA")).toBe(366);
-    expect(calculateMealCalories(-50, 100, "STANDARD")).toBe(0);
+    expect(calculateMealCalories(200, 150, CookingStyle.STANDARD)).toBe(300);
+    expect(calculateMealCalories(200, 150, CookingStyle.LIGHT_JHOL)).toBe(264);
+    expect(calculateMealCalories(200, 150, CookingStyle.RICH_BHUNA)).toBe(366);
+    expect(calculateMealCalories(-50, 100, CookingStyle.STANDARD)).toBe(0);
   });
 
   it("calculates age, BMI, and Mifflin-St Jeor BMR accurately", () => {
@@ -30,8 +36,8 @@ describe("nutrition utilities", () => {
     expect(calculateAge(new Date("1998-12-25T12:00:00.000Z"), refNow)).toBe(27);
     expect(calculateAge(null, refNow)).toBeNull();
     expect(calculateBmi(68, 172)).toBe(23);
-    expect(calculateBmr({ weightKg: 68, heightCm: 172, age: 28, gender: "MAN" })).toBe(1620);
-    expect(calculateBmr({ weightKg: 58, heightCm: 162, age: 26, gender: "WOMAN" })).toBe(1302);
+    expect(calculateBmr({ weightKg: 68, heightCm: 172, age: 28, gender: Gender.MAN })).toBe(1620);
+    expect(calculateBmr({ weightKg: 58, heightCm: 162, age: 26, gender: Gender.WOMAN })).toBe(1302);
   });
 
   it("parses calendar dates to UTC noon and formats keys reliably", () => {
@@ -78,25 +84,25 @@ describe("nutrition utilities", () => {
     // 02:59 Asia/Dhaka (UTC+6) = 20:59Z previous day
     expect(
       resolveMealSlot(new Date("2026-12-22T20:59:00.000Z"), "Asia/Dhaka")
-    ).toBe("MIDNIGHT_SNACK");
+    ).toBe(MealPeriod.MIDNIGHT_SNACK);
     // 03:00 Asia/Dhaka (UTC+6) = 21:00Z previous day
     expect(
       resolveMealSlot(new Date("2026-12-22T21:00:00.000Z"), "Asia/Dhaka")
-    ).toBe("PRE_DAWN");
+    ).toBe(MealPeriod.PRE_DAWN);
     // 23:59 Asia/Dhaka (UTC+6) = 17:59Z same day
     expect(
       resolveMealSlot(new Date("2026-12-23T17:59:00.000Z"), "Asia/Dhaka")
-    ).toBe("SUPPER");
+    ).toBe(MealPeriod.SUPPER);
     // 00:00 Asia/Dhaka (UTC+6) = 18:00Z previous day
     expect(
       resolveMealSlot(new Date("2026-12-23T18:00:00.000Z"), "Asia/Dhaka")
-    ).toBe("MIDNIGHT_SNACK");
+    ).toBe(MealPeriod.MIDNIGHT_SNACK);
 
-    expect(mapLegacyMealPeriod("MORNING")).toBe("BREAKFAST");
-    expect(mapLegacyMealPeriod("MIDDAY")).toBe("LUNCH");
-    expect(mapLegacyMealPeriod("AFTERNOON")).toBe("AFTERNOON_SNACK");
-    expect(mapLegacyMealPeriod("EVENING")).toBe("DINNER");
-    expect(mapLegacyMealPeriod("SNACK")).toBe("SUPPER");
+    expect(mapLegacyMealPeriod("MORNING")).toBe(MealPeriod.BREAKFAST);
+    expect(mapLegacyMealPeriod("MIDDAY")).toBe(MealPeriod.LUNCH);
+    expect(mapLegacyMealPeriod("AFTERNOON")).toBe(MealPeriod.AFTERNOON_SNACK);
+    expect(mapLegacyMealPeriod("EVENING")).toBe(MealPeriod.DINNER);
+    expect(mapLegacyMealPeriod("SNACK")).toBe(MealPeriod.SUPPER);
   });
 
   it("computes personalized calorie, macro, water, and meal plan recommendations by goal", () => {
@@ -104,10 +110,10 @@ describe("nutrition utilities", () => {
       weightKg: 80,
       heightCm: 175,
       age: 30,
-      gender: "MAN",
-      fitnessGoal: "LOSE_WEIGHT",
-      activityLevel: "MODERATE",
-      dietaryPreference: "HIGH_PROTEIN",
+      gender: Gender.MAN,
+      fitnessGoal: FitnessGoal.LOSE_WEIGHT,
+      activityLevel: ActivityLevel.MODERATE,
+      dietaryPreference: DietaryPreference.HIGH_PROTEIN,
       targetWeightKg: 72,
     });
     expect(lose.bmr).toBe(1749);
@@ -124,10 +130,10 @@ describe("nutrition utilities", () => {
       weightKg: 58,
       heightCm: 168,
       age: 24,
-      gender: "WOMAN",
-      fitnessGoal: "GAIN_MUSCLE",
-      activityLevel: "ACTIVE",
-      dietaryPreference: "VEGETARIAN",
+      gender: Gender.WOMAN,
+      fitnessGoal: FitnessGoal.GAIN_MUSCLE,
+      activityLevel: ActivityLevel.ACTIVE,
+      dietaryPreference: DietaryPreference.VEGETARIAN,
       targetWeightKg: 63,
     });
     expect(gain.recommendedCalories).toBeGreaterThan(gain.tdee!);

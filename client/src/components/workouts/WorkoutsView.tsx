@@ -73,11 +73,15 @@ import {
   useUpdateWeeklyScheduleMutation,
   useUpdateWorkoutLogMutation,
 } from "@/store/api/workoutsApi";
-import type { WorkoutSplit } from "@/types/enum";
+import {
+  Role,
+  WorkoutEnvironment,
+  WorkoutMeasureType,
+  WorkoutSplit,
+} from "@/types/enum";
 import type {
   CatalogExercise,
   WeeklyScheduleDay,
-  WorkoutEnvironment,
   WorkoutExercise,
   WorkoutLog,
 } from "@/types/workout";
@@ -99,7 +103,7 @@ function shiftDateKey(dateKey: string, deltaDays: number): string {
 
 export function WorkoutsView() {
   const user = useAppSelector((state) => state.user.user);
-  if (user?.role === "ADMIN") {
+  if (user?.role === Role.ADMIN) {
     return (
       <Card className="border-border/70 bg-card shadow-xs">
         <CardHeader>
@@ -124,7 +128,9 @@ function WorkoutsViewContent() {
     urlDate && /^\d{4}-\d{2}-\d{2}$/.test(urlDate) ? urlDate : null;
   const urlEnv = searchParams.get("env");
   const validUrlEnv: WorkoutEnvironment =
-    urlEnv === "GYM" ? "GYM" : "HOME";
+    urlEnv === WorkoutEnvironment.GYM
+      ? WorkoutEnvironment.GYM
+      : WorkoutEnvironment.HOME;
 
   const todayKey = getTodayDateKey(user?.timezone);
   const [selectedDate, setSelectedDate] = useState(validUrlDate ?? todayKey);
@@ -174,7 +180,7 @@ function WorkoutsViewContent() {
   } = useGetCatalogExercisesQuery({
     environment: environmentTab,
     split:
-      selectedSplit !== "ALL" && selectedSplit !== "CUSTOM"
+      selectedSplit !== "ALL" && selectedSplit !== WorkoutSplit.CUSTOM
         ? selectedSplit
         : undefined,
     search: catalogSearch.trim() || undefined,
@@ -228,7 +234,7 @@ function WorkoutsViewContent() {
     if (selectedSplit === "ALL") return exercises;
     return exercises.filter((ex) => {
       if (ex.split !== selectedSplit) return false;
-      if (selectedSplit === "CUSTOM" && customSplitFilter.trim()) {
+      if (selectedSplit === WorkoutSplit.CUSTOM && customSplitFilter.trim()) {
         return (ex.customSplitName ?? "")
           .toLowerCase()
           .includes(customSplitFilter.trim().toLowerCase());
@@ -252,7 +258,7 @@ function WorkoutsViewContent() {
         date: selectedDate,
         split: selectedSplit,
         customSplitName:
-          selectedSplit === "CUSTOM" && customSplitFilter.trim()
+          selectedSplit === WorkoutSplit.CUSTOM && customSplitFilter.trim()
             ? customSplitFilter.trim()
             : undefined,
       }).unwrap();
@@ -288,7 +294,7 @@ function WorkoutsViewContent() {
     const setsNum = Math.max(1, Math.min(30, Number(customSets) || ex.defaultSets));
     const repsNum = Math.max(1, Math.min(500, Number(customReps) || ex.defaultReps));
     const durNum =
-      ex.measureType === "SECONDS"
+      ex.measureType === WorkoutMeasureType.SECONDS
         ? Math.max(5, Math.min(3600, Number(customDuration) || 30))
         : null;
 
@@ -301,7 +307,7 @@ function WorkoutsViewContent() {
         exerciseName: ex.name,
         targetMuscle: ex.muscles,
         sets: setsNum,
-        reps: ex.measureType === "SECONDS" ? 1 : repsNum,
+        reps: ex.measureType === WorkoutMeasureType.SECONDS ? 1 : repsNum,
         measureType: ex.measureType,
         durationSeconds: durNum,
         kcalPerSet: ex.kcalPerSet,
@@ -337,7 +343,7 @@ function WorkoutsViewContent() {
         targetMuscle: ex.targetMuscle,
         sets: ex.defaultSets,
         reps: ex.defaultReps,
-        measureType: ex.measureType ?? "REPS",
+        measureType: ex.measureType ?? WorkoutMeasureType.REPS,
         durationSeconds: ex.defaultDurationSeconds ?? null,
         kcalPerSet: ex.kcalPerSet,
         animationKey: ex.animationKey,
@@ -452,7 +458,7 @@ function WorkoutsViewContent() {
                   targetMuscle: deleted.targetMuscle,
                   sets: deleted.sets,
                   reps: deleted.reps,
-                  measureType: deleted.measureType ?? "REPS",
+                  measureType: deleted.measureType ?? WorkoutMeasureType.REPS,
                   durationSeconds: deleted.durationSeconds ?? null,
                   kcalPerSet: deleted.kcalPerSet,
                   animationKey: deleted.animationKey,
@@ -658,7 +664,7 @@ function WorkoutsViewContent() {
             })}
           </div>
 
-          {selectedSplit === "CUSTOM" && (
+          {selectedSplit === WorkoutSplit.CUSTOM && (
             <div className="mt-3 max-w-xs">
               <Input
                 placeholder="Filter by your custom split name..."
@@ -678,8 +684,8 @@ function WorkoutsViewContent() {
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <TabsList>
-                <TabsTrigger value="HOME">Home Bodyweight</TabsTrigger>
-                <TabsTrigger value="GYM">Gym Equipment</TabsTrigger>
+                <TabsTrigger value={WorkoutEnvironment.HOME}>Home Bodyweight</TabsTrigger>
+                <TabsTrigger value={WorkoutEnvironment.GYM}>Gym Equipment</TabsTrigger>
               </TabsList>
               <Input
                 value={catalogSearch}
@@ -689,7 +695,7 @@ function WorkoutsViewContent() {
               />
             </div>
 
-            {(["HOME", "GYM"] as const).map((envKey) => (
+            {([WorkoutEnvironment.HOME, WorkoutEnvironment.GYM] as const).map((envKey) => (
               <TabsContent key={envKey} value={envKey} className="mt-0 space-y-3">
                 {isCatalogError ? (
                   <QueryErrorState
@@ -718,7 +724,7 @@ function WorkoutsViewContent() {
                         }
                       );
                       const volumeLabel =
-                        ex.measureType === "SECONDS"
+                        ex.measureType === WorkoutMeasureType.SECONDS
                           ? `${ex.defaultSets} sets × ${ex.defaultDurationSeconds ?? ex.defaultReps}s`
                           : `${ex.defaultSets} sets × ${ex.defaultReps} reps`;
 
@@ -777,7 +783,7 @@ function WorkoutsViewContent() {
                   </div>
                 ) : (
                   <div className="rounded-xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
-                    No {envKey === "HOME" ? "Home" : "Gym"} exercises match the selected filter.
+                    No {envKey === WorkoutEnvironment.HOME ? "Home" : "Gym"} exercises match the selected filter.
                   </div>
                 )}
               </TabsContent>
@@ -811,7 +817,7 @@ function WorkoutsViewContent() {
                   }
                 );
                 const volumeLabel =
-                  ex.measureType === "SECONDS"
+                  ex.measureType === WorkoutMeasureType.SECONDS
                     ? `${ex.defaultSets} sets × ${ex.defaultDurationSeconds ?? ex.defaultReps}s`
                     : `${ex.defaultSets} sets × ${ex.defaultReps} reps`;
                 return (
@@ -1037,7 +1043,7 @@ function WorkoutsViewContent() {
                         {Array.from({ length: setsCount }, (_, setIdx) => {
                           const checked = completedIndices.includes(setIdx);
                           const unitText =
-                            log.measureType === "SECONDS"
+                            log.measureType === WorkoutMeasureType.SECONDS
                               ? `${log.durationSeconds ?? 30}s`
                               : `${log.reps} reps`;
                           return (
@@ -1229,7 +1235,7 @@ function WorkoutsViewContent() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="OFF">Off / Rest Day</SelectItem>
-                    {WORKOUT_SPLIT_ORDER.filter((s) => s !== "CUSTOM").map((s) => (
+                    {WORKOUT_SPLIT_ORDER.filter((s) => s !== WorkoutSplit.CUSTOM).map((s) => (
                       <SelectItem key={s} value={s}>
                         {WORKOUT_SPLIT_META[s].label}
                       </SelectItem>
@@ -1251,7 +1257,7 @@ function WorkoutsViewContent() {
           <DialogHeader>
             <DialogTitle>Customize &amp; Add to Schedule</DialogTitle>
             <DialogDescription>
-              Set your custom sets and {addingExercise?.measureType === "SECONDS" ? "duration (seconds)" : "reps"} for{" "}
+              Set your custom sets and {addingExercise?.measureType === WorkoutMeasureType.SECONDS ? "duration (seconds)" : "reps"} for{" "}
               <span className="font-semibold text-foreground">{addingExercise?.name}</span>.
             </DialogDescription>
           </DialogHeader>
@@ -1269,7 +1275,7 @@ function WorkoutsViewContent() {
                   required
                 />
               </div>
-              {addingExercise?.measureType === "SECONDS" ? (
+              {addingExercise?.measureType === WorkoutMeasureType.SECONDS ? (
                 <div className="space-y-1.5">
                   <Label htmlFor="add-custom-duration">Seconds per set</Label>
                   <Input

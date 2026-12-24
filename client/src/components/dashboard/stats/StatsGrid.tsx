@@ -3,6 +3,7 @@
 import { Apple, Flame, Sun, Sunrise } from "lucide-react";
 import { StatsCard } from "@/components/dashboard/stats/StatsCard";
 import { formatKcal } from "@/lib/utils";
+import { MealPeriod } from "@/types/enum";
 import type { DashboardStatsResponse } from "@/types/dashboard";
 
 interface StatsGridProps {
@@ -30,11 +31,11 @@ export function StatsGrid({ stats, isLoading }: StatsGridProps) {
   const slotSubtotals = stats?.slotSubtotals ?? [];
   const findSlot = (key: string) =>
     slotSubtotals.find((s) => s.key === key)?.totalKcal ?? 0;
-  const breakfast = findSlot("BREAKFAST");
-  const lunch = findSlot("LUNCH");
-  const dinner = findSlot("DINNER");
+  const breakfast = findSlot(MealPeriod.BREAKFAST);
+  const lunch = findSlot(MealPeriod.LUNCH);
+  const dinner = findSlot(MealPeriod.DINNER);
   const snacksAndOther = slotSubtotals
-    .filter((s) => s.key !== "BREAKFAST" && s.key !== "LUNCH")
+    .filter((s) => s.key !== MealPeriod.BREAKFAST && s.key !== MealPeriod.LUNCH)
     .reduce((sum, s) => sum + s.totalKcal, 0);
 
   return (

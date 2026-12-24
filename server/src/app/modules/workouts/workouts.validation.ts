@@ -1,17 +1,17 @@
 import { z } from "zod";
-import { isValidCalendarDate } from "../../lib/nutrition";
 import {
-  WORKOUT_ANIMATION_KEYS,
-  WORKOUT_ENVIRONMENT_VALUES,
-  WORKOUT_LIMITS,
-  WORKOUT_MEASURE_TYPE_VALUES,
-  WORKOUT_SPLIT_VALUES,
-} from "./workouts.constant";
+  isValidCalendarDate,
+  WorkoutAnimationKey,
+  WorkoutEnvironment,
+  WorkoutMeasureType,
+  WorkoutSplit,
+} from "../../lib/nutrition";
+import { WORKOUT_LIMITS } from "./workouts.constant";
 
-export const workoutSplitSchema = z.enum(WORKOUT_SPLIT_VALUES);
-export const workoutMeasureTypeSchema = z.enum(WORKOUT_MEASURE_TYPE_VALUES);
-export const workoutEnvironmentSchema = z.enum(WORKOUT_ENVIRONMENT_VALUES);
-export const workoutAnimationKeySchema = z.enum(WORKOUT_ANIMATION_KEYS);
+export const workoutSplitSchema = z.nativeEnum(WorkoutSplit);
+export const workoutMeasureTypeSchema = z.nativeEnum(WorkoutMeasureType);
+export const workoutEnvironmentSchema = z.nativeEnum(WorkoutEnvironment);
+export const workoutAnimationKeySchema = z.nativeEnum(WorkoutAnimationKey);
 
 const calendarDateSchema = z
   .string()
@@ -58,18 +58,18 @@ export const createCatalogExerciseBodySchema = z.object({
     .max(100)
     .regex(/^[a-z0-9-]+$/, "Slug must use lowercase letters, numbers, and hyphens."),
   name: z.string().trim().min(1).max(WORKOUT_LIMITS.NAME_MAX),
-  environment: workoutEnvironmentSchema.default("HOME"),
-  split: workoutSplitSchema.default("FULL_BODY"),
+  environment: workoutEnvironmentSchema.default(WorkoutEnvironment.HOME),
+  split: workoutSplitSchema.default(WorkoutSplit.FULL_BODY),
   muscles: z.string().trim().min(1).max(160),
   equipment: z.string().trim().min(1).max(80).default("bodyweight"),
   level: z.string().trim().min(1).max(40).default("beginner"),
-  measureType: workoutMeasureTypeSchema.default("REPS"),
+  measureType: workoutMeasureTypeSchema.default(WorkoutMeasureType.REPS),
   defaultSets: z.coerce.number().int().min(1).max(30).default(3),
   defaultReps: z.coerce.number().int().min(1).max(500).default(12),
   defaultDurationSeconds: z.coerce.number().int().min(1).max(3600).nullable().optional(),
   kcalPerSet: z.coerce.number().min(1).max(250).default(16),
   cues: z.array(z.string().trim().min(1).max(240)).max(6).default([]),
-  animationKey: workoutAnimationKeySchema.default("full_body"),
+  animationKey: workoutAnimationKeySchema.default(WorkoutAnimationKey.FULL_BODY),
   videoPath: z.string().trim().max(240).nullable().optional(),
   posterPath: z.string().trim().max(240).nullable().optional(),
 });
@@ -127,8 +127,8 @@ export const createWorkoutExerciseBodySchema = z.object({
     .trim()
     .min(1, "Exercise name is required.")
     .max(WORKOUT_LIMITS.NAME_MAX, "Exercise name is too long."),
-  environment: workoutEnvironmentSchema.default("HOME"),
-  split: workoutSplitSchema.default("FULL_BODY"),
+  environment: workoutEnvironmentSchema.default(WorkoutEnvironment.HOME),
+  split: workoutSplitSchema.default(WorkoutSplit.FULL_BODY),
   customSplitName: z
     .string()
     .trim()
@@ -152,7 +152,7 @@ export const createWorkoutExerciseBodySchema = z.object({
     .min(WORKOUT_LIMITS.REPS_MIN, "At least 1 rep is required.")
     .max(WORKOUT_LIMITS.REPS_MAX, "Reps cannot exceed 500.")
     .default(12),
-  measureType: workoutMeasureTypeSchema.default("REPS"),
+  measureType: workoutMeasureTypeSchema.default(WorkoutMeasureType.REPS),
   defaultDurationSeconds: z.coerce
     .number()
     .int()
@@ -165,7 +165,7 @@ export const createWorkoutExerciseBodySchema = z.object({
     .min(WORKOUT_LIMITS.KCAL_PER_SET_MIN, "Burn rate must be at least 1 kcal/set.")
     .max(WORKOUT_LIMITS.KCAL_PER_SET_MAX, "Burn rate cannot exceed 250 kcal/set.")
     .default(18),
-  animationKey: workoutAnimationKeySchema.default("full_body"),
+  animationKey: workoutAnimationKeySchema.default(WorkoutAnimationKey.FULL_BODY),
 });
 
 export const workoutLogDtoSchema = z.object({
@@ -203,8 +203,8 @@ export const workoutsQuerySchema = z.object({
 export const createWorkoutLogBodySchema = z.object({
   date: calendarDateSchema,
   exerciseId: z.string().uuid().optional(),
-  environment: workoutEnvironmentSchema.default("HOME"),
-  split: workoutSplitSchema.default("FULL_BODY"),
+  environment: workoutEnvironmentSchema.default(WorkoutEnvironment.HOME),
+  split: workoutSplitSchema.default(WorkoutSplit.FULL_BODY),
   customSplitName: z
     .string()
     .trim()
@@ -232,7 +232,7 @@ export const createWorkoutLogBodySchema = z.object({
     .min(WORKOUT_LIMITS.REPS_MIN)
     .max(WORKOUT_LIMITS.REPS_MAX)
     .default(1),
-  measureType: workoutMeasureTypeSchema.default("REPS"),
+  measureType: workoutMeasureTypeSchema.default(WorkoutMeasureType.REPS),
   durationSeconds: z.coerce
     .number()
     .int()
@@ -245,7 +245,7 @@ export const createWorkoutLogBodySchema = z.object({
     .min(WORKOUT_LIMITS.KCAL_PER_SET_MIN)
     .max(WORKOUT_LIMITS.KCAL_PER_SET_MAX),
   completed: z.boolean().optional().default(false),
-  animationKey: workoutAnimationKeySchema.default("full_body"),
+  animationKey: workoutAnimationKeySchema.default(WorkoutAnimationKey.FULL_BODY),
   videoPath: z.string().trim().max(240).nullable().optional(),
   posterPath: z.string().trim().max(240).nullable().optional(),
   notes: z.string().trim().max(WORKOUT_LIMITS.NOTES_MAX).optional(),

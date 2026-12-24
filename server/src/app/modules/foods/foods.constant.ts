@@ -1,3 +1,5 @@
+import { FoodRequestStatus } from "../../lib/nutrition";
+
 export const FOOD_LIMITS = {
   NAME_MAX: 120,
   CATEGORY_MAX: 60,
@@ -11,11 +13,10 @@ export const FOOD_LIMITS = {
   PAGE_MAX_LIMIT: 100,
 } as const;
 
-export const FOOD_REQUEST_STATUS_VALUES = [
-  "PENDING",
-  "APPROVED",
-  "REJECTED",
-] as const;
+export const FOOD_REQUEST_STATUS_VALUES = Object.values(FoodRequestStatus) as [
+  FoodRequestStatus,
+  ...FoodRequestStatus[],
+];
 
 export const FOOD_MESSAGES = {
   NOT_FOUND: "Food item not found.",

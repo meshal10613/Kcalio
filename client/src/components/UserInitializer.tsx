@@ -7,6 +7,7 @@ import { useTranslation } from "@/i18n/I18nProvider";
 import { useAppDispatch, useAppSelector, type AppDispatch, type RootState } from "@/store";
 import { useGetProfileQuery } from "@/store/api/authApi";
 import { setUser } from "@/store/userSlice";
+import { AppLanguage, ThemePreference } from "@/types/enum";
 import type { UserProfile } from "@/types/user";
 
 export function UserInitializer({
@@ -44,13 +45,17 @@ export function UserInitializer({
   const prefTheme = activeUser?.themePreference ?? initialUser?.themePreference;
 
   useEffect(() => {
-    if (prefLang === "en" || prefLang === "bn") {
+    if (prefLang === AppLanguage.EN || prefLang === AppLanguage.BN) {
       setLanguage(prefLang);
     }
   }, [prefLang, setLanguage]);
 
   useEffect(() => {
-    if (prefTheme === "light" || prefTheme === "dark" || prefTheme === "system") {
+    if (
+      prefTheme === ThemePreference.LIGHT ||
+      prefTheme === ThemePreference.DARK ||
+      prefTheme === ThemePreference.SYSTEM
+    ) {
       setTheme(prefTheme);
     }
   }, [prefTheme, setTheme]);

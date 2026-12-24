@@ -6,6 +6,7 @@ import { Toaster } from "sonner";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { I18nProvider } from "@/i18n/I18nProvider";
 import { makeStore } from "@/store";
+import { ThemePreference } from "@/types/enum";
 
 export function Providers({ children }: { children: ReactNode }) {
   const [store] = useState(() => makeStore());
@@ -14,7 +15,7 @@ export function Providers({ children }: { children: ReactNode }) {
     <Provider store={store}>
       <ThemeProvider
         attribute="class"
-        defaultTheme="light"
+        defaultTheme={ThemePreference.LIGHT}
         enableSystem
         disableTransitionOnChange
       >

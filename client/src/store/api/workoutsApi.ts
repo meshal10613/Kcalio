@@ -1,4 +1,9 @@
 import { baseApi } from "@/store/api/baseApi";
+import {
+  WorkoutAnimationKey,
+  WorkoutMeasureType,
+  type WorkoutEnvironment,
+} from "@/types/enum";
 import type {
   AddSplitRoutineRequest,
   CatalogExercise,
@@ -8,7 +13,6 @@ import type {
   UpdateWorkoutLogRequest,
   WeeklyScheduleDay,
   WorkoutDailyResponse,
-  WorkoutEnvironment,
   WorkoutExercise,
   WorkoutLog,
 } from "@/types/workout";
@@ -93,7 +97,7 @@ export const workoutsApi = baseApi.injectEndpoints({
           targetMuscle: body.targetMuscle,
           sets: body.sets,
           reps: body.reps,
-          measureType: body.measureType ?? "REPS",
+          measureType: body.measureType ?? WorkoutMeasureType.REPS,
           durationSeconds: body.durationSeconds ?? null,
           kcalPerSet: body.kcalPerSet,
           caloriesBurned: Math.round(body.sets * body.kcalPerSet),
@@ -103,7 +107,7 @@ export const workoutsApi = baseApi.injectEndpoints({
             : [],
           completedAt: body.completed ? new Date().toISOString() : null,
           sortOrder: 999,
-          animationKey: body.animationKey ?? "full_body",
+          animationKey: body.animationKey ?? WorkoutAnimationKey.FULL_BODY,
           notes: body.notes ?? null,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),

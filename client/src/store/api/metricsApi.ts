@@ -1,5 +1,5 @@
 import { baseApi } from "@/store/api/baseApi";
-import type { MetricRange } from "@/types/enum";
+import { MetricRange } from "@/types/enum";
 import type {
   BodyMetricLog,
   BodyMetricsHistoryResponse,
@@ -13,7 +13,7 @@ export const metricsApi = baseApi.injectEndpoints({
       { range?: MetricRange } | void
     >({
       query: (params) => {
-        const range = params?.range ?? "30d";
+        const range = params?.range ?? MetricRange.D30;
         return `/metrics?range=${encodeURIComponent(range)}`;
       },
       providesTags: ["BodyMetrics"],

@@ -4,6 +4,7 @@ import { AuthRetryState } from "@/components/auth/AuthRetryState";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { AppShellSkeleton } from "@/components/skeletons/PageSkeletons";
 import { getServerAuthState } from "@/lib/server-api";
+import { Role } from "@/types/enum";
 
 async function AdminRoleGuard({ children }: { children: ReactNode }) {
   const auth = await getServerAuthState();
@@ -13,7 +14,7 @@ async function AdminRoleGuard({ children }: { children: ReactNode }) {
   if (auth.status !== "authenticated") {
     redirect("/login");
   }
-  if (auth.user.role !== "ADMIN") {
+  if (auth.user.role !== Role.ADMIN) {
     redirect("/dashboard");
   }
 

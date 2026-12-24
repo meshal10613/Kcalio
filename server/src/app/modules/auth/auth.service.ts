@@ -24,16 +24,18 @@ import {
   type AvatarId,
 } from "../../lib/avatars";
 import {
+  ActivityLevel,
+  AppLanguage,
   DEFAULT_TIMEZONE,
+  DietaryPreference,
+  FitnessGoal,
+  Gender,
+  Role,
+  ThemePreference,
+  UserStatus,
   calculateAge,
   calculatePersonalizedRecommendations,
   toDateKey,
-  type ActivityLevel,
-  type DietaryPreference,
-  type FitnessGoal,
-  type Gender,
-  type Role,
-  type UserStatus,
 } from "../../lib/nutrition";
 import {
   generateSecureHexToken,
@@ -59,7 +61,7 @@ import type {
 } from "./auth.interface";
 
 export function toUserProfileDTO(user: UserDtoSource): UserProfileDTO {
-  const isAdmin = user.role === "ADMIN";
+  const isAdmin = user.role === Role.ADMIN;
   const needsOnboarding = isAdmin
     ? false
     : !user.phoneNumber ||
@@ -77,10 +79,13 @@ export function toUserProfileDTO(user: UserDtoSource): UserProfileDTO {
       : null;
 
   const age = calculateAge(user.dateOfBirth);
-  const fitnessGoal = (user.fitnessGoal as FitnessGoal | undefined) ?? "MAINTAIN_WEIGHT";
-  const activityLevel = (user.activityLevel as ActivityLevel | undefined) ?? "MODERATE";
+  const fitnessGoal =
+    (user.fitnessGoal as FitnessGoal | undefined) ?? FitnessGoal.MAINTAIN_WEIGHT;
+  const activityLevel =
+    (user.activityLevel as ActivityLevel | undefined) ?? ActivityLevel.MODERATE;
   const dietaryPreference =
-    (user.dietaryPreference as DietaryPreference | undefined) ?? "BALANCED";
+    (user.dietaryPreference as DietaryPreference | undefined) ??
+    DietaryPreference.BALANCED;
   const recommendations = isAdmin
     ? undefined
     : calculatePersonalizedRecommendations({
@@ -101,7 +106,7 @@ export function toUserProfileDTO(user: UserDtoSource): UserProfileDTO {
     username: isAdmin ? (user.username ?? "Kcalio") : (user.username ?? null),
     email: user.email,
     role: user.role as Role,
-    status: (user.status as UserStatus) ?? "PENDING",
+    status: (user.status as UserStatus) ?? UserStatus.PENDING,
     isProfilePublic: isAdmin ? false : Boolean(user.isProfilePublic ?? true),
     phoneNumber: user.phoneNumber ?? null,
     dateOfBirth: user.dateOfBirth ? toDateKey(user.dateOfBirth) : null,
@@ -115,11 +120,15 @@ export function toUserProfileDTO(user: UserDtoSource): UserProfileDTO {
     targetWeight: user.targetWeight ?? null,
     activityLevel,
     dietaryPreference,
-    preferredLanguage: user.preferredLanguage === "bn" ? "bn" : "en",
+    preferredLanguage:
+      user.preferredLanguage === AppLanguage.BN
+        ? AppLanguage.BN
+        : AppLanguage.EN,
     themePreference:
-      user.themePreference === "dark" || user.themePreference === "system"
+      user.themePreference === ThemePreference.DARK ||
+      user.themePreference === ThemePreference.SYSTEM
         ? user.themePreference
-        : "light",
+        : ThemePreference.LIGHT,
     ...(recommendations ? { recommendations } : {}),
     timezone: user.timezone || DEFAULT_TIMEZONE,
     mustChangePassword: Boolean(user.account?.mustChangePassword ?? false),
@@ -450,8 +459,8 @@ export class AuthService {
       data: {
         name: input.name.trim(),
         email,
-        role: "USER",
-        status: "PENDING",
+        role: Role.USER,
+        status: UserStatus.PENDING,
         dailyCalorieGoal: siteSettings?.defaultDailyCalorieGoal ?? 2000,
         account: {
           create: {
@@ -531,27 +540,27 @@ export class AuthService {
     }
 
     const siteSettings = await this.settings?.getSettings();
-    if (siteSettings?.maintenanceMode && user.role !== "ADMIN") {
+    if (siteSettings?.maintenanceMode && user.role !== Role.ADMIN) {
       throw new ServiceUnavailableError(
         "Kcalio is currently undergoing maintenance. Please try again later.",
         "MAINTENANCE_MODE"
       );
     }
-    if (siteSettings && !siteSettings.loginEnabled && user.role !== "ADMIN") {
+    if (siteSettings && !siteSettings.loginEnabled && user.role !== Role.ADMIN) {
       throw new ForbiddenError(
         "Sign-in is temporarily disabled by the administrator.",
         "LOGIN_DISABLED"
       );
     }
 
-    if (user.status === "BLOCKED") {
+    if (user.status === UserStatus.BLOCKED) {
       throw new ForbiddenError(
         AUTH_MESSAGES.ACCOUNT_BLOCKED,
         AUTH_CODES.ACCOUNT_BLOCKED
       );
     }
 
-    if (user.status === "PENDING") {
+    if (user.status === UserStatus.PENDING) {
       const otpMail = await this.createAndSendAccountOtp(
         user.id,
         user.email,
@@ -719,14 +728,14 @@ export class AuthService {
       );
     }
 
-    if (user.status === "BLOCKED") {
+    if (user.status === UserStatus.BLOCKED) {
       throw new ForbiddenError(
         AUTH_MESSAGES.ACCOUNT_BLOCKED,
         AUTH_CODES.ACCOUNT_BLOCKED
       );
     }
 
-    if (user.status !== "PENDING") {
+    if (user.status !== UserStatus.PENDING) {
       throw new BadRequestError(
         AUTH_MESSAGES.INVALID_OTP,
         AUTH_CODES.INVALID_OTP
@@ -734,13 +743,13 @@ export class AuthService {
     }
 
     const siteSettings = await this.settings?.getSettings();
-    if (siteSettings?.maintenanceMode && user.role !== "ADMIN") {
+    if (siteSettings?.maintenanceMode && user.role !== Role.ADMIN) {
       throw new ServiceUnavailableError(
         "Kcalio is currently undergoing maintenance. Please try again later.",
         "MAINTENANCE_MODE"
       );
     }
-    if (siteSettings && !siteSettings.loginEnabled && user.role !== "ADMIN") {
+    if (siteSettings && !siteSettings.loginEnabled && user.role !== Role.ADMIN) {
       throw new ForbiddenError(
         "Sign-in is temporarily disabled by the administrator.",
         "LOGIN_DISABLED"
@@ -768,11 +777,11 @@ export class AuthService {
       forceReplaceSessions
     );
 
-    const wasPending = user.status === "PENDING";
+    const wasPending = user.status === UserStatus.PENDING;
     const [updatedUser] = await this.prisma.$transaction([
       this.prisma.user.update({
         where: { id: user.id },
-        data: { status: "ACTIVE" },
+        data: { status: UserStatus.ACTIVE },
         include: {
           account: {
             select: { mustChangePassword: true },
@@ -854,7 +863,7 @@ export class AuthService {
       throw new UnauthorizedError(AUTH_MESSAGES.INVALID_REFRESH_TOKEN);
     }
 
-    if (existingSession.user.status === "BLOCKED") {
+    if (existingSession.user.status === UserStatus.BLOCKED) {
       await this.prisma.session.deleteMany({
         where: { userId: existingSession.userId },
       });
@@ -864,7 +873,7 @@ export class AuthService {
       );
     }
 
-    if (existingSession.user.status !== "ACTIVE") {
+    if (existingSession.user.status !== UserStatus.ACTIVE) {
       await this.prisma.session.deleteMany({
         where: { userId: existingSession.userId },
       });
@@ -980,7 +989,7 @@ export class AuthService {
       },
     });
 
-    if (!user || !user.account || user.status === "BLOCKED") {
+    if (!user || !user.account || user.status === UserStatus.BLOCKED) {
       return { message: AUTH_MESSAGES.FORGOT_PASSWORD_SENT };
     }
 
@@ -1041,7 +1050,7 @@ export class AuthService {
       },
     });
 
-    if (!user || !user.account || user.status !== "PENDING") {
+    if (!user || !user.account || user.status !== UserStatus.PENDING) {
       return { message: AUTH_MESSAGES.OTP_SENT };
     }
 
@@ -1146,7 +1155,7 @@ export class AuthService {
       },
     });
 
-    if (!account || account.user?.status === "BLOCKED") {
+    if (!account || account.user?.status === UserStatus.BLOCKED) {
       throw new BadRequestError(AUTH_MESSAGES.INVALID_RESET_TOKEN);
     }
 
@@ -1187,7 +1196,7 @@ export class AuthService {
       },
     });
 
-    if (!user || !user.account || user.status === "BLOCKED") {
+    if (!user || !user.account || user.status === UserStatus.BLOCKED) {
       throw new BadRequestError(AUTH_MESSAGES.INVALID_OTP);
     }
 

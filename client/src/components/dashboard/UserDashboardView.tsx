@@ -24,6 +24,7 @@ import { DailyGoalProgressBar } from "@/components/dashboard/DailyGoalProgressBa
 import { FoodImage } from "@/components/dashboard/FoodImage";
 import type { MealModalPrefill } from "@/components/dashboard/MealEntryModal";
 import { StatsGrid } from "@/components/dashboard/stats/StatsGrid";
+import { Role } from "@/types/enum";
 
 const StreaksPanel = dynamic(
   () =>
@@ -125,7 +126,7 @@ export interface UserDashboardViewProps {
 
 export function UserDashboardView(props: UserDashboardViewProps = {}) {
   const user = useAppSelector((state) => state.user.user);
-  if (user?.role === "ADMIN") {
+  if (user?.role === Role.ADMIN) {
     return <AdminMonitorView />;
   }
   return <UserDashboardContent {...props} />;

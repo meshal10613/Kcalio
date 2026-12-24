@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import type { Role } from "../../lib/nutrition";
+import { Role } from "../../lib/nutrition";
 import { errorResponseSchema } from "../auth/auth.validation";
 import { WorkoutsController } from "./workouts.controller";
 import type { WorkoutsService } from "./workouts.service";
@@ -38,8 +38,8 @@ export function createWorkoutsRoutes(
   requireRole: RequireRoleFn
 ): FastifyPluginAsyncZod {
   const controller = new WorkoutsController(workoutsService);
-  const requireUser = requireRole("USER");
-  const requireAdmin = requireRole("ADMIN");
+  const requireUser = requireRole(Role.USER);
+  const requireAdmin = requireRole(Role.ADMIN);
 
   return async (app) => {
     app.addHook("preHandler", authenticate);
@@ -304,7 +304,7 @@ export function createAdminExercisesRoutes(
   authenticate: AuthHook,
   requireRole: RequireRoleFn
 ): FastifyPluginAsyncZod {
-  const requireAdmin = requireRole("ADMIN");
+  const requireAdmin = requireRole(Role.ADMIN);
 
   return async (app) => {
     app.addHook("preHandler", authenticate);

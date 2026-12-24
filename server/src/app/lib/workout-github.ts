@@ -1,4 +1,5 @@
 import { WorkoutEnvironment, WorkoutMeasureType, WorkoutSplit } from "../generated/prisma/client";
+import { WorkoutAnimationKey } from "./nutrition";
 
 export interface GithubExerciseEntry {
   slug: string;
@@ -67,19 +68,19 @@ function mapEnvironment(equipmentList?: string[]): WorkoutEnvironment {
   return isHomeOnly ? WorkoutEnvironment.HOME : WorkoutEnvironment.GYM;
 }
 
-function mapAnimationKey(slug: string, split: WorkoutSplit): string {
+function mapAnimationKey(slug: string, split: WorkoutSplit): WorkoutAnimationKey {
   const s = slug.toLowerCase();
-  if (s.includes("push-up") || s.includes("pushup")) return "pushup";
+  if (s.includes("push-up") || s.includes("pushup")) return WorkoutAnimationKey.PUSHUP;
   if (s.includes("plank") || s.includes("dead-bug") || s.includes("sit-up") || s.includes("crunch")) {
-    return "plank";
+    return WorkoutAnimationKey.PLANK;
   }
-  if (s.includes("squat") || s.includes("calf") || s.includes("glute")) return "squat";
-  if (s.includes("lunge")) return "lunge";
-  if (s.includes("curl")) return "curl";
-  if (s.includes("row") || s.includes("pull") || s.includes("chin")) return "pull";
-  if (s.includes("press") || s.includes("fly")) return "press";
-  if (split === WorkoutSplit.CARDIO_HIIT) return "cardio";
-  return "full_body";
+  if (s.includes("squat") || s.includes("calf") || s.includes("glute")) return WorkoutAnimationKey.SQUAT;
+  if (s.includes("lunge")) return WorkoutAnimationKey.LUNGE;
+  if (s.includes("curl")) return WorkoutAnimationKey.CURL;
+  if (s.includes("row") || s.includes("pull") || s.includes("chin")) return WorkoutAnimationKey.PULL;
+  if (s.includes("press") || s.includes("fly")) return WorkoutAnimationKey.PRESS;
+  if (split === WorkoutSplit.CARDIO_HIIT) return WorkoutAnimationKey.CARDIO;
+  return WorkoutAnimationKey.FULL_BODY;
 }
 
 function isTimedHold(slug: string): boolean {

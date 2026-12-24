@@ -54,8 +54,8 @@ import {
   useLazyGetFoodsQuery,
   useUpdateMealMutation,
 } from "@/store/api/mealsApi";
-import type { CookingStyle, MealPeriod } from "@/types/enum";
-import type { FoodItemDTO, FoodRequestStatus } from "@/types/food";
+import { CookingStyle, FoodRequestStatus, type MealPeriod } from "@/types/enum";
+import type { FoodItemDTO } from "@/types/food";
 import type { MealLogDTO } from "@/types/meal";
 
 export interface MealModalPrefill {
@@ -79,17 +79,17 @@ interface MealEntryModalProps {
 }
 
 const COOKING_STYLES: CookingStyle[] = [
-  "LIGHT_JHOL",
-  "STANDARD",
-  "RICH_BHUNA",
+  CookingStyle.LIGHT_JHOL,
+  CookingStyle.STANDARD,
+  CookingStyle.RICH_BHUNA,
 ];
 
 const REQUEST_STATUS_STYLE: Record<FoodRequestStatus, string> = {
-  PENDING:
+  [FoodRequestStatus.PENDING]:
     "border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-300",
-  APPROVED:
+  [FoodRequestStatus.APPROVED]:
     "border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-  REJECTED:
+  [FoodRequestStatus.REJECTED]:
     "border-rose-500/30 bg-rose-500/15 text-rose-700 dark:text-rose-300",
 };
 
@@ -145,7 +145,7 @@ function MealEntryModalForm({
     editingMeal?.cookingStyle ??
       prefill?.cookingStyle ??
       initialMatchedFood?.defaultCookingStyle ??
-      "STANDARD"
+      CookingStyle.STANDARD
   );
   const [notes, setNotes] = useState(editingMeal?.notes ?? "");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);

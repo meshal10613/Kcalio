@@ -20,20 +20,21 @@ import {
   NotFoundError,
 } from "../../lib/errors";
 import {
+  ActivityLevel,
   calculateAge,
   calculateBmi,
   calculateBmr,
   calculatePersonalizedRecommendations,
   DEFAULT_TIMEZONE,
+  DietaryPreference,
+  FitnessGoal,
+  FoodRequestStatus,
   getTodayDateKey,
   parseCalendarDate,
+  Role,
   toDateKey,
-  type ActivityLevel,
-  type DietaryPreference,
-  type FitnessGoal,
+  UserStatus,
   type Gender,
-  type Role,
-  type UserStatus,
 } from "../../lib/nutrition";
 import { parseExpiryToSeconds } from "../../lib/tokens";
 import type { PrismaClient } from "../../generated/prisma/client";
@@ -175,7 +176,7 @@ export class UsersService {
       throw new NotFoundError(USERS_MESSAGES.USER_NOT_FOUND);
     }
 
-    const isAdmin = existing.role === "ADMIN";
+    const isAdmin = existing.role === Role.ADMIN;
     let nextAvatar: string | null | undefined = isAdmin ? null : input.avatar;
     let nextUsername: string | null | undefined = isAdmin ? "Kcalio" : input.username;
     const nextIsProfilePublic: boolean | undefined = isAdmin
@@ -268,15 +269,15 @@ export class UsersService {
                   fitnessGoal:
                     input.fitnessGoal ??
                     (existing.fitnessGoal as FitnessGoal | undefined) ??
-                    "MAINTAIN_WEIGHT",
+                    FitnessGoal.MAINTAIN_WEIGHT,
                   activityLevel:
                     input.activityLevel ??
                     (existing.activityLevel as ActivityLevel | undefined) ??
-                    "MODERATE",
+                    ActivityLevel.MODERATE,
                   dietaryPreference:
                     input.dietaryPreference ??
                     (existing.dietaryPreference as DietaryPreference | undefined) ??
-                    "BALANCED",
+                    DietaryPreference.BALANCED,
                   targetWeightKg:
                     input.targetWeight !== undefined
                       ? input.targetWeight
@@ -706,9 +707,9 @@ export class UsersService {
 
     if (
       !user ||
-      user.role === "ADMIN" ||
+      user.role === Role.ADMIN ||
       !user.isProfilePublic ||
-      user.status !== "ACTIVE" ||
+      user.status !== UserStatus.ACTIVE ||
       !user.username
     ) {
       throw new NotFoundError("Public profile not found.");
@@ -805,9 +806,9 @@ export class UsersService {
     const statusMap = new Map(
       userCounts.map((r) => [r.status, r._count._all])
     );
-    const activeUsers = statusMap.get("ACTIVE") ?? 0;
-    const pendingUsers = statusMap.get("PENDING") ?? 0;
-    const blockedUsers = statusMap.get("BLOCKED") ?? 0;
+    const activeUsers = statusMap.get(UserStatus.ACTIVE) ?? 0;
+    const pendingUsers = statusMap.get(UserStatus.PENDING) ?? 0;
+    const blockedUsers = statusMap.get(UserStatus.BLOCKED) ?? 0;
 
     const reqMap = new Map(
       requestCounts.map((r) => [r.status, r._count._all])
@@ -853,20 +854,20 @@ export class UsersService {
         pendingUsers,
         blockedUsers,
         totalGlobalFoods,
-        pendingFoodRequests: reqMap.get("PENDING") ?? 0,
+        pendingFoodRequests: reqMap.get(FoodRequestStatus.PENDING) ?? 0,
         totalExercises,
         totalMealsLoggedToday: mealByDay.get(todayKey) ?? 0,
         totalWorkoutsCompletedToday: workoutByDay.get(todayKey) ?? 0,
       },
       usersByStatus: [
-        { status: "ACTIVE", count: activeUsers },
-        { status: "PENDING", count: pendingUsers },
-        { status: "BLOCKED", count: blockedUsers },
+        { status: UserStatus.ACTIVE, count: activeUsers },
+        { status: UserStatus.PENDING, count: pendingUsers },
+        { status: UserStatus.BLOCKED, count: blockedUsers },
       ],
       requestsByStatus: [
-        { status: "PENDING", count: reqMap.get("PENDING") ?? 0 },
-        { status: "APPROVED", count: reqMap.get("APPROVED") ?? 0 },
-        { status: "REJECTED", count: reqMap.get("REJECTED") ?? 0 },
+        { status: FoodRequestStatus.PENDING, count: reqMap.get(FoodRequestStatus.PENDING) ?? 0 },
+        { status: FoodRequestStatus.APPROVED, count: reqMap.get(FoodRequestStatus.APPROVED) ?? 0 },
+        { status: FoodRequestStatus.REJECTED, count: reqMap.get(FoodRequestStatus.REJECTED) ?? 0 },
       ],
       dailyActivity,
       topFoodCategories: categoryRows.map((c) => ({

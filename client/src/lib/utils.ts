@@ -1,10 +1,12 @@
 export { cn } from "cn";
-import type {
+import {
   CookingStyle,
   Gender,
-  MealSlotKey,
+  MealPeriod,
   WorkoutAnimationKey,
+  WorkoutMeasureType,
   WorkoutSplit,
+  type MealSlotKey,
 } from "@/types/enum";
 import type { MealSlotDefinition } from "@/types/meal";
 
@@ -18,7 +20,7 @@ export const COOKING_STYLE_META: Record<
     badgeClass: string;
   }
 > = {
-  LIGHT_JHOL: {
+  [CookingStyle.LIGHT_JHOL]: {
     label: "Light Jhol",
     shortLabel: "Light Jhol (-12%)",
     multiplier: 0.88,
@@ -26,7 +28,7 @@ export const COOKING_STYLE_META: Record<
     badgeClass:
       "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
   },
-  STANDARD: {
+  [CookingStyle.STANDARD]: {
     label: "Standard Home-Cooked",
     shortLabel: "Standard (1.0x)",
     multiplier: 1.0,
@@ -34,7 +36,7 @@ export const COOKING_STYLE_META: Record<
     badgeClass:
       "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30",
   },
-  RICH_BHUNA: {
+  [CookingStyle.RICH_BHUNA]: {
     label: "Rich Bhuna / Fatty Fish",
     shortLabel: "Rich Bhuna (+22%)",
     multiplier: 1.22,
@@ -49,7 +51,7 @@ export function getCurrentSlotKey(
   timeZone?: string | null,
   now: Date = new Date()
 ): MealSlotKey {
-  if (slots.length === 0) return "LUNCH";
+  if (slots.length === 0) return MealPeriod.LUNCH;
   const tz =
     timeZone ||
     (typeof Intl !== "undefined"
@@ -327,7 +329,7 @@ export function calculateBmr(options: {
     return null;
   }
   const base = 10 * weightKg + 6.25 * heightCm - 5 * age;
-  return Math.round(gender === "MAN" ? base + 5 : base - 161);
+  return Math.round(gender === Gender.MAN ? base + 5 : base - 161);
 }
 
 export const WORKOUT_SPLIT_META: Record<
@@ -413,33 +415,21 @@ export const WORKOUT_SPLIT_META: Record<
   },
 };
 
-export const WORKOUT_SPLIT_ORDER: WorkoutSplit[] = [
-  "CHEST_DAY",
-  "BACK_DAY",
-  "LEG_DAY",
-  "SHOULDER_DAY",
-  "ARM_DAY",
-  "CORE_ABS",
-  "FULL_BODY",
-  "CARDIO_HIIT",
-  "PUSH",
-  "PULL",
-  "CUSTOM",
-];
+export const WORKOUT_SPLIT_ORDER: WorkoutSplit[] = Object.values(WorkoutSplit);
 
 export const WORKOUT_ANIMATION_OPTIONS: Array<{
   key: WorkoutAnimationKey;
   label: string;
 }> = [
-  { key: "pushup", label: "Push-Up Motion" },
-  { key: "press", label: "Incline / Overhead Press" },
-  { key: "squat", label: "Squat Drive" },
-  { key: "lunge", label: "Alternating Lunge" },
-  { key: "pull", label: "Row / Pull Motion" },
-  { key: "curl", label: "Arm Curl" },
-  { key: "plank", label: "Core Plank Hold" },
-  { key: "cardio", label: "Jumping Jack / HIIT" },
-  { key: "full_body", label: "Full-Body Burpee Flow" },
+  { key: WorkoutAnimationKey.PUSHUP, label: "Push-Up Motion" },
+  { key: WorkoutAnimationKey.PRESS, label: "Incline / Overhead Press" },
+  { key: WorkoutAnimationKey.SQUAT, label: "Squat Drive" },
+  { key: WorkoutAnimationKey.LUNGE, label: "Alternating Lunge" },
+  { key: WorkoutAnimationKey.PULL, label: "Row / Pull Motion" },
+  { key: WorkoutAnimationKey.CURL, label: "Arm Curl" },
+  { key: WorkoutAnimationKey.PLANK, label: "Core Plank Hold" },
+  { key: WorkoutAnimationKey.CARDIO, label: "Jumping Jack / HIIT" },
+  { key: WorkoutAnimationKey.FULL_BODY, label: "Full-Body Burpee Flow" },
 ];
 
 export function calculateWorkoutCalories(
@@ -447,14 +437,14 @@ export function calculateWorkoutCalories(
   reps: number,
   kcalPerSet: number,
   options?: {
-    measureType?: "REPS" | "SECONDS";
+    measureType?: WorkoutMeasureType;
     durationSeconds?: number | null;
     bodyWeightKg?: number | null;
     met?: number | null;
   }
 ): number {
   const safeSets = Math.max(0, Number(sets) || 0);
-  if (options?.measureType === "SECONDS") {
+  if (options?.measureType === WorkoutMeasureType.SECONDS) {
     const durationSec = Math.max(1, Number(options.durationSeconds ?? reps) || 30);
     const totalHours = (safeSets * durationSec) / 3600;
     const weightKg =

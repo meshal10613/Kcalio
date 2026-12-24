@@ -64,7 +64,7 @@ import {
   useGetBodyMetricsQuery,
   useUpsertBodyMetricMutation,
 } from "@/store/api/metricsApi";
-import type { MetricRange } from "@/types/enum";
+import { MetricRange, Role } from "@/types/enum";
 import type { BodyMetricLog } from "@/types/metrics";
 
 const emptySubscribe = () => () => {};
@@ -81,15 +81,15 @@ const BodyMetricsChart = dynamic(
 );
 
 const RANGE_OPTIONS: Array<{ value: MetricRange; label: string }> = [
-  { value: "7d", label: "Last 7 Days" },
-  { value: "30d", label: "Last 30 Days" },
-  { value: "90d", label: "Last 90 Days" },
-  { value: "all", label: "All Time" },
+  { value: MetricRange.D7, label: "Last 7 Days" },
+  { value: MetricRange.D30, label: "Last 30 Days" },
+  { value: MetricRange.D90, label: "Last 90 Days" },
+  { value: MetricRange.ALL, label: "All Time" },
 ];
 
 export function BodyMetricsView() {
   const user = useAppSelector((state) => state.user.user);
-  if (user?.role === "ADMIN") {
+  if (user?.role === Role.ADMIN) {
     return (
       <Card className="rounded-3xl border-border/70 bg-card shadow-xs">
         <CardHeader>
@@ -114,7 +114,7 @@ function BodyMetricsContent() {
   );
   const todayKey = getTodayDateKey(user?.timezone);
 
-  const [range, setRange] = useState<MetricRange>("30d");
+  const [range, setRange] = useState<MetricRange>(MetricRange.D30);
   const [dateDraft, setDateDraft] = useState<string | null>(null);
   const [weightDraft, setWeightDraft] = useState<string | null>(null);
   const [heightDraft, setHeightDraft] = useState<string | null>(null);

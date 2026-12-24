@@ -8,7 +8,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { TRANSLATIONS, type AppLanguage } from "@/i18n/translations";
+import { TRANSLATIONS } from "@/i18n/translations";
+import { AppLanguage } from "@/types/enum";
 
 interface I18nContextValue {
   language: AppLanguage;
@@ -17,18 +18,18 @@ interface I18nContextValue {
 }
 
 const I18nContext = createContext<I18nContextValue>({
-  language: "en",
+  language: AppLanguage.EN,
   setLanguage: () => {},
-  t: (key, fallback) => fallback ?? TRANSLATIONS.en[key] ?? key,
+  t: (key, fallback) => fallback ?? TRANSLATIONS[AppLanguage.EN][key] ?? key,
 });
 
 const STORAGE_KEY = "kcalio-lang";
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState<AppLanguage>(() => {
-    if (typeof window === "undefined") return "en";
+    if (typeof window === "undefined") return AppLanguage.EN;
     const stored = window.localStorage.getItem(STORAGE_KEY);
-    return stored === "bn" ? "bn" : "en";
+    return stored === AppLanguage.BN ? AppLanguage.BN : AppLanguage.EN;
   });
 
   useEffect(() => {

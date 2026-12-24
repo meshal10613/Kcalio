@@ -1,20 +1,25 @@
 import { z } from "zod";
 import { ALL_AVATAR_IDS } from "../../lib/avatars";
 import {
-  ACTIVITY_LEVEL_VALUES,
-  DIETARY_PREFERENCE_VALUES,
-  FITNESS_GOAL_VALUES,
+  ActivityLevel,
+  AppLanguage,
+  DietaryPreference,
+  FitnessGoal,
+  Gender,
+  Role,
+  ThemePreference,
+  UserStatus,
 } from "../../lib/nutrition";
 
-export const roleSchema = z.enum(["USER", "ADMIN"]);
-export const userStatusSchema = z.enum(["PENDING", "ACTIVE", "BLOCKED"]);
-export const genderSchema = z.enum(["MAN", "WOMAN"]);
+export const roleSchema = z.nativeEnum(Role);
+export const userStatusSchema = z.nativeEnum(UserStatus);
+export const genderSchema = z.nativeEnum(Gender);
 export const avatarIdSchema = z.enum(ALL_AVATAR_IDS);
-export const fitnessGoalSchema = z.enum(FITNESS_GOAL_VALUES);
-export const activityLevelSchema = z.enum(ACTIVITY_LEVEL_VALUES);
-export const dietaryPreferenceSchema = z.enum(DIETARY_PREFERENCE_VALUES);
-export const languageSchema = z.enum(["en", "bn"]);
-export const themePreferenceSchema = z.enum(["light", "dark", "system"]);
+export const fitnessGoalSchema = z.nativeEnum(FitnessGoal);
+export const activityLevelSchema = z.nativeEnum(ActivityLevel);
+export const dietaryPreferenceSchema = z.nativeEnum(DietaryPreference);
+export const languageSchema = z.nativeEnum(AppLanguage);
+export const themePreferenceSchema = z.nativeEnum(ThemePreference);
 
 export const personalizedRecommendationsSchema = z.object({
   recommendedCalories: z.number().int(),

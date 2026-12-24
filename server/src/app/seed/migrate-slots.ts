@@ -1,5 +1,9 @@
 import type { PrismaClient } from "../generated/prisma/client";
-import { LEGACY_MEAL_PERIOD_MAP, type MealSlotKey } from "../lib/nutrition";
+import {
+  LEGACY_MEAL_PERIOD_MAP,
+  MealPeriod,
+  type MealSlotKey,
+} from "../lib/nutrition";
 
 export interface LegacyMealPeriodRow {
   id: string;
@@ -8,7 +12,7 @@ export interface LegacyMealPeriodRow {
 }
 
 export function mapLegacyMealPeriod(oldPeriod: string): MealSlotKey {
-  return LEGACY_MEAL_PERIOD_MAP[oldPeriod] ?? "LUNCH";
+  return LEGACY_MEAL_PERIOD_MAP[oldPeriod] ?? MealPeriod.LUNCH;
 }
 
 /**

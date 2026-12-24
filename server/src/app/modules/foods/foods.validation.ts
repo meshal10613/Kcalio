@@ -1,8 +1,9 @@
 import { z } from "zod";
-import { FOOD_LIMITS, FOOD_REQUEST_STATUS_VALUES } from "./foods.constant";
+import { CookingStyle, FoodRequestStatus } from "../../lib/nutrition";
+import { FOOD_LIMITS } from "./foods.constant";
 
-export const cookingStyleSchema = z.enum(["LIGHT_JHOL", "STANDARD", "RICH_BHUNA"]);
-export const foodRequestStatusSchema = z.enum(FOOD_REQUEST_STATUS_VALUES);
+export const cookingStyleSchema = z.nativeEnum(CookingStyle);
+export const foodRequestStatusSchema = z.nativeEnum(FoodRequestStatus);
 
 export const foodItemDtoSchema = z.object({
   id: z.string(),
@@ -78,7 +79,7 @@ export const createFoodItemBodySchema = z.object({
   proteinPer100g: z.coerce.number().min(0).max(FOOD_LIMITS.MACRO_MAX).default(0),
   carbsPer100g: z.coerce.number().min(0).max(FOOD_LIMITS.MACRO_MAX).default(0),
   fatPer100g: z.coerce.number().min(0).max(FOOD_LIMITS.MACRO_MAX).default(0),
-  defaultCookingStyle: cookingStyleSchema.default("STANDARD"),
+  defaultCookingStyle: cookingStyleSchema.default(CookingStyle.STANDARD),
 });
 
 export const updateFoodItemBodySchema = z.object({

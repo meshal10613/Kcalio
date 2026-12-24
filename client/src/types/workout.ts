@@ -1,7 +1,11 @@
-import type { WorkoutAnimationKey, WorkoutSplit } from "@/types/enum";
+import {
+  WorkoutEnvironment,
+  WorkoutMeasureType,
+  type WorkoutAnimationKey,
+  type WorkoutSplit,
+} from "@/types/enum";
 
-export type WorkoutMeasureType = "REPS" | "SECONDS";
-export type WorkoutEnvironment = "HOME" | "GYM";
+export { WorkoutEnvironment, WorkoutMeasureType };
 
 export interface CatalogExercise {
   id: string;

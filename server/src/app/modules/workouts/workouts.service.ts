@@ -7,13 +7,14 @@ import { NotFoundError } from "../../lib/errors";
 import { fetchWorkoutCatalogFromGithub } from "../../lib/workout-github";
 import {
   DEFAULT_TIMEZONE,
+  WorkoutEnvironment,
+  WorkoutMeasureType,
+  WorkoutSplit,
   calculateWorkoutCalories,
   dayRangeFromKey,
   getTodayDateKey,
   parseCalendarDate,
   toDateKey,
-  type WorkoutMeasureType,
-  type WorkoutSplit,
 } from "../../lib/nutrition";
 import type { PrismaClient } from "../../generated/prisma/client";
 import { awardEligibleBadges } from "../streaks/streaks.service";
@@ -64,12 +65,14 @@ function toCatalogExerciseDTO(row: {
     id: row.id,
     slug: row.slug,
     name: row.name,
-    environment: (row.environment as "HOME" | "GYM") ?? "HOME",
+    environment:
+      (row.environment as WorkoutEnvironment) ?? WorkoutEnvironment.HOME,
     split: row.split as WorkoutSplit,
     muscles: row.muscles,
     equipment: row.equipment,
     level: row.level,
-    measureType: (row.measureType as WorkoutMeasureType) ?? "REPS",
+    measureType:
+      (row.measureType as WorkoutMeasureType) ?? WorkoutMeasureType.REPS,
     defaultSets: row.defaultSets,
     defaultReps: row.defaultReps,
     defaultDurationSeconds: row.defaultDurationSeconds,
@@ -106,13 +109,15 @@ function toExerciseDTO(row: {
     id: row.id,
     userId: row.userId,
     name: row.name,
-    environment: (row.environment as "HOME" | "GYM") ?? "HOME",
+    environment:
+      (row.environment as WorkoutEnvironment) ?? WorkoutEnvironment.HOME,
     split: row.split as WorkoutSplit,
     customSplitName: row.customSplitName,
     targetMuscle: row.targetMuscle,
     defaultSets: row.defaultSets,
     defaultReps: row.defaultReps,
-    measureType: (row.measureType as WorkoutMeasureType) ?? "REPS",
+    measureType:
+      (row.measureType as WorkoutMeasureType) ?? WorkoutMeasureType.REPS,
     defaultDurationSeconds: row.defaultDurationSeconds ?? null,
     kcalPerSet: row.kcalPerSet,
     animationKey: row.animationKey,
@@ -169,14 +174,16 @@ function toWorkoutLogDTO(row: {
     userId: row.userId,
     exerciseId: row.exerciseId ?? null,
     date: toDateKey(row.date),
-    environment: (row.environment as "HOME" | "GYM") ?? "HOME",
+    environment:
+      (row.environment as WorkoutEnvironment) ?? WorkoutEnvironment.HOME,
     split: row.split as WorkoutSplit,
     customSplitName: row.customSplitName,
     exerciseName: row.exerciseName,
     targetMuscle: row.targetMuscle,
     sets: row.sets,
     reps: row.reps,
-    measureType: (row.measureType as WorkoutMeasureType) ?? "REPS",
+    measureType:
+      (row.measureType as WorkoutMeasureType) ?? WorkoutMeasureType.REPS,
     durationSeconds: row.durationSeconds ?? null,
     kcalPerSet: row.kcalPerSet,
     caloriesBurned: row.caloriesBurned,
@@ -350,7 +357,8 @@ export class WorkoutsService {
               targetMuscle: ex.targetMuscle,
               defaultSets: ex.defaultSets,
               defaultReps: ex.defaultReps,
-              measureType: "measureType" in ex ? ex.measureType : "REPS",
+              measureType:
+                "measureType" in ex ? ex.measureType : WorkoutMeasureType.REPS,
               defaultDurationSeconds:
                 "defaultDurationSeconds" in ex ? ex.defaultDurationSeconds : null,
               kcalPerSet: ex.kcalPerSet,
@@ -390,7 +398,7 @@ export class WorkoutsService {
         },
       },
       update: {
-        environment: body.environment ?? "HOME",
+        environment: body.environment ?? WorkoutEnvironment.HOME,
         split: body.split,
         customSplitName: customSplit,
         targetMuscle: body.targetMuscle,
@@ -404,7 +412,7 @@ export class WorkoutsService {
       create: {
         userId,
         name: body.name,
-        environment: body.environment ?? "HOME",
+        environment: body.environment ?? WorkoutEnvironment.HOME,
         split: body.split,
         customSplitName: customSplit,
         targetMuscle: body.targetMuscle,
@@ -508,9 +516,9 @@ export class WorkoutsService {
     const resolvedMuscle = catalogExercise?.muscles ?? body.targetMuscle;
     const resolvedSplit = (catalogExercise?.split ?? body.split) as WorkoutSplit;
     const resolvedEnvironment =
-      (catalogExercise?.environment as "HOME" | "GYM") ??
+      (catalogExercise?.environment as WorkoutEnvironment) ??
       body.environment ??
-      "HOME";
+      WorkoutEnvironment.HOME;
     const resolvedAnimationKey =
       catalogExercise?.animationKey ?? body.animationKey;
     const resolvedVideoPath =
@@ -520,9 +528,9 @@ export class WorkoutsService {
 
     const measureType = (body.measureType ??
       catalogExercise?.measureType ??
-      "REPS") as WorkoutMeasureType;
+      WorkoutMeasureType.REPS) as WorkoutMeasureType;
     const durationSeconds =
-      measureType === "SECONDS"
+      measureType === WorkoutMeasureType.SECONDS
         ? (body.durationSeconds ??
           catalogExercise?.defaultDurationSeconds ??
           body.reps ??
@@ -602,9 +610,9 @@ export class WorkoutsService {
     const customLabel = body.customSplitName?.trim().toLowerCase();
 
     const matching = exercises.filter((ex) => {
-      if (body.split === "CUSTOM" && customLabel) {
+      if (body.split === WorkoutSplit.CUSTOM && customLabel) {
         return (
-          ex.split === "CUSTOM" &&
+          ex.split === WorkoutSplit.CUSTOM &&
           (ex.customSplitName ?? "").toLowerCase() === customLabel
         );
       }
@@ -645,16 +653,17 @@ export class WorkoutsService {
         );
 
         const rowsToInsert = toAdd.map((ex) => {
-          const measureType = (ex.measureType ?? "REPS") as WorkoutMeasureType;
+          const measureType = (ex.measureType ??
+            WorkoutMeasureType.REPS) as WorkoutMeasureType;
           const durationSeconds =
-            measureType === "SECONDS"
+            measureType === WorkoutMeasureType.SECONDS
               ? (ex.defaultDurationSeconds ?? ex.defaultReps ?? 30)
               : (ex.defaultDurationSeconds ?? null);
 
           return {
             userId,
             date: dateUtc,
-            environment: ex.environment ?? "HOME",
+            environment: ex.environment ?? WorkoutEnvironment.HOME,
             split: ex.split,
             customSplitName: ex.customSplitName,
             exerciseName: ex.name,
@@ -746,7 +755,7 @@ export class WorkoutsService {
     const nextReps = updates.reps ?? existing.reps;
     const nextMeasureType = (updates.measureType ??
       existing.measureType ??
-      "REPS") as WorkoutMeasureType;
+      WorkoutMeasureType.REPS) as WorkoutMeasureType;
     const nextDurationSeconds =
       updates.durationSeconds !== undefined
         ? updates.durationSeconds

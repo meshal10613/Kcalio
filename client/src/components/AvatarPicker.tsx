@@ -5,7 +5,7 @@ import { Check, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { getAvatarsForGender } from "@/lib/avatars";
 import { cn } from "@/lib/utils";
-import type { Gender } from "@/types/enum";
+import { Gender } from "@/types/enum";
 
 interface AvatarPickerProps {
   gender: Gender | "" | null | undefined;
@@ -21,7 +21,7 @@ export function AvatarPicker({
   className,
 }: AvatarPickerProps) {
   const resolvedGender: Gender | null =
-    gender === "MAN" || gender === "WOMAN" ? gender : null;
+    gender === Gender.MAN || gender === Gender.WOMAN ? gender : null;
   const options = getAvatarsForGender(resolvedGender);
 
   if (!resolvedGender) {
@@ -53,12 +53,12 @@ export function AvatarPicker({
           </p>
           <p className="text-xs text-muted-foreground">
             Showing {options.length}{" "}
-            {resolvedGender === "WOMAN" ? "women" : "men"} portraits (ages
+            {resolvedGender === Gender.WOMAN ? "women" : "men"} portraits (ages
             15–40 · 1:1 square · preset library only)
           </p>
         </div>
         <Badge variant="outline" className="text-[11px] font-medium">
-          {resolvedGender === "WOMAN" ? "Women Collection" : "Men Collection"}
+          {resolvedGender === Gender.WOMAN ? "Women Collection" : "Men Collection"}
         </Badge>
       </div>
 

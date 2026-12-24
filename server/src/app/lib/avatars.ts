@@ -1,4 +1,4 @@
-import type { Gender } from "./nutrition";
+import { Gender } from "./nutrition";
 
 export const MAN_AVATAR_IDS = [
   "man-01",
@@ -41,8 +41,8 @@ const MAN_AVATAR_SET = new Set<string>(MAN_AVATAR_IDS);
 const WOMAN_AVATAR_SET = new Set<string>(WOMAN_AVATAR_IDS);
 
 export function getAvatarGender(avatarId: string): Gender | null {
-  if (MAN_AVATAR_SET.has(avatarId)) return "MAN";
-  if (WOMAN_AVATAR_SET.has(avatarId)) return "WOMAN";
+  if (MAN_AVATAR_SET.has(avatarId)) return Gender.MAN;
+  if (WOMAN_AVATAR_SET.has(avatarId)) return Gender.WOMAN;
   return null;
 }
 
@@ -56,5 +56,5 @@ export function isAvatarValidForGender(
 }
 
 export function getDefaultAvatarForGender(gender: Gender): AvatarId {
-  return gender === "WOMAN" ? "woman-01" : "man-01";
+  return gender === Gender.WOMAN ? "woman-01" : "man-01";
 }

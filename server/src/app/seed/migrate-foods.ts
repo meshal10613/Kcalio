@@ -1,10 +1,10 @@
 import type { PrismaClient } from "../generated/prisma/client";
-import type { CookingStyle } from "../lib/nutrition";
+import { FoodRequestStatus, Role, type CookingStyle } from "../lib/nutrition";
 
 export interface LegacyFoodRow {
   id: string;
   userId: string;
-  userRole: "ADMIN" | "USER";
+  userRole: Role;
   name: string;
   category: string;
   kcalPer100g: number;
@@ -32,8 +32,8 @@ export async function migrateLegacyFoods(
   let requestsCreated = 0;
   let mealsLinked = 0;
 
-  const adminFoods = legacyRows.filter((r) => r.userRole === "ADMIN");
-  const userFoods = legacyRows.filter((r) => r.userRole !== "ADMIN");
+  const adminFoods = legacyRows.filter((r) => r.userRole === Role.ADMIN);
+  const userFoods = legacyRows.filter((r) => r.userRole !== Role.ADMIN);
 
   for (const row of adminFoods) {
     const normalizedName = row.name.trim().toLowerCase();
@@ -73,7 +73,7 @@ export async function migrateLegacyFoods(
       where: {
         requesterId: row.userId,
         normalizedName,
-        status: "PENDING",
+        status: FoodRequestStatus.PENDING,
       },
       select: { id: true },
     });
@@ -90,7 +90,7 @@ export async function migrateLegacyFoods(
         suggestedCarbsPer100g: row.carbsPer100g,
         suggestedFatPer100g: row.fatPer100g,
         suggestedCookingStyle: row.defaultCookingStyle,
-        status: "PENDING",
+        status: FoodRequestStatus.PENDING,
       },
     });
     requestsCreated += 1;

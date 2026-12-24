@@ -14,6 +14,7 @@ import { env } from "./app/config/env";
 import type { PrismaClient } from "./app/generated/prisma/client";
 import type { CacheService } from "./app/lib/cache";
 import { AppError, ServiceUnavailableError } from "./app/lib/errors";
+import { Role } from "./app/lib/nutrition";
 import { verifyAccessToken } from "./app/lib/tokens";
 import { MAX_IMAGE_BYTES } from "./app/lib/images";
 import {
@@ -253,7 +254,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
     const rawToken = extractAccessToken(request);
     if (rawToken) {
       const payload = await verifyAccessToken(rawToken);
-      if (payload?.role === "ADMIN") {
+      if (payload?.role === Role.ADMIN) {
         return;
       }
     }

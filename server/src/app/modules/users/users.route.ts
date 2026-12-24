@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import type { Role } from "../../lib/nutrition";
+import { Role } from "../../lib/nutrition";
 import {
   errorResponseSchema,
   messageResponseSchema,
@@ -30,7 +30,7 @@ export function createUsersRoutes(
   ) => (request: FastifyRequest, reply: FastifyReply) => Promise<void>
 ): FastifyPluginAsyncZod {
   const controller = new UsersController(usersService);
-  const requireAdmin = requireRole("ADMIN");
+  const requireAdmin = requireRole(Role.ADMIN);
 
   return async (app) => {
     app.get(

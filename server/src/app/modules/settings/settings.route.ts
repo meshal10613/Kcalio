@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import type { Role } from "../../lib/nutrition";
+import { Role } from "../../lib/nutrition";
 import { errorResponseSchema } from "../auth/auth.validation";
 import type { SettingsService } from "./settings.service";
 import {
@@ -39,7 +39,7 @@ export function createAdminSettingsRoutes(
     ...allowedRoles: Role[]
   ) => (request: FastifyRequest, reply: FastifyReply) => Promise<void>
 ): FastifyPluginAsyncZod {
-  const requireAdmin = requireRole("ADMIN");
+  const requireAdmin = requireRole(Role.ADMIN);
 
   return async (app) => {
     app.get(

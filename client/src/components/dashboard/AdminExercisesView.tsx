@@ -21,10 +21,12 @@ import {
   useGetCatalogExercisesQuery,
   useSyncGithubExercisesMutation,
 } from "@/store/api/workoutsApi";
-import type { WorkoutEnvironment } from "@/types/workout";
+import { WorkoutEnvironment } from "@/types/enum";
 
 export function AdminExercisesView() {
-  const [envFilter, setEnvFilter] = useState<WorkoutEnvironment>("HOME");
+  const [envFilter, setEnvFilter] = useState<WorkoutEnvironment>(
+    WorkoutEnvironment.HOME
+  );
   const [search, setSearch] = useState("");
 
   const { data, isLoading, isError, refetch } = useGetCatalogExercisesQuery({
@@ -93,8 +95,8 @@ export function AdminExercisesView() {
               onValueChange={(v) => setEnvFilter(v as WorkoutEnvironment)}
             >
               <TabsList>
-                <TabsTrigger value="HOME">Home</TabsTrigger>
-                <TabsTrigger value="GYM">Gym</TabsTrigger>
+                <TabsTrigger value={WorkoutEnvironment.HOME}>Home</TabsTrigger>
+                <TabsTrigger value={WorkoutEnvironment.GYM}>Gym</TabsTrigger>
               </TabsList>
             </Tabs>
             <Input

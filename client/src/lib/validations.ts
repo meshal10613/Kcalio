@@ -1,6 +1,21 @@
 import { z } from "zod";
 import { isValidPhoneNumber } from "react-phone-number-input";
 import { ALL_AVATAR_IDS } from "@/lib/avatars";
+import {
+  ActivityLevel,
+  AppLanguage,
+  CookingStyle,
+  DietaryPreference,
+  FitnessGoal,
+  Gender,
+  MealPeriod,
+  MetricRange,
+  Role,
+  ThemePreference,
+  UserStatus,
+  WorkoutAnimationKey,
+  WorkoutSplit,
+} from "@/types/enum";
 
 function isValidCalendarDate(dateString: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateString.trim());
@@ -29,50 +44,15 @@ function isValidBirthDate(dateString: string): boolean {
   return parsed >= minDate && parsed <= todayUtcEnd;
 }
 
-export const RoleSchema = z.enum(["USER", "ADMIN"]);
-export const UserStatusSchema = z.enum(["PENDING", "ACTIVE", "BLOCKED"]);
-export const GenderSchema = z.enum(["MAN", "WOMAN"]);
+export const RoleSchema = z.nativeEnum(Role);
+export const UserStatusSchema = z.nativeEnum(UserStatus);
+export const GenderSchema = z.nativeEnum(Gender);
 export const AvatarIdSchema = z.enum(ALL_AVATAR_IDS);
-export const MealPeriodSchema = z.enum([
-  "MIDNIGHT_SNACK",
-  "PRE_DAWN",
-  "BREAKFAST",
-  "MORNING_SNACK",
-  "LUNCH",
-  "AFTERNOON_SNACK",
-  "DINNER",
-  "SUPPER",
-]);
-export const CookingStyleSchema = z.enum([
-  "LIGHT_JHOL",
-  "STANDARD",
-  "RICH_BHUNA",
-]);
-export const WorkoutSplitSchema = z.enum([
-  "CHEST_DAY",
-  "BACK_DAY",
-  "LEG_DAY",
-  "SHOULDER_DAY",
-  "ARM_DAY",
-  "CORE_ABS",
-  "FULL_BODY",
-  "CARDIO_HIIT",
-  "PUSH",
-  "PULL",
-  "CUSTOM",
-]);
-export const WorkoutAnimationKeySchema = z.enum([
-  "pushup",
-  "press",
-  "squat",
-  "lunge",
-  "pull",
-  "curl",
-  "plank",
-  "cardio",
-  "full_body",
-]);
-export const MetricRangeSchema = z.enum(["7d", "30d", "90d", "all"]);
+export const MealPeriodSchema = z.nativeEnum(MealPeriod);
+export const CookingStyleSchema = z.nativeEnum(CookingStyle);
+export const WorkoutSplitSchema = z.nativeEnum(WorkoutSplit);
+export const WorkoutAnimationKeySchema = z.nativeEnum(WorkoutAnimationKey);
+export const MetricRangeSchema = z.nativeEnum(MetricRange);
 
 export const loginSchema = z.object({
   email: z.string().trim().email("Please enter a valid email address."),
@@ -224,16 +204,7 @@ export const updateProfileSchema = z.object({
     .optional(),
   gender: GenderSchema.nullable().optional(),
   avatar: AvatarIdSchema.nullable().optional(),
-  fitnessGoal: z
-    .enum([
-      "LOSE_WEIGHT",
-      "GAIN_WEIGHT",
-      "GAIN_MUSCLE",
-      "BODY_RECOMPOSITION",
-      "MAINTAIN_WEIGHT",
-      "IMPROVE_FITNESS",
-    ])
-    .optional(),
+  fitnessGoal: z.nativeEnum(FitnessGoal).optional(),
   targetWeight: z
     .union([
       z.coerce
@@ -243,20 +214,10 @@ export const updateProfileSchema = z.object({
       z.null(),
     ])
     .optional(),
-  activityLevel: z
-    .enum(["SEDENTARY", "LIGHT", "MODERATE", "ACTIVE", "VERY_ACTIVE"])
-    .optional(),
-  dietaryPreference: z
-    .enum([
-      "BALANCED",
-      "HIGH_PROTEIN",
-      "LOW_CARB",
-      "VEGETARIAN",
-      "HALAL_TRADITIONAL",
-    ])
-    .optional(),
-  preferredLanguage: z.enum(["en", "bn"]).optional(),
-  themePreference: z.enum(["light", "dark", "system"]).optional(),
+  activityLevel: z.nativeEnum(ActivityLevel).optional(),
+  dietaryPreference: z.nativeEnum(DietaryPreference).optional(),
+  preferredLanguage: z.nativeEnum(AppLanguage).optional(),
+  themePreference: z.nativeEnum(ThemePreference).optional(),
   autoCalculateCalories: z.boolean().optional(),
 });
 
@@ -274,7 +235,7 @@ export const createMealSchema = z.object({
     .number()
     .min(1, "Portion must be at least 1g.")
     .max(5000, "Portion cannot exceed 5,000g."),
-  cookingStyle: CookingStyleSchema.default("STANDARD"),
+  cookingStyle: CookingStyleSchema.default(CookingStyle.STANDARD),
   notes: z.string().trim().max(300, "Notes cannot exceed 300 characters.").optional(),
 });
 
@@ -340,7 +301,7 @@ export const createWorkoutExerciseSchema = z.object({
   defaultSets: z.coerce.number().int().min(1).max(30),
   defaultReps: z.coerce.number().int().min(1).max(500),
   kcalPerSet: z.coerce.number().min(1).max(250),
-  animationKey: WorkoutAnimationKeySchema.default("full_body"),
+  animationKey: WorkoutAnimationKeySchema.default(WorkoutAnimationKey.FULL_BODY),
 });
 
 export const createWorkoutLogSchema = z.object({
@@ -355,7 +316,7 @@ export const createWorkoutLogSchema = z.object({
   sets: z.coerce.number().int().min(1).max(30),
   reps: z.coerce.number().int().min(1).max(500),
   kcalPerSet: z.coerce.number().min(1).max(250),
-  animationKey: WorkoutAnimationKeySchema.default("full_body"),
+  animationKey: WorkoutAnimationKeySchema.default(WorkoutAnimationKey.FULL_BODY),
   completed: z.boolean().optional(),
   notes: z.string().trim().max(300).optional(),
 });

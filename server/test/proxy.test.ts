@@ -1,6 +1,7 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Role } from "../src/app/lib/nutrition";
 import { signAccessToken } from "../src/app/lib/tokens";
 
 vi.mock("next/server", async () => {
@@ -28,7 +29,7 @@ describe("Next.js proxy auth & rate-limit handling", () => {
     const { token } = await signAccessToken({
       sub: "11111111-1111-4111-8111-111111111111",
       email: "user@kcalio.local",
-      role: "USER",
+      role: Role.USER,
       mustChangePassword: false,
     });
 

@@ -64,11 +64,10 @@ import {
   useRejectFoodRequestMutation,
   useUpdateAdminFoodMutation,
 } from "@/store/api/mealsApi";
-import type { CookingStyle } from "@/types/enum";
+import { CookingStyle, FoodRequestStatus } from "@/types/enum";
 import type {
   FoodItemDTO,
   FoodRequestDTO,
-  FoodRequestStatus,
 } from "@/types/food";
 
 export function AdminFoodsPanel() {
@@ -84,7 +83,9 @@ export function AdminFoodsPanel() {
   const [protein, setProtein] = useState("8");
   const [carbs, setCarbs] = useState("15");
   const [fat, setFat] = useState("5");
-  const [cookingStyle, setCookingStyle] = useState<CookingStyle>("STANDARD");
+  const [cookingStyle, setCookingStyle] = useState<CookingStyle>(
+    CookingStyle.STANDARD
+  );
   const [imageFile, setImageFile] = useState<File | null>(null);
 
   const debouncedSearch = useDebouncedValue(search, 300).trim();
@@ -137,7 +138,7 @@ export function AdminFoodsPanel() {
     setProtein("8");
     setCarbs("15");
     setFat("5");
-    setCookingStyle("STANDARD");
+    setCookingStyle(CookingStyle.STANDARD);
     setImageFile(null);
     setDialogOpen(true);
   }
@@ -473,9 +474,9 @@ export function AdminFoodsPanel() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="LIGHT_JHOL">Light Jhol</SelectItem>
-                    <SelectItem value="STANDARD">Standard</SelectItem>
-                    <SelectItem value="RICH_BHUNA">Rich Bhuna</SelectItem>
+                    <SelectItem value={CookingStyle.LIGHT_JHOL}>Light Jhol</SelectItem>
+                    <SelectItem value={CookingStyle.STANDARD}>Standard</SelectItem>
+                    <SelectItem value={CookingStyle.RICH_BHUNA}>Rich Bhuna</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -567,7 +568,9 @@ export function AdminFoodsPanel() {
 }
 
 export function AdminFoodRequestsPanel() {
-  const [statusFilter, setStatusFilter] = useState<FoodRequestStatus>("PENDING");
+  const [statusFilter, setStatusFilter] = useState<FoodRequestStatus>(
+    FoodRequestStatus.PENDING
+  );
   const [approvingReq, setApprovingReq] = useState<FoodRequestDTO | null>(null);
   const [rejectingReq, setRejectingReq] = useState<FoodRequestDTO | null>(null);
 
@@ -577,7 +580,9 @@ export function AdminFoodRequestsPanel() {
   const [finalProtein, setFinalProtein] = useState("8");
   const [finalCarbs, setFinalCarbs] = useState("15");
   const [finalFat, setFinalFat] = useState("5");
-  const [finalStyle, setFinalStyle] = useState<CookingStyle>("STANDARD");
+  const [finalStyle, setFinalStyle] = useState<CookingStyle>(
+    CookingStyle.STANDARD
+  );
   const [finalImage, setFinalImage] = useState<File | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
 
@@ -628,7 +633,7 @@ export function AdminFoodRequestsPanel() {
     setFinalProtein(String(req.suggestedProteinPer100g ?? 8));
     setFinalCarbs(String(req.suggestedCarbsPer100g ?? 15));
     setFinalFat(String(req.suggestedFatPer100g ?? 5));
-    setFinalStyle(req.suggestedCookingStyle ?? "STANDARD");
+    setFinalStyle(req.suggestedCookingStyle ?? CookingStyle.STANDARD);
     setFinalImage(null);
   }
 
@@ -697,7 +702,13 @@ export function AdminFoodRequestsPanel() {
         </div>
 
         <div className="flex items-center gap-1.5">
-          {(["PENDING", "APPROVED", "REJECTED"] as const).map((status) => (
+          {(
+            [
+              FoodRequestStatus.PENDING,
+              FoodRequestStatus.APPROVED,
+              FoodRequestStatus.REJECTED,
+            ] as const
+          ).map((status) => (
             <Button
               key={status}
               type="button"
@@ -763,7 +774,7 @@ export function AdminFoodRequestsPanel() {
                   </div>
                 </div>
 
-                {req.status === "PENDING" ? (
+                {req.status === FoodRequestStatus.PENDING ? (
                   <div className="flex items-center gap-2">
                     <Button
                       type="button"
@@ -793,7 +804,7 @@ export function AdminFoodRequestsPanel() {
                   <Badge
                     variant="outline"
                     className={cn(
-                      req.status === "APPROVED"
+                      req.status === FoodRequestStatus.APPROVED
                         ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                         : "border-rose-500/30 bg-rose-500/15 text-rose-700 dark:text-rose-300"
                     )}
@@ -870,9 +881,9 @@ export function AdminFoodRequestsPanel() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="LIGHT_JHOL">Light Jhol</SelectItem>
-                    <SelectItem value="STANDARD">Standard</SelectItem>
-                    <SelectItem value="RICH_BHUNA">Rich Bhuna</SelectItem>
+                    <SelectItem value={CookingStyle.LIGHT_JHOL}>Light Jhol</SelectItem>
+                    <SelectItem value={CookingStyle.STANDARD}>Standard</SelectItem>
+                    <SelectItem value={CookingStyle.RICH_BHUNA}>Rich Bhuna</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

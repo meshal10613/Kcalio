@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isValidCalendarDate } from "../../lib/nutrition";
+import { CookingStyle, isValidCalendarDate } from "../../lib/nutrition";
 import { cookingStyleSchema } from "../foods/foods.validation";
 import { MEAL_LIMITS, MEAL_PERIOD_VALUES } from "./meals.constant";
 
@@ -59,7 +59,7 @@ export const createMealBodySchema = z.object({
     .number()
     .min(MEAL_LIMITS.GRAMS_MIN, "Portion must be at least 1g.")
     .max(MEAL_LIMITS.GRAMS_MAX, "Portion cannot exceed 5,000g."),
-  cookingStyle: cookingStyleSchema.default("STANDARD"),
+  cookingStyle: cookingStyleSchema.default(CookingStyle.STANDARD),
   notes: z
     .string()
     .trim()

@@ -13,7 +13,13 @@ import {
 } from "../../lib/errors";
 import type { SettingsService } from "../settings/settings.service";
 import { processFoodImage } from "../../lib/images";
-import { inferFoodCategory, type CookingStyle } from "../../lib/nutrition";
+import {
+  FoodRequestStatus,
+  inferFoodCategory,
+  Role,
+  UserStatus,
+  type CookingStyle,
+} from "../../lib/nutrition";
 import type { SavedImagePair, StorageService } from "../../lib/storage";
 import type { PrismaClient } from "../../generated/prisma/client";
 import type { NotificationsService } from "../notifications/notifications.service";
@@ -416,7 +422,7 @@ export class FoodsService {
         const [pendingCount, catalogDuplicate, pendingDuplicate] =
           await Promise.all([
             tx.foodRequest.count({
-              where: { requesterId: userId, status: "PENDING" },
+              where: { requesterId: userId, status: FoodRequestStatus.PENDING },
             }),
             tx.foodItem.findUnique({
               where: { normalizedName },
@@ -426,7 +432,7 @@ export class FoodsService {
               where: {
                 requesterId: userId,
                 normalizedName,
-                status: "PENDING",
+                status: FoodRequestStatus.PENDING,
               },
               select: { id: true },
             }),
@@ -458,7 +464,7 @@ export class FoodsService {
             suggestedCookingStyle: data.suggestedCookingStyle ?? null,
             imageUrl: uploaded?.imageUrl ?? null,
             thumbUrl: uploaded?.thumbUrl ?? null,
-            status: "PENDING",
+            status: FoodRequestStatus.PENDING,
           },
         });
       });
@@ -467,7 +473,7 @@ export class FoodsService {
 
       if (this.notifications) {
         const activeAdmins = await this.prisma.user.findMany({
-          where: { role: "ADMIN", status: "ACTIVE" },
+          where: { role: Role.ADMIN, status: UserStatus.ACTIVE },
           select: { id: true },
         });
         const adminIds = activeAdmins.map((a) => a.id);
@@ -553,9 +559,9 @@ export class FoodsService {
         }
 
         const claimed = await tx.foodRequest.updateMany({
-          where: { id: requestId, status: "PENDING" },
+          where: { id: requestId, status: FoodRequestStatus.PENDING },
           data: {
-            status: "APPROVED",
+            status: FoodRequestStatus.APPROVED,
             reviewedById: adminId,
             reviewedAt: new Date(),
           },
@@ -659,9 +665,9 @@ export class FoodsService {
       }
 
       const claimed = await tx.foodRequest.updateMany({
-        where: { id: requestId, status: "PENDING" },
+        where: { id: requestId, status: FoodRequestStatus.PENDING },
         data: {
-          status: "REJECTED",
+          status: FoodRequestStatus.REJECTED,
           reviewedById: adminId,
           reviewedAt: new Date(),
           rejectionReason: rejectionReason.trim(),

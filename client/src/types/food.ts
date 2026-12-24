@@ -1,6 +1,6 @@
-import type { CookingStyle } from "@/types/enum";
+import { FoodRequestStatus, type CookingStyle } from "@/types/enum";
 
-export type FoodRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
+export { FoodRequestStatus };
 
 export interface FoodItemDTO {
   id: string;

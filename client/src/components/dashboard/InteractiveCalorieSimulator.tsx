@@ -35,7 +35,7 @@ import {
   useAddMealMutation,
   useGetMealSlotsQuery,
 } from "@/store/api/mealsApi";
-import type { CookingStyle, MealPeriod } from "@/types/enum";
+import { CookingStyle, type MealPeriod } from "@/types/enum";
 import type { FoodItemDTO } from "@/types/food";
 
 interface InteractiveCalorieSimulatorProps {
@@ -55,9 +55,9 @@ interface InteractiveCalorieSimulatorProps {
 }
 
 const COOKING_STYLES: CookingStyle[] = [
-  "LIGHT_JHOL",
-  "STANDARD",
-  "RICH_BHUNA",
+  CookingStyle.LIGHT_JHOL,
+  CookingStyle.STANDARD,
+  CookingStyle.RICH_BHUNA,
 ];
 
 const FALLBACK_PRESETS = [
@@ -66,21 +66,21 @@ const FALLBACK_PRESETS = [
     name: "Mach Curry (Rui)",
     category: "Fish & Protein",
     kcalPer100g: 160,
-    defaultCookingStyle: "STANDARD" as CookingStyle,
+    defaultCookingStyle: CookingStyle.STANDARD,
   },
   {
     id: "fallback-rice",
     name: "Cooked White Rice",
     category: "Grains & Rice",
     kcalPer100g: 130,
-    defaultCookingStyle: "STANDARD" as CookingStyle,
+    defaultCookingStyle: CookingStyle.STANDARD,
   },
   {
     id: "fallback-kola",
     name: "Kola Torkari",
     category: "Vegetables & Torkari",
     kcalPer100g: 90,
-    defaultCookingStyle: "LIGHT_JHOL" as CookingStyle,
+    defaultCookingStyle: CookingStyle.LIGHT_JHOL,
   },
 ];
 
@@ -103,7 +103,7 @@ export function InteractiveCalorieSimulator({
     defaultFood?.kcalPer100g ?? 160
   );
   const [cookingStyle, setCookingStyle] = useState<CookingStyle>(
-    defaultFood?.defaultCookingStyle ?? "STANDARD"
+    defaultFood?.defaultCookingStyle ?? CookingStyle.STANDARD
   );
   const user = useAppSelector((state) => state.user.user);
   const { data: slotsData } = useGetMealSlotsQuery();

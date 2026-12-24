@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { MEAL_SLOTS, type Role } from "../../lib/nutrition";
+import { MEAL_SLOTS, Role } from "../../lib/nutrition";
 import { errorResponseSchema } from "../auth/auth.validation";
 import { MealsController } from "./meals.controller";
 import type { MealsService } from "./meals.service";
@@ -21,7 +21,7 @@ export function createMealsRoutes(
   requireRole: (...allowedRoles: Role[]) => (request: FastifyRequest, reply: FastifyReply) => Promise<void>
 ): FastifyPluginAsyncZod {
   const controller = new MealsController(mealsService);
-  const requireUser = requireRole("USER");
+  const requireUser = requireRole(Role.USER);
 
   return async (app) => {
     app.addHook("preHandler", authenticate);

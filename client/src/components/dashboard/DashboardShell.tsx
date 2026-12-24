@@ -20,6 +20,7 @@ import {
 import { toast } from "sonner";
 import { AuthThemeToggler } from "@/components/AuthThemeToggler";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { Role } from "@/types/enum";
 import {
   NotificationsBell,
   unsubscribeCurrentPushDevice,
@@ -55,7 +56,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const siteSettings = siteSettingsData?.settings;
   const appName = APP_NAME;
   const navItems =
-    user?.role === "ADMIN"
+    user?.role === Role.ADMIN
       ? [
           {
             href: "/admin",
@@ -195,7 +196,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               })}
             </nav>
 
-            {user?.role !== "ADMIN" && (
+            {user?.role !== Role.ADMIN && (
               <div className="mt-auto rounded-2xl border border-border/70 bg-muted/30 p-3.5">
                 <p className="text-xs font-semibold text-foreground">
                   Daily Target: {(user?.dailyCalorieGoal ?? 2000).toLocaleString()} kcal
@@ -225,7 +226,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             </Button>
 
             <Link
-              href={user?.role === "ADMIN" ? "/admin" : "/dashboard"}
+              href={user?.role === Role.ADMIN ? "/admin" : "/dashboard"}
               className="flex items-center gap-2.5"
             >
               <div className="flex size-9 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-white shadow-2xs">
@@ -243,7 +244,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                   {appName}
                 </p>
                 <p className="text-[10px] leading-none text-muted-foreground">
-                  {user?.role === "ADMIN" ? "System Monitor" : "Nutrition & Fitness"}
+                  {user?.role === Role.ADMIN ? "System Monitor" : "Nutrition & Fitness"}
                 </p>
               </div>
             </Link>
@@ -317,7 +318,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {user?.role !== "ADMIN" && (
+                {user?.role !== Role.ADMIN && (
                   <>
                     <DropdownMenuItem asChild>
                       <Link href="/dashboard/body" className="cursor-pointer">

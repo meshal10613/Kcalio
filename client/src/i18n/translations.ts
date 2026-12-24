@@ -1,7 +1,9 @@
-export type AppLanguage = "en" | "bn";
+import { AppLanguage } from "@/types/enum";
+
+export { AppLanguage };
 
 export const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
-  en: {
+  [AppLanguage.EN]: {
     "app.tagline": "Personal Nutrition Studio",
     "app.footer":
       "Bangladeshi & home-cooked meal calorie tracking with portion precision.",
@@ -100,7 +102,7 @@ export const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
     "common.save": "Save Changes",
     "common.cancel": "Cancel",
   },
-  bn: {
+  [AppLanguage.BN]: {
     "app.tagline": "পার্সোনাল নিউট্রিশন স্টুডিও",
     "app.footer":
       "সঠিক পরিমাণ ও রান্নার ধরন অনুযায়ী দেশি ও ঘরোয়া খাবারের ক্যালরি ট্র্যাকিং।",
