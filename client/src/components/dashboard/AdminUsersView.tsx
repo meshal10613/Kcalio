@@ -19,6 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { QueryErrorState } from "@/components/ui/query-error-state";
+import { SkeletonRegion, SkeletonTable } from "@/components/ui/skeleton";
 import {
   Card,
   CardContent,
@@ -163,10 +164,9 @@ export function AdminUsersView() {
 
         <CardContent>
           {isLoading ? (
-            <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-              Loading users...
-            </div>
+            <SkeletonRegion label="Loading users">
+              <SkeletonTable rows={6} columns={6} />
+            </SkeletonRegion>
           ) : isError ? (
             <QueryErrorState
               title="Unable to load users"

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { UserDashboardView } from "@/components/dashboard/UserDashboardView";
-import { Skeleton } from "@/components/ui/skeleton";
+import { DashboardSkeleton } from "@/components/skeletons/PageSkeletons";
 import { getServerApiJson, getServerAuthUser } from "@/lib/server-api";
 import { getTodayDateKey } from "@/lib/utils";
 import type { DashboardStatsResponse } from "@/types/dashboard";
@@ -36,20 +36,7 @@ async function DashboardServerContent() {
 
 export default function DashboardPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="space-y-6">
-          <Skeleton className="h-24 w-full rounded-2xl" />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Skeleton className="h-28 rounded-2xl" />
-            <Skeleton className="h-28 rounded-2xl" />
-            <Skeleton className="h-28 rounded-2xl" />
-            <Skeleton className="h-28 rounded-2xl" />
-          </div>
-          <Skeleton className="h-80 w-full rounded-2xl" />
-        </div>
-      }
-    >
+    <Suspense fallback={<DashboardSkeleton />}>
       <DashboardServerContent />
     </Suspense>
   );

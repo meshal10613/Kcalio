@@ -32,8 +32,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { AdminMonitorSkeleton } from "@/components/skeletons/PageSkeletons";
 import { QueryErrorState } from "@/components/ui/query-error-state";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useGetAdminMonitorStatsQuery } from "@/store/api/authApi";
 
 const STATUS_COLORS: Record<string, string> = {
@@ -58,20 +58,7 @@ export function AdminMonitorView() {
   }
 
   if (isLoading || !data) {
-    return (
-      <div className="space-y-6">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Skeleton className="h-28 rounded-2xl" />
-          <Skeleton className="h-28 rounded-2xl" />
-          <Skeleton className="h-28 rounded-2xl" />
-          <Skeleton className="h-28 rounded-2xl" />
-        </div>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Skeleton className="h-80 rounded-2xl" />
-          <Skeleton className="h-80 rounded-2xl" />
-        </div>
-      </div>
-    );
+    return <AdminMonitorSkeleton />;
   }
 
   const kpis = [

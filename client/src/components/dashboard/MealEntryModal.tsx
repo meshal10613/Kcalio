@@ -24,6 +24,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { QueryErrorState } from "@/components/ui/query-error-state";
+import { SkeletonListRow, SkeletonRegion } from "@/components/ui/skeleton";
 import {
   Select,
   SelectContent,
@@ -388,10 +389,11 @@ function MealEntryModalForm({
                   compact
                 />
               ) : isSearching && catalogFoods.length === 0 ? (
-                <div className="flex items-center justify-center py-6 text-xs text-muted-foreground">
-                  <Loader2 className="mr-2 size-4 animate-spin" />
-                  Searching catalog...
-                </div>
+                <SkeletonRegion label="Searching catalog" className="space-y-1.5">
+                  <SkeletonListRow />
+                  <SkeletonListRow />
+                  <SkeletonListRow />
+                </SkeletonRegion>
               ) : catalogFoods.length === 0 ? (
                 <div className="flex flex-col items-center gap-2 py-4 text-center">
                   <p className="text-xs text-muted-foreground">
@@ -701,10 +703,10 @@ function MealEntryModalForm({
 
       <TabsContent value="mine" className="mt-0 space-y-3">
         {isLoadingMyRequests ? (
-          <div className="flex items-center justify-center py-8 text-xs text-muted-foreground">
-            <Loader2 className="mr-2 size-4 animate-spin" />
-            Loading your requests...
-          </div>
+          <SkeletonRegion label="Loading your requests" className="space-y-2">
+            <SkeletonListRow />
+            <SkeletonListRow />
+          </SkeletonRegion>
         ) : isMyRequestsError ? (
           <QueryErrorState
             title="Unable to load your requests"

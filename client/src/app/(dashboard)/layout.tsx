@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { AuthRetryState } from "@/components/auth/AuthRetryState";
 import { UserInitializer } from "@/components/UserInitializer";
+import { AppShellSkeleton } from "@/components/skeletons/PageSkeletons";
 import { getServerAuthState } from "@/lib/server-api";
 
 async function ProtectedAuthGuard({ children }: { children: ReactNode }) {
@@ -27,13 +28,7 @@ async function ProtectedAuthGuard({ children }: { children: ReactNode }) {
 
 export default function ProtectedLayout({ children }: { children: ReactNode }) {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-screen items-center justify-center bg-background">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-        </div>
-      }
-    >
+    <Suspense fallback={<AppShellSkeleton />}>
       <ProtectedAuthGuard>{children}</ProtectedAuthGuard>
     </Suspense>
   );

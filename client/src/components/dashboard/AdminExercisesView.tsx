@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { QueryErrorState } from "@/components/ui/query-error-state";
+import { SkeletonCardGrid, SkeletonRegion } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WORKOUT_SPLIT_META } from "@/lib/utils";
 import {
@@ -106,9 +107,9 @@ export function AdminExercisesView() {
         </CardHeader>
         <CardContent>
           {isLoading ? (
-            <div className="py-10 text-center text-sm text-muted-foreground">
-              Loading catalog...
-            </div>
+            <SkeletonRegion label="Loading exercise catalog">
+              <SkeletonCardGrid count={6} />
+            </SkeletonRegion>
           ) : isError ? (
             <QueryErrorState
               title="Unable to load exercise catalog"

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Providers } from "@/components/Providers";
+import { AppShellSkeleton } from "@/components/skeletons/PageSkeletons";
 import { APP_NAME, APP_URL } from "@/lib/env";
 import "./globals.css";
 
@@ -67,7 +68,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <meta name="color-scheme" content="light dark" />
       </head>
       <body className="min-h-full flex flex-col bg-background text-foreground selection:bg-primary/20">
-        <Suspense fallback={<div className="min-h-screen bg-background" />}>
+        <Suspense fallback={<AppShellSkeleton />}>
           <Providers>{children}</Providers>
         </Suspense>
       </body>

@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { AuthRetryState } from "@/components/auth/AuthRetryState";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import { AppShellSkeleton } from "@/components/skeletons/PageSkeletons";
 import { getServerAuthState } from "@/lib/server-api";
 
 async function AdminRoleGuard({ children }: { children: ReactNode }) {
@@ -21,13 +22,7 @@ async function AdminRoleGuard({ children }: { children: ReactNode }) {
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-screen items-center justify-center bg-background">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-        </div>
-      }
-    >
+    <Suspense fallback={<AppShellSkeleton />}>
       <AdminRoleGuard>{children}</AdminRoleGuard>
     </Suspense>
   );

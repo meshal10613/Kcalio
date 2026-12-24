@@ -33,6 +33,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { QueryErrorState } from "@/components/ui/query-error-state";
+import { SkeletonListRow, SkeletonRegion } from "@/components/ui/skeleton";
 import {
   Select,
   SelectContent,
@@ -254,10 +255,11 @@ export function AdminFoodsPanel() {
         </div>
 
         {isLoading ? (
-          <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
-            <Loader2 className="mr-2 size-4 animate-spin" />
-            Loading catalog...
-          </div>
+          <SkeletonRegion label="Loading catalog" className="space-y-2.5">
+            {Array.from({ length: 6 }, (_, idx) => (
+              <SkeletonListRow key={idx} />
+            ))}
+          </SkeletonRegion>
         ) : isFoodsError ? (
           <QueryErrorState
             title="Unable to load food catalog"
@@ -648,10 +650,11 @@ export function AdminFoodRequestsPanel() {
 
       <CardContent>
         {isLoading ? (
-          <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
-            <Loader2 className="mr-2 size-4 animate-spin" />
-            Loading requests...
-          </div>
+          <SkeletonRegion label="Loading food requests" className="space-y-2.5">
+            {Array.from({ length: 5 }, (_, idx) => (
+              <SkeletonListRow key={idx} />
+            ))}
+          </SkeletonRegion>
         ) : isRequestsError ? (
           <QueryErrorState
             title="Unable to load food requests"
