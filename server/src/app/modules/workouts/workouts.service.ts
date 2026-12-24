@@ -115,6 +115,8 @@ function toExerciseDTO(row: {
     defaultDurationSeconds: row.defaultDurationSeconds ?? null,
     kcalPerSet: row.kcalPerSet,
     animationKey: row.animationKey,
+    videoPath: row.videoPath ?? null,
+    posterPath: row.posterPath ?? null,
     createdAt: row.createdAt.toISOString(),
   };
 }

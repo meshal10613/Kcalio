@@ -113,6 +113,8 @@ export const workoutExerciseDtoSchema = z.object({
   defaultDurationSeconds: z.number().int().nullable().optional(),
   kcalPerSet: z.number(),
   animationKey: z.string(),
+  videoPath: z.string().nullable().optional(),
+  posterPath: z.string().nullable().optional(),
   createdAt: z.string(),
 });
 

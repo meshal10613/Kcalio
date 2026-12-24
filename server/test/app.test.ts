@@ -308,6 +308,7 @@ function createMockPrisma() {
       defaultDurationSeconds: number | null;
       kcalPerSet: number;
       animationKey: string;
+      environment?: string;
       createdAt: Date;
       updatedAt: Date;
     }
@@ -1282,7 +1283,7 @@ function createMockPrisma() {
             id,
             slug: String(create.slug),
             name: String(create.name),
-            environment: String(create.environment ?? "HOME"),
+            environment: (String(create.environment ?? "HOME") as "HOME" | "GYM"),
             split: String(create.split ?? "FULL_BODY"),
             muscles: String(create.muscles ?? ""),
             equipment: String(create.equipment ?? "bodyweight"),
@@ -1364,7 +1365,7 @@ function createMockPrisma() {
             id: crypto.randomUUID(),
             userId: String(create.userId),
             name: String(create.name),
-            environment: String(create.environment ?? "HOME"),
+            environment: (String(create.environment ?? "HOME") as "HOME" | "GYM"),
             split: String(create.split),
             customSplitName: (create.customSplitName as string | null) ?? null,
             targetMuscle: String(create.targetMuscle),
