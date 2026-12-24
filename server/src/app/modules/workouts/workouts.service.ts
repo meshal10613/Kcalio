@@ -1,6 +1,8 @@
 import {
+  CACHE_TTL,
   bumpCacheVersion,
   cacheKeys,
+  getCacheVersion,
   type CacheService,
 } from "../../lib/cache";
 import { NotFoundError } from "../../lib/errors";
@@ -219,6 +221,27 @@ export class WorkoutsService {
     const showArchived = includeInactive && query.includeArchived === "true";
     const limit = Math.min(100, Math.max(1, query.limit ?? 60));
 
+    const version = await getCacheVersion(
+      this.cache,
+      cacheKeys.exercisesCatalogVersion()
+    );
+    const queryKey = JSON.stringify({
+      env: query.environment ?? "",
+      split: query.split ?? "",
+      search: search?.toLowerCase() ?? "",
+      cursor: query.cursor ?? "",
+      limit,
+      showArchived,
+    });
+    const cacheKey = cacheKeys.exercisesCatalog(queryKey, version);
+    const cached = await this.cache.get<{
+      exercises: CatalogExerciseDTO[];
+      nextCursor: string | null;
+    }>(cacheKey);
+    if (cached) {
+      return cached;
+    }
+
     const rows = await this.prisma.exercise.findMany({
       where: {
         ...(!showArchived ? { isActive: true } : {}),
@@ -242,10 +265,12 @@ export class WorkoutsService {
     const pageRows = hasMore ? rows.slice(0, limit) : rows;
     const nextCursor = hasMore ? (pageRows[pageRows.length - 1]?.id ?? null) : null;
 
-    return {
+    const result = {
       exercises: pageRows.map(toCatalogExerciseDTO),
       nextCursor,
     };
+    await this.cache.set(cacheKey, result, CACHE_TTL.EXERCISES_CATALOG_SECONDS);
+    return result;
   }
 
   async createCatalogExercise(
@@ -272,6 +297,7 @@ export class WorkoutsService {
         isActive: true,
       },
     });
+    await bumpCacheVersion(this.cache, cacheKeys.exercisesCatalogVersion());
     return toCatalogExerciseDTO(created);
   }
 
@@ -310,6 +336,7 @@ export class WorkoutsService {
         isActive: data.isActive ?? existing.isActive,
       },
     });
+    await bumpCacheVersion(this.cache, cacheKeys.exercisesCatalogVersion());
     return toCatalogExerciseDTO(updated);
   }
 
@@ -325,6 +352,7 @@ export class WorkoutsService {
       where: { id: existing.id },
       data: { isActive: false },
     });
+    await bumpCacheVersion(this.cache, cacheKeys.exercisesCatalogVersion());
     return { deleted: true, id: existing.id };
   }
 
@@ -498,15 +526,33 @@ export class WorkoutsService {
     userId: string,
     body: CreateWorkoutLogBody
   ): Promise<WorkoutLogDTO> {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { weight: true, role: true, dailyCalorieGoal: true, timezone: true },
-    });
-    const catalogExercise = body.exerciseId
-      ? await this.prisma.exercise.findFirst({
-          where: { id: body.exerciseId, isActive: true },
-        })
-      : null;
+    const { start: dayStart, end: dayEnd } = dayRangeFromKey(body.date);
+    const [user, catalogExercise, maxOrder] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { weight: true, role: true, dailyCalorieGoal: true, timezone: true },
+      }),
+      body.exerciseId
+        ? this.prisma.exercise.findFirst({
+            where: { id: body.exerciseId, isActive: true },
+          })
+        : Promise.resolve(null),
+      typeof this.prisma.dailyWorkoutLog?.aggregate === "function"
+        ? this.prisma.dailyWorkoutLog
+            .aggregate({
+              where: { userId, date: { gte: dayStart, lte: dayEnd } },
+              _max: { sortOrder: true },
+            })
+            .then((agg) => agg._max.sortOrder ?? -1)
+        : this.prisma.dailyWorkoutLog
+            .findMany({
+              where: { userId, date: { gte: dayStart, lte: dayEnd } },
+              select: { sortOrder: true },
+            })
+            .then((rows) =>
+              rows.reduce((max, row) => Math.max(max, row.sortOrder ?? 0), -1)
+            ),
+    ]);
 
     if (body.exerciseId && !catalogExercise) {
       throw new NotFoundError(WORKOUT_MESSAGES.EXERCISE_NOT_FOUND);
@@ -546,16 +592,7 @@ export class WorkoutsService {
       bodyWeightKg: user?.weight ?? null,
     });
     const completed = Boolean(body.completed);
-    const { start: dayStart, end: dayEnd } = dayRangeFromKey(body.date);
-    const existingLogsForOrder = await this.prisma.dailyWorkoutLog.findMany({
-      where: { userId, date: { gte: dayStart, lte: dayEnd } },
-      select: { sortOrder: true },
-    });
-    const nextSortOrder =
-      existingLogsForOrder.reduce(
-        (max, row) => Math.max(max, row.sortOrder ?? 0),
-        -1
-      ) + 1;
+    const nextSortOrder = maxOrder + 1;
     const completedSetIndices = completed
       ? Array.from({ length: body.sets }, (_, i) => i)
       : [];
@@ -936,21 +973,30 @@ export class WorkoutsService {
 
   async syncGithubExercises() {
     const items = await fetchWorkoutCatalogFromGithub();
+    const CHUNK_SIZE = 20;
     let syncedCount = 0;
-    for (const item of items) {
-      await this.prisma.exercise.upsert({
-        where: { slug: item.slug },
-        update: {
-          videoPath: item.videoPath,
-          posterPath: item.posterPath,
-        },
-        create: {
-          ...item,
-          isActive: true,
-        },
-      });
-      syncedCount += 1;
+
+    for (let i = 0; i < items.length; i += CHUNK_SIZE) {
+      const chunk = items.slice(i, i + CHUNK_SIZE);
+      await Promise.all(
+        chunk.map((item) =>
+          this.prisma.exercise.upsert({
+            where: { slug: item.slug },
+            update: {
+              videoPath: item.videoPath,
+              posterPath: item.posterPath,
+            },
+            create: {
+              ...item,
+              isActive: true,
+            },
+          })
+        )
+      );
+      syncedCount += chunk.length;
     }
+
+    await bumpCacheVersion(this.cache, cacheKeys.exercisesCatalogVersion());
     return { syncedCount };
   }
 }

@@ -26,12 +26,11 @@ export function BadgesPanel({
 
   const allBadges = (badges ?? []).filter((b) => (onlyEarned ? b.earned : true));
 
-  const milestoneBadges = allBadges.filter(
-    (b) => !b.key.includes("STREAK") && !b.key.includes("PERFECT")
-  );
-  const streakBadges = allBadges.filter(
-    (b) => b.key.includes("STREAK") || b.key.includes("PERFECT")
-  );
+  const isStreakBadge = (key: string) =>
+    key.includes("STREAK") || key === "PERFECT_DAY_1";
+
+  const milestoneBadges = allBadges.filter((b) => !isStreakBadge(b.key));
+  const streakBadges = allBadges.filter((b) => isStreakBadge(b.key));
 
   const renderGroup = (label: string, group: MilestoneBadgeDTO[]) => {
     if (group.length === 0) return null;

@@ -25,6 +25,7 @@ export const settingsApi = baseApi.injectEndpoints({
     getPublicSiteSettings: builder.query<{ settings: PublicSiteSettings }, void>({
       query: () => "/settings/public",
       providesTags: ["SiteSettings"],
+      keepUnusedDataFor: 300,
     }),
     getAdminSiteSettings: builder.query<{ settings: SiteSettings }, void>({
       query: () => "/admin/settings",

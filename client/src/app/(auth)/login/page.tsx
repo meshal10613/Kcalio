@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { LoginView } from "@/components/auth/LoginView";
+import { LoginSkeleton } from "@/components/skeletons/PageSkeletons";
 
 export const metadata: Metadata = {
   title: "Sign In",
@@ -13,11 +14,7 @@ export const metadata: Metadata = {
 
 export default function LoginPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="h-[400px] animate-pulse rounded-xl border bg-card" />
-      }
-    >
+    <Suspense fallback={<LoginSkeleton />}>
       <LoginView />
     </Suspense>
   );

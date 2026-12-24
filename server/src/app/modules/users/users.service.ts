@@ -43,6 +43,7 @@ import type { UserProfileDTO } from "../auth/auth.interface";
 import { AuthService, toUserProfileDTO } from "../auth/auth.service";
 import type { SettingsService } from "../settings/settings.service";
 import {
+  awardEligibleBadges,
   computeStreaksAndBadges,
   MILESTONE_BADGE_CATALOG,
 } from "../streaks/streaks.service";
@@ -108,11 +109,17 @@ export class UsersService {
   ) {}
 
   async getSessionUser(userId: string): Promise<UserProfileDTO> {
-    const cached = await this.cache.get<UserProfileDTO>(
+    const cachedProfile = await this.cache.get<UserProfileDTO>(
       cacheKeys.userProfile(userId)
     );
-    if (cached) {
-      return cached;
+    if (cachedProfile) {
+      return cachedProfile;
+    }
+
+    const sessionCacheKey = cacheKeys.sessionUser(userId);
+    const cachedSession = await this.cache.get<UserProfileDTO>(sessionCacheKey);
+    if (cachedSession) {
+      return cachedSession;
     }
 
     const user = await this.prisma.user.findUnique({
@@ -124,7 +131,9 @@ export class UsersService {
       throw new NotFoundError(USERS_MESSAGES.USER_NOT_FOUND);
     }
 
-    return toUserProfileDTO(user);
+    const dto = toUserProfileDTO(user);
+    await this.cache.set(sessionCacheKey, dto, CACHE_TTL.USER_PROFILE_SECONDS);
+    return dto;
   }
 
   async getProfile(userId: string): Promise<UserProfileDTO> {
@@ -383,6 +392,13 @@ export class UsersService {
       });
     }
 
+    await awardEligibleBadges(this.prisma, {
+      id: updated.id,
+      role: updated.role,
+      dailyCalorieGoal: updated.dailyCalorieGoal,
+      timezone: updated.timezone,
+    }).catch(() => undefined);
+
     const baseDto = toUserProfileDTO(updated);
     const { streaks, badges } = await computeStreaksAndBadges(this.prisma, {
       id: updated.id,
@@ -398,6 +414,7 @@ export class UsersService {
         dto,
         CACHE_TTL.USER_PROFILE_SECONDS
       ),
+      this.cache.del(cacheKeys.sessionUser(userId)),
       ...(existing.username
         ? [this.cache.del(cacheKeys.publicProfile(existing.username))]
         : []),
@@ -580,10 +597,28 @@ export class UsersService {
   async listUsersAdmin(query: {
     cursor?: string;
     limit?: number;
+    search?: string;
+    status?: UserStatus;
+    role?: Role;
   } = {}): Promise<{ users: AdminUserSummaryDTO[]; nextCursor: string | null }> {
     const now = new Date();
     const limit = query.limit ?? 50;
+    const search = query.search?.trim();
     const users = await this.prisma.user.findMany({
+      where: {
+        ...(query.status ? { status: query.status } : {}),
+        ...(query.role ? { role: query.role } : {}),
+        ...(search
+          ? {
+              OR: [
+                { name: { contains: search, mode: "insensitive" } },
+                { email: { contains: search, mode: "insensitive" } },
+                { username: { contains: search, mode: "insensitive" } },
+                { phoneNumber: { contains: search, mode: "insensitive" } },
+              ],
+            }
+          : {}),
+      },
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       take: limit + 1,
       ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
@@ -734,21 +769,17 @@ export class UsersService {
       throw new NotFoundError("Public profile not found.");
     }
 
-    const [{ streaks, badges }, totalWorkoutsCompleted, totalMealsLogged] =
-      await Promise.all([
-        computeStreaksAndBadges(this.prisma, {
-          id: user.id,
-          role: user.role,
-          dailyCalorieGoal: user.dailyCalorieGoal,
-          timezone: user.timezone,
-        }),
-        this.prisma.dailyWorkoutLog.count({
-          where: { userId: user.id, completed: true },
-        }),
-        this.prisma.mealLog.count({
-          where: { userId: user.id },
-        }),
-      ]);
+    const { streaks, badges, counts } = await computeStreaksAndBadges(
+      this.prisma,
+      {
+        id: user.id,
+        role: user.role,
+        dailyCalorieGoal: user.dailyCalorieGoal,
+        timezone: user.timezone,
+      }
+    );
+    const totalWorkoutsCompleted = counts.totalCompletedWorkoutsCount;
+    const totalMealsLogged = counts.totalMealsCount;
 
     const normalizedAvatar =
       user.avatar && (ALL_AVATAR_IDS as readonly string[]).includes(user.avatar)
@@ -822,15 +853,29 @@ export class UsersService {
       throw new NotFoundError("Session not found or already revoked.");
     }
 
-    await this.prisma.session.update({
-      where: { id: existing.id },
-      data: { revokedAt: new Date() },
-    });
+    const accessTtl = parseExpiryToSeconds(env.ACCESS_TOKEN_EXPIRES_IN, 3600);
+    await Promise.all([
+      this.prisma.session.update({
+        where: { id: existing.id },
+        data: { revokedAt: new Date() },
+      }),
+      this.cache.setString(
+        cacheKeys.revokedSession(existing.id),
+        "1",
+        accessTtl
+      ),
+    ]);
 
     return { message: "Session signed out." };
   }
 
   async getAdminMonitorStats() {
+    const cacheKey = cacheKeys.adminMonitorStats();
+    const cached = await this.cache.get<Record<string, unknown>>(cacheKey);
+    if (cached) {
+      return cached;
+    }
+
     const todayKey = getTodayDateKey(DEFAULT_TIMEZONE);
     const todayDate = parseCalendarDate(todayKey);
     const startKeyDt = new Date(todayDate.getTime() - 6 * 86_400_000);
@@ -917,7 +962,7 @@ export class UsersService {
       });
     }
 
-    return {
+    const result = {
       overview: {
         totalUsers: activeUsers + pendingUsers + blockedUsers,
         activeUsers,
@@ -945,9 +990,28 @@ export class UsersService {
         count: c._count._all,
       })),
     };
+
+    await this.cache.set(cacheKey, result, CACHE_TTL.ADMIN_MONITOR_SECONDS);
+    return result;
   }
 
   async getAdminBadgesStats() {
+    const cacheKey = cacheKeys.adminBadgesStats();
+    const cached = await this.cache.get<{
+      badges: Array<{
+        key: string;
+        title: string;
+        description: string;
+        category: "workout" | "calorie" | "perfect" | "metrics";
+        tier: "bronze" | "silver" | "gold";
+        userCount: number;
+      }>;
+      totalUsers: number;
+    }>(cacheKey);
+    if (cached) {
+      return cached;
+    }
+
     const [badgeCounts, totalUsers] = await Promise.all([
       this.prisma.userBadge.groupBy({
         by: ["badgeKey"],
@@ -962,7 +1026,7 @@ export class UsersService {
       badgeCounts.map((row) => [row.badgeKey, row._count._all])
     );
 
-    return {
+    const result = {
       badges: MILESTONE_BADGE_CATALOG.map((badge) => ({
         key: badge.key,
         title: badge.title,
@@ -973,5 +1037,8 @@ export class UsersService {
       })),
       totalUsers,
     };
+
+    await this.cache.set(cacheKey, result, CACHE_TTL.ADMIN_BADGES_SECONDS);
+    return result;
   }
 }

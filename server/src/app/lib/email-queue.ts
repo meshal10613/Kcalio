@@ -1,6 +1,6 @@
 import { Queue, Worker } from "bullmq";
 import { env } from "../config/env";
-import { sendOtpEmail, sendPasswordResetEmail } from "./email";
+import { sendOtpEmail, sendPasswordResetEmail, sendWelcomeEmail } from "./email";
 import { parseBullMqConnection } from "./redis";
 
 export type EmailJobPayload =
@@ -18,6 +18,12 @@ export type EmailJobPayload =
       otp: string;
       purpose: string;
       expiresMinutes?: number;
+    }
+  | {
+      kind: "welcome";
+      to: string;
+      name: string;
+      dailyCalorieGoal: number;
     };
 
 export interface EmailDispatcher {
@@ -33,6 +39,15 @@ export class AsyncFireAndForgetEmailDispatcher implements EmailDispatcher {
         name: job.name,
         resetUrl: job.resetUrl,
         otp: job.otp,
+      }).catch(() => undefined);
+      return;
+    }
+
+    if (job.kind === "welcome") {
+      void sendWelcomeEmail({
+        to: job.to,
+        name: job.name,
+        dailyCalorieGoal: job.dailyCalorieGoal,
       }).catch(() => undefined);
       return;
     }
@@ -76,6 +91,12 @@ export class BullMqEmailDispatcher implements EmailDispatcher {
             name: data.name,
             resetUrl: data.resetUrl,
             otp: data.otp,
+          });
+        } else if (data.kind === "welcome") {
+          await sendWelcomeEmail({
+            to: data.to,
+            name: data.name,
+            dailyCalorieGoal: data.dailyCalorieGoal,
           });
         } else {
           await sendOtpEmail({

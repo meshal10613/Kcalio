@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { RegisterView } from "@/components/auth/RegisterView";
+import { RegisterSkeleton } from "@/components/skeletons/PageSkeletons";
 
 export const metadata: Metadata = {
   title: "Create Account",
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function RegisterPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<RegisterSkeleton />}>
       <RegisterView />
     </Suspense>
   );

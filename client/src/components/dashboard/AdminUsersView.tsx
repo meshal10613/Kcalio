@@ -1,19 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CheckCircle2,
   Clock,
   Loader2,
   RefreshCw,
+  Search,
   ShieldAlert,
   ShieldCheck,
   Users,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { QueryErrorState } from "@/components/ui/query-error-state";
 import { SkeletonRegion, SkeletonTable } from "@/components/ui/skeleton";
 import {
@@ -64,9 +67,27 @@ const STATUS_BADGE_MAP: Record<
 
 export function AdminUsersView() {
   const currentUser = useAppSelector((state) => state.user.user);
-  const { data, isLoading, isFetching, isError, refetch } = useGetAdminUsersQuery({
+  const [searchInput, setSearchInput] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<UserStatus | "ALL">("ALL");
+  const [roleFilter, setRoleFilter] = useState<Role | "ALL">("ALL");
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  const queryParams = {
     limit: 50,
-  });
+    ...(debouncedSearch ? { search: debouncedSearch } : {}),
+    ...(statusFilter !== "ALL" ? { status: statusFilter } : {}),
+    ...(roleFilter !== "ALL" ? { role: roleFilter } : {}),
+  };
+
+  const { data, isLoading, isFetching, isError, refetch } =
+    useGetAdminUsersQuery(queryParams);
   const [fetchMoreUsers, { isFetching: isLoadingMore }] =
     useLazyGetAdminUsersQuery();
   const {
@@ -74,14 +95,21 @@ export function AdminUsersView() {
     nextCursor,
     appendPage,
     reset: resetPagination,
-  } = useCursorPagination(data?.users ?? [], data?.nextCursor, "admin-users");
+  } = useCursorPagination(
+    data?.users ?? [],
+    data?.nextCursor,
+    `admin-users:${debouncedSearch}:${statusFilter}:${roleFilter}`
+  );
   const [updateStatus] = useUpdateUserStatusMutation();
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   async function handleLoadMore() {
     if (!nextCursor) return;
     try {
-      const res = await fetchMoreUsers({ cursor: nextCursor, limit: 50 }).unwrap();
+      const res = await fetchMoreUsers({
+        ...queryParams,
+        cursor: nextCursor,
+      }).unwrap();
       appendPage(res.users, res.nextCursor);
     } catch {
       toast.error("Could not load more users.");
@@ -146,14 +174,97 @@ export function AdminUsersView() {
       </div>
 
       <Card className="border-border/70 bg-card shadow-xs">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Users className="size-4 text-primary" aria-hidden="true" />
-            Registered Users ({data?.users.length ?? 0})
-          </CardTitle>
-          <CardDescription>
-            Manage account status across Pending, Active, and Blocked states
-          </CardDescription>
+        <CardHeader className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Users className="size-4 text-primary" aria-hidden="true" />
+                Registered Users ({users.length})
+              </CardTitle>
+              <CardDescription>
+                Search by name, email, or phone and filter across status or role
+              </CardDescription>
+            </div>
+            {(debouncedSearch || statusFilter !== "ALL" || roleFilter !== "ALL") && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSearchInput("");
+                  setDebouncedSearch("");
+                  setStatusFilter("ALL");
+                  setRoleFilter("ALL");
+                }}
+                className="h-8 gap-1 text-xs"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+                Clear filters
+              </Button>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="relative w-full lg:max-w-sm">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                type="search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search name, email, username, or phone..."
+                aria-label="Search users"
+                className="pl-9"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border/70 bg-muted/30 p-1">
+                {(
+                  [
+                    { value: "ALL", label: "All Status" },
+                    { value: UserStatus.ACTIVE, label: "Active" },
+                    { value: UserStatus.PENDING, label: "Pending" },
+                    { value: UserStatus.BLOCKED, label: "Blocked" },
+                  ] as const
+                ).map((opt) => (
+                  <Button
+                    key={opt.value}
+                    type="button"
+                    size="sm"
+                    variant={statusFilter === opt.value ? "default" : "ghost"}
+                    onClick={() => setStatusFilter(opt.value)}
+                    className="h-7 rounded-md px-2.5 text-xs"
+                  >
+                    {opt.label}
+                  </Button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1 rounded-lg border border-border/70 bg-muted/30 p-1">
+                {(
+                  [
+                    { value: "ALL", label: "All Roles" },
+                    { value: Role.USER, label: "User" },
+                    { value: Role.ADMIN, label: "Admin" },
+                  ] as const
+                ).map((opt) => (
+                  <Button
+                    key={opt.value}
+                    type="button"
+                    size="sm"
+                    variant={roleFilter === opt.value ? "default" : "ghost"}
+                    onClick={() => setRoleFilter(opt.value)}
+                    className="h-7 rounded-md px-2.5 text-xs"
+                  >
+                    {opt.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          </div>
         </CardHeader>
 
         <CardContent>
@@ -168,6 +279,19 @@ export function AdminUsersView() {
               onRetry={() => void refetch()}
               compact
             />
+          ) : users.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border p-8 text-center">
+              <Users
+                className="mb-2 size-8 text-muted-foreground/60"
+                aria-hidden="true"
+              />
+              <p className="text-sm font-medium text-foreground">
+                No users match your search or filters
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Try clearing the search query or switching status/role filters.
+              </p>
+            </div>
           ) : (
             <>
             <div className="space-y-3 md:hidden">

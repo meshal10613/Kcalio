@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
+import type { Role, UserStatus } from "../../lib/nutrition";
 import { REFRESH_TOKEN_COOKIE } from "../../lib/tokens";
 import { applyDualAuthCookies } from "../../plugins/security";
 import type {
@@ -82,7 +83,15 @@ export class UsersController {
   };
 
   listUsersAdmin = async (
-    request: FastifyRequest<{ Querystring: { cursor?: string; limit?: number } }>,
+    request: FastifyRequest<{
+      Querystring: {
+        cursor?: string;
+        limit?: number;
+        search?: string;
+        status?: UserStatus;
+        role?: Role;
+      };
+    }>,
     reply: FastifyReply
   ) => {
     const result = await this.usersService.listUsersAdmin(request.query);

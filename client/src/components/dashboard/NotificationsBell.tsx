@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, BellOff, BellRing, CheckCheck, Info } from "lucide-react";
 import { toast } from "sonner";
@@ -101,9 +101,14 @@ export function NotificationsBell() {
 
   const [showIosHint] = useState(() => isIosBrowser() && !isStandaloneMode());
 
-  // Fallback: refetch notifications when window regains focus
+  const lastFocusRefetchRef = useRef(0);
+
+  // Fallback: refetch notifications when window regains focus (throttled to 45s)
   useEffect(() => {
     const onFocus = () => {
+      const now = Date.now();
+      if (now - lastFocusRefetchRef.current < 45_000) return;
+      lastFocusRefetchRef.current = now;
       void refetch();
     };
     window.addEventListener("focus", onFocus);

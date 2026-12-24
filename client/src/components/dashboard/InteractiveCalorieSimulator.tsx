@@ -63,21 +63,21 @@ const COOKING_STYLES: CookingStyle[] = [
 const FALLBACK_PRESETS = [
   {
     id: "fallback-mach",
-    name: "Mach Curry (Rui)",
+    name: "রুই মাছের ঝোল (Rui Fish Curry)",
     category: "Fish & Protein",
     kcalPer100g: 160,
     defaultCookingStyle: CookingStyle.STANDARD,
   },
   {
     id: "fallback-rice",
-    name: "Cooked White Rice",
+    name: "সাদা ভাত (Cooked White Rice)",
     category: "Grains & Rice",
     kcalPer100g: 130,
     defaultCookingStyle: CookingStyle.STANDARD,
   },
   {
     id: "fallback-kola",
-    name: "Kola Torkari",
+    name: "কাঁচকলা তরকারি (Kola Torkari)",
     category: "Vegetables & Torkari",
     kcalPer100g: 90,
     defaultCookingStyle: CookingStyle.LIGHT_JHOL,
@@ -93,10 +93,14 @@ export function InteractiveCalorieSimulator({
 }: InteractiveCalorieSimulatorProps) {
   const options = foods.length > 0 ? foods : FALLBACK_PRESETS;
   const defaultFood =
-    options.find((f) => f.name.toLowerCase().includes("mach")) ?? options[0];
+    options.find(
+      (f) =>
+        f.name.toLowerCase().includes("mach") ||
+        f.name.toLowerCase().includes("rui")
+    ) ?? options[0];
 
   const [selectedFoodName, setSelectedFoodName] = useState<string>(
-    defaultFood?.name ?? "Mach Curry (Rui)"
+    defaultFood?.name ?? "রুই মাছের ঝোল (Rui Fish Curry)"
   );
   const [grams, setGrams] = useState<number>(150);
   const [kcalPer100g, setKcalPer100g] = useState<number>(

@@ -32,11 +32,13 @@ export const workoutsApi = baseApi.injectEndpoints({
         return `/workouts/catalog${str ? `?${str}` : ""}`;
       },
       providesTags: ["WorkoutExercises"],
+      keepUnusedDataFor: 300,
     }),
 
     getWorkoutExercises: builder.query<{ exercises: WorkoutExercise[] }, void>({
       query: () => "/workouts/exercises",
       providesTags: ["WorkoutExercises"],
+      keepUnusedDataFor: 300,
     }),
     createWorkoutExercise: builder.mutation<
       { exercise: WorkoutExercise },

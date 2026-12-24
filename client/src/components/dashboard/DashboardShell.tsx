@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AuthThemeToggler } from "@/components/AuthThemeToggler";
+import { LogoutConfirmModal } from "@/components/auth/LogoutConfirmModal";
 import { Role } from "@/types/enum";
 import {
   NotificationsBell,
@@ -50,6 +51,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const user = useAppSelector((state) => state.user.user);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
 
   const [logout, { isLoading: isLoggingOut }] = useLogoutMutation();
   const [deletePushSubscription] = useDeletePushSubscriptionMutation();
@@ -161,7 +163,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           >
             <div className="flex size-10 items-center justify-center overflow-hidden rounded-md border border-border/60 bg-white shadow-2xs">
               <Image
-                src="/logo/l.webp"
+                src="/logo/logo.webp"
                 alt={`${appName} logo`}
                 width={40}
                 height={40}
@@ -252,7 +254,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               variant="ghost"
               size="icon"
               disabled={isLoggingOut}
-              onClick={handleLogout}
+              onClick={() => setLogoutModalOpen(true)}
               aria-label="Sign Out"
               className="shrink-0 rounded-md text-muted-foreground hover:text-destructive"
             >
@@ -282,7 +284,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 <div className="flex items-center gap-2">
                   <div className="flex size-10 items-center justify-center overflow-hidden rounded-md border border-border/60 bg-white">
                     <Image
-                      src="/logo/l.webp"
+                      src="/logo/logo.webp"
                       alt={`${appName} logo`}
                       width={40}
                       height={40}
@@ -364,7 +366,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               >
                 <div className="flex size-10 items-center justify-center overflow-hidden rounded-md border border-border/60 bg-white">
                   <Image
-                    src="/logo/l.webp"
+                    src="/logo/logo.webp"
                     alt={`${appName} logo`}
                     width={40}
                     height={40}
@@ -395,7 +397,9 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-10 gap-2 rounded-md border-border/70 bg-card px-3 shadow-2xs"
+                    size="icon"
+                    aria-label={user?.name ? `${user.name} account menu` : "Account menu"}
+                    className="size-10 rounded-md border-border/70 bg-card p-0 shadow-2xs"
                   >
                     <UserAvatar
                       id={user?.id}
@@ -403,12 +407,9 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                       name={user?.name}
                       gender={user?.gender}
                       avatar={user?.avatar}
-                      size="xs"
+                      size="sm"
                       rounded="md"
                     />
-                    <span className="hidden max-w-32 truncate text-xs font-medium sm:inline">
-                      {user?.username ? `@${user.username}` : user?.name || "Account"}
-                    </span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56 rounded-md">
@@ -448,7 +449,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     disabled={isLoggingOut}
-                    onClick={handleLogout}
+                    onClick={() => setLogoutModalOpen(true)}
                     className="cursor-pointer text-destructive focus:text-destructive"
                   >
                     <LogOut className="mr-2 size-4" aria-hidden="true" />
@@ -463,7 +464,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         <main
           id="dashboard-main"
           tabIndex={-1}
-          className="mx-auto w-full max-w-7xl flex-1 px-4 pt-5 pb-24 sm:px-6 sm:pt-6 lg:pb-10"
+          className="mx-auto w-full max-w-7xl flex-1 px-4 pt-5 pb-8 sm:px-6 sm:pt-6 sm:pb-10"
         >
           {(siteSettings?.maintenanceMode || siteSettings?.announcementBanner) && (
             <div className="mb-4 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-xs font-medium text-amber-800 dark:text-amber-200">
@@ -476,44 +477,14 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           )}
           {children}
         </main>
-
-        {/* Mobile Bottom Tab Bar */}
-        <nav
-          aria-label="Mobile bottom navigation"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-border/70 bg-card/95 px-2 py-1.5 backdrop-blur-md lg:hidden"
-        >
-          <div className="mx-auto flex max-w-md items-center justify-around gap-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active =
-                item.href === "/dashboard" || item.href === "/admin"
-                  ? pathname === item.href
-                  : pathname.startsWith(item.href);
-
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    "flex flex-1 flex-col items-center gap-0.5 rounded-md px-2 py-1.5 text-[10px] font-medium transition-colors",
-                    active
-                      ? "text-primary"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <Icon
-                    className={cn("size-4", active && "stroke-[2.25]")}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate max-w-16">
-                    {item.label.split(" ")[0]}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        </nav>
       </div>
+
+      <LogoutConfirmModal
+        open={logoutModalOpen}
+        onOpenChange={setLogoutModalOpen}
+        onConfirm={handleLogout}
+        isLoggingOut={isLoggingOut}
+      />
     </div>
   );
 }

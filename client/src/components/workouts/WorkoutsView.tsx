@@ -46,7 +46,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
+import { WorkoutCardSkeleton } from "@/components/skeletons/PageSkeletons";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { WorkoutAnimationFigure } from "@/components/workouts/WorkoutAnimationFigure";
 import { WorkoutVideoPlayer } from "@/components/workouts/WorkoutVideoPlayer";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -706,11 +707,14 @@ function WorkoutsViewContent() {
                     compact
                   />
                 ) : isCatalogLoading ? (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    <Skeleton className="h-48 rounded-xl" />
-                    <Skeleton className="h-48 rounded-xl" />
-                    <Skeleton className="h-48 rounded-xl" />
-                  </div>
+                  <SkeletonRegion
+                    label="Loading exercise catalog"
+                    className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"
+                  >
+                    <WorkoutCardSkeleton />
+                    <WorkoutCardSkeleton />
+                    <WorkoutCardSkeleton />
+                  </SkeletonRegion>
                 ) : (catalogData?.exercises ?? []).length > 0 ? (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {(catalogData?.exercises ?? []).map((ex) => {

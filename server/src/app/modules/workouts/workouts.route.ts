@@ -39,7 +39,7 @@ export function createWorkoutsRoutes(
 ): FastifyPluginAsyncZod {
   const controller = new WorkoutsController(workoutsService);
   const requireUser = requireRole(Role.USER);
-  const requireAdmin = requireRole(Role.ADMIN);
+  const requireUserOrAdmin = requireRole(Role.USER, Role.ADMIN);
 
   return async (app) => {
     app.addHook("preHandler", authenticate);
@@ -85,10 +85,10 @@ export function createWorkoutsRoutes(
     app.post(
       "/exercises",
       {
-        preHandler: requireAdmin,
+        preHandler: requireUserOrAdmin,
         schema: {
           tags: ["Workouts"],
-          summary: "Admin: create or update a workout exercise preset",
+          summary: "Create or update a personal workout exercise preset",
           security: [{ cookieAuth: [] }, { bearerAuth: [] }],
           body: createWorkoutExerciseBodySchema,
           response: {
@@ -105,10 +105,10 @@ export function createWorkoutsRoutes(
     app.delete(
       "/exercises/:id",
       {
-        preHandler: requireAdmin,
+        preHandler: requireUserOrAdmin,
         schema: {
           tags: ["Workouts"],
-          summary: "Admin: delete a workout exercise preset",
+          summary: "Delete a personal workout exercise preset",
           security: [{ cookieAuth: [] }, { bearerAuth: [] }],
           params: workoutIdParamsSchema,
           response: {
@@ -413,7 +413,6 @@ export function createAdminExercisesRoutes(
     app.post(
       "/sync-github",
       {
-        preHandler: requireAdmin,
         schema: {
           tags: ["Admin Exercises"],
           summary: "Sync all exercises from configured GitHub repository",

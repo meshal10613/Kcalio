@@ -631,13 +631,27 @@ export class FoodsService {
           throw new ConflictError(FOOD_MESSAGES.DUPLICATE_FOOD);
         }
 
-        const category = data.category?.trim() || inferFoodCategory(data.name);
+        const rawCategory = data.category?.trim() || inferFoodCategory(data.name);
+        let resolvedCategory = rawCategory;
+        let resolvedCategoryId: string | null = null;
+        if (typeof tx.foodCategory?.findUnique === "function") {
+          const matchedCat = await tx.foodCategory.findUnique({
+            where: { normalizedName: rawCategory.toLowerCase() },
+            select: { id: true, name: true },
+          });
+          if (matchedCat) {
+            resolvedCategory = matchedCat.name;
+            resolvedCategoryId = matchedCat.id;
+          }
+        }
+
         const food = await tx.foodItem.create({
           data: {
             createdById: adminId,
+            categoryId: resolvedCategoryId,
             name: data.name.trim(),
             normalizedName,
-            category,
+            category: resolvedCategory,
             kcalPer100g: data.kcalPer100g,
             proteinPer100g: data.proteinPer100g,
             carbsPer100g: data.carbsPer100g,

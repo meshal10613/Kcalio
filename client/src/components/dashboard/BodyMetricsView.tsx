@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { BodyMetricsChartSkeleton } from "@/components/skeletons/PageSkeletons";
 import { QueryErrorState } from "@/components/ui/query-error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -137,7 +138,8 @@ function BodyMetricsContent() {
 
   const {
     data: history,
-    isFetching: isHistoryLoading,
+    isLoading: isHistoryLoading,
+    isFetching: isHistoryFetching,
     isError: isHistoryError,
     refetch: refetchHistory,
   } = useGetBodyMetricsQuery({ range });
@@ -529,7 +531,7 @@ function BodyMetricsContent() {
               compact
             />
           ) : isHistoryLoading && entries.length === 0 ? (
-            <Skeleton className="h-62.5 w-full rounded-xl" />
+            <BodyMetricsChartSkeleton />
           ) : entries.length === 0 ? (
             <div className="flex h-55 flex-col items-center justify-center rounded-xl border border-dashed border-border p-4 text-center">
               <Scale
@@ -544,9 +546,16 @@ function BodyMetricsContent() {
               </p>
             </div>
           ) : !mounted ? (
-            <Skeleton className="h-62.5 w-full rounded-xl" />
+            <BodyMetricsChartSkeleton />
           ) : (
-            <BodyMetricsChart data={chartData} />
+            <div
+              className={cn(
+                "transition-opacity duration-150",
+                isHistoryFetching && "opacity-60"
+              )}
+            >
+              <BodyMetricsChart data={chartData} />
+            </div>
           )}
         </CardContent>
       </Card>

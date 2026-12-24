@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="Sustainable Target">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#bae6fd"/><stop offset="50%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#0284c7"/></linearGradient>
+    <linearGradient id="emerald" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#a7f3d0"/><stop offset="50%" stop-color="#10b981"/><stop offset="100%" stop-color="#047857"/></linearGradient>
+  </defs>
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="0 0; 0 -3; 0 0" dur="2.4s" repeatCount="indefinite"/>
+    <path d="M50 14 L78 28 L72 66 L50 86 L28 66 L22 28 Z" fill="url(#sky)" stroke="#0f172a" stroke-width="2.3" stroke-linejoin="round"/>
+    <path d="M50 22 L70 33 L65 62 L50 77 L35 62 L30 33 Z" fill="url(#emerald)"/>
+    <text x="50" y="56" text-anchor="middle" dominant-baseline="central" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-weight="900" font-size="21" fill="#fef08a" stroke="#7c2d12" stroke-width="3.5" paint-order="stroke" letter-spacing="-0.5">KCAL</text>
+    <path d="M84 16 L85.5 19.5 L89 21 L85.5 22.5 L84 26 L82.5 22.5 L79 21 L82.5 19.5 Z" fill="#38bdf8">
+      <animate attributeName="opacity" values="0.2;1;0.2" dur="1.9s" begin="0.5s" repeatCount="indefinite"/>
+    </path>
+  </g>
+</svg>

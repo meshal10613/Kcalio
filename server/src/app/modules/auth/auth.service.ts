@@ -7,9 +7,7 @@ import {
   type EmailDispatcher,
 } from "../../lib/email-queue";
 import {
-  sendOtpEmail,
   sendPasswordChangedEmail,
-  sendWelcomeEmail,
 } from "../../lib/email";
 import {
   BadRequestError,
@@ -230,6 +228,7 @@ export class AuthService {
     const access = await signAccessToken(
       {
         sub: user.id,
+        sid: sessionId,
         email: user.email,
         role: user.role,
         name: user.name,
@@ -250,7 +249,6 @@ export class AuthService {
       data: {
         id: sessionId,
         tokenHash,
-        refreshToken: refresh.token,
         userId: user.id,
         expiresAt,
         userAgent: userAgent?.slice(0, AUTH_CONSTANTS.USER_AGENT_MAX_LENGTH) ?? null,
@@ -404,13 +402,16 @@ export class AuthService {
       },
     });
 
-    return sendOtpEmail({
+    await this.emailDispatcher.enqueue({
+      kind: "otp",
       to: email,
       name,
       otp: rawOtp,
       purpose,
       expiresMinutes: 15,
     });
+
+    return env.NODE_ENV !== "production" ? { devPreview: rawOtp } : {};
   }
 
   async register(input: RegisterBody): Promise<RegisterResult> {
@@ -485,7 +486,8 @@ export class AuthService {
       ),
     ]);
 
-    const mailResult = await sendOtpEmail({
+    await this.emailDispatcher.enqueue({
+      kind: "otp",
       to: createdUser.email,
       name: createdUser.name,
       otp: rawOtp,
@@ -497,8 +499,8 @@ export class AuthService {
       message: AUTH_MESSAGES.REGISTER_SUCCESS,
       requiresOtp: true,
       email: createdUser.email,
-      ...(env.NODE_ENV !== "production" && mailResult.devPreview
-        ? { devPreviewOtp: mailResult.devPreview }
+      ...(env.NODE_ENV !== "production"
+        ? { devPreviewOtp: rawOtp }
         : {}),
     };
   }
@@ -555,6 +557,7 @@ export class AuthService {
     }
 
     if (user.status === UserStatus.PENDING) {
+      await this.enforceOtpSendLimits(user.id);
       const otpMail = await this.createAndSendAccountOtp(
         user.id,
         user.email,
@@ -759,18 +762,6 @@ export class AuthService {
       otp
     );
 
-    const tokens = await this.issueSessionRespectingLimit(
-      {
-        id: user.id,
-        email: user.email,
-        role: user.role as Role,
-        name: user.name,
-        mustChangePassword: user.account.mustChangePassword,
-      },
-      userAgent,
-      forceReplaceSessions
-    );
-
     const wasPending = user.status === UserStatus.PENDING;
     const [updatedUser] = await this.prisma.$transaction([
       this.prisma.user.update({
@@ -792,6 +783,18 @@ export class AuthService {
       }),
     ]);
 
+    const tokens = await this.issueSessionRespectingLimit(
+      {
+        id: updatedUser.id,
+        email: updatedUser.email,
+        role: updatedUser.role as Role,
+        name: updatedUser.name,
+        mustChangePassword: updatedUser.account?.mustChangePassword ?? false,
+      },
+      userAgent,
+      forceReplaceSessions
+    );
+
     const profile = toUserProfileDTO(updatedUser);
     await Promise.all([
       this.cache.set(
@@ -803,11 +806,14 @@ export class AuthService {
     ]);
 
     if (wasPending) {
-      void sendWelcomeEmail({
-        to: profile.email,
-        name: profile.name,
-        dailyCalorieGoal: profile.dailyCalorieGoal ?? 2000,
-      }).catch(() => undefined);
+      await this.emailDispatcher
+        .enqueue({
+          kind: "welcome",
+          to: profile.email,
+          name: profile.name,
+          dailyCalorieGoal: profile.dailyCalorieGoal ?? 2000,
+        })
+        .catch(() => undefined);
     }
 
     return { user: profile, tokens };
@@ -1125,6 +1131,7 @@ export class AuthService {
         accessTtl
       ),
       this.cache.del(cacheKeys.userProfile(userId)),
+      this.cache.del(cacheKeys.authUser(userId)),
     ]);
 
     if (userEmail) {

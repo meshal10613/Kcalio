@@ -978,6 +978,151 @@ export function MilestoneBadgeEmblem({
           </g>
         );
 
+      case "PERFECT_BMI":
+        return (
+          <g>
+            <path
+              d="M24 52 L10 38 L18 56 L30 70 L50 82 L70 70 L82 56 L90 38 L76 52 Z"
+              fill={`url(#${emeraldGrad})`}
+              stroke="#0f172a"
+              strokeWidth="2.1"
+              strokeLinejoin="round"
+            />
+            <polygon
+              points="50,14 74,30 74,64 50,82 26,64 26,30"
+              fill={`url(#${goldGrad})`}
+              stroke="#7c2d12"
+              strokeWidth="2.2"
+              strokeLinejoin="round"
+            />
+            <polygon
+              points="50,21 67,34 67,60 50,74 33,60 33,34"
+              fill={`url(#${emeraldGrad})`}
+              className="kcalio-badge-pulse"
+            />
+            <CrestNumber value="BMI" />
+          </g>
+        );
+
+      case "OPTIMAL_BMR":
+        return (
+          <g>
+            <g className="kcalio-badge-spin">
+              {[0, 60, 120, 180, 240, 300].map((angle) => (
+                <path
+                  key={angle}
+                  d="M50 8 L58 25 L50 40 L42 25 Z"
+                  fill={`url(#${fireGrad})`}
+                  stroke="#7c2d12"
+                  strokeWidth="1.9"
+                  strokeLinejoin="round"
+                  transform={`rotate(${angle} 50 50)`}
+                />
+              ))}
+            </g>
+            <circle
+              cx="50"
+              cy="50"
+              r="24"
+              fill={`url(#${goldGrad})`}
+              stroke="#7c2d12"
+              strokeWidth="2.2"
+            />
+            <circle
+              cx="50"
+              cy="50"
+              r="18"
+              fill={`url(#${crimsonGrad})`}
+              className="kcalio-badge-pulse"
+            />
+            <CrestNumber value="BMR" />
+          </g>
+        );
+
+      case "BODY_BALANCE_MASTER":
+        return (
+          <g>
+            <path
+              d="M46 60 L12 36 L16 52 L28 62 L46 68 Z"
+              fill={`url(#${emeraldGrad})`}
+              stroke="#0f172a"
+              strokeWidth="2.1"
+              strokeLinejoin="round"
+              className="kcalio-badge-wing-l"
+            />
+            <path
+              d="M54 60 L88 36 L84 52 L72 62 L54 68 Z"
+              fill={`url(#${emeraldGrad})`}
+              stroke="#0f172a"
+              strokeWidth="2.1"
+              strokeLinejoin="round"
+              className="kcalio-badge-wing-r"
+            />
+            <polygon
+              points="50,14 76,50 50,86 24,50"
+              fill={`url(#${goldGrad})`}
+              stroke="#7c2d12"
+              strokeWidth="2.3"
+              strokeLinejoin="round"
+            />
+            <polygon
+              points="50,23 67,50 50,77 33,50"
+              fill={`url(#${royalGrad})`}
+              className="kcalio-badge-pulse"
+            />
+            <CrestNumber value="100%" />
+          </g>
+        );
+
+      case "GOAL_WEIGHT_ACHIEVED":
+        return (
+          <g>
+            <circle
+              cx="50"
+              cy="50"
+              r="34"
+              fill={`url(#${royalGrad})`}
+              stroke="#0f172a"
+              strokeWidth="2.2"
+            />
+            <circle
+              cx="50"
+              cy="50"
+              r="25"
+              fill={`url(#${goldGrad})`}
+              stroke="#7c2d12"
+              strokeWidth="2"
+            />
+            <circle
+              cx="50"
+              cy="50"
+              r="16"
+              fill={`url(#${emeraldGrad})`}
+              className="kcalio-badge-pulse"
+            />
+            <CrestNumber value="GOAL" />
+          </g>
+        );
+
+      case "SUSTAINABLE_GOAL":
+        return (
+          <g>
+            <path
+              d="M50 14 L78 28 L72 66 L50 86 L28 66 L22 28 Z"
+              fill={`url(#${skyGrad})`}
+              stroke="#0f172a"
+              strokeWidth="2.3"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M50 22 L70 33 L65 62 L50 77 L35 62 L30 33 Z"
+              fill={`url(#${emeraldGrad})`}
+              className="kcalio-badge-pulse"
+            />
+            <CrestNumber value="KCAL" />
+          </g>
+        );
+
       case "WEIGHT_LOGGER_10":
         return (
           <g>

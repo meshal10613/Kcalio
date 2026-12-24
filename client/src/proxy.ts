@@ -39,10 +39,16 @@ function base64UrlToUint8Array(input: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+let warnedMissingJwtSecret = false;
+
 /**
  * Local JWT check in proxy.ts to avoid a redundant /api/users/profile round-trip
  * on every navigation. The Fastify API remains the authority on token revocation
  * and user status when the Server Layout performs its single deduplicated fetch.
+ *
+ * NOTE: `JWT_SECRET` must match `server/.env` so proxy.ts can verify access
+ * tokens locally without falling back to `POST /api/v1/auth/refresh` on every
+ * navigation.
  */
 async function verifyAccessTokenLocally(
   token: string
@@ -54,10 +60,21 @@ async function verifyAccessTokenLocally(
     }
 
     const secret = process.env.JWT_SECRET?.trim();
-    if (!secret && process.env.NODE_ENV === "production") {
-      return null;
-    }
-    if (secret && typeof crypto !== "undefined" && crypto.subtle) {
+    const allowUnverifiedDev =
+      process.env.NODE_ENV !== "production" &&
+      process.env.ALLOW_UNVERIFIED_DEV_JWT === "true";
+
+    if (!secret) {
+      if (!warnedMissingJwtSecret) {
+        warnedMissingJwtSecret = true;
+        console.warn(
+          "[Kcalio proxy] JWT_SECRET is not set in client environment; local token verification is disabled."
+        );
+      }
+      if (!allowUnverifiedDev) {
+        return null;
+      }
+    } else if (typeof crypto !== "undefined" && crypto.subtle) {
       const key = await crypto.subtle.importKey(
         "raw",
         new TextEncoder().encode(secret),
@@ -69,6 +86,8 @@ async function verifyAccessTokenLocally(
       const sig = base64UrlToUint8Array(parts[2]);
       const valid = await crypto.subtle.verify("HMAC", key, sig, signingInput);
       if (!valid) return null;
+    } else {
+      return null;
     }
 
     const payloadJson = new TextDecoder().decode(base64UrlToUint8Array(parts[1]));

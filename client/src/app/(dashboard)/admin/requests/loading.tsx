@@ -1,5 +1,5 @@
-import { AdminFoodsSkeleton } from "@/components/skeletons/PageSkeletons";
+import { AdminRequestsSkeleton } from "@/components/skeletons/PageSkeletons";
 
 export default function Loading() {
-  return <AdminFoodsSkeleton />;
+  return <AdminRequestsSkeleton />;
 }

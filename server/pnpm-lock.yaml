@@ -11,6 +11,9 @@ importers:
       '@aws-sdk/client-s3':
         specifier: ^3.1196.0
         version: 3.1196.0
+      '@fastify/compress':
+        specifier: ^9.4.3
+        version: 9.4.3
       '@fastify/cookie':
         specifier: ^11.1.6
         version: 11.1.6
@@ -427,6 +430,9 @@ packages:
 
   '@fastify/busboy@3.2.7':
     resolution: {integrity: sha512-IVR+ecpSAJX1VOn0VsDccT8dIqgekrpzxgDrZxdZoz+DCYh3OyYyaBS52zsz+qu6ruPeMrFo2fjZoMvp8SLYnQ==}
+
+  '@fastify/compress@9.4.3':
+    resolution: {integrity: sha512-Il7KYWbcEKsVtJFcMoJHpaROWHdVxXedgoHROBXk+dfmfWcT2sr9X68nzj/x78hfk/Y8p0iSEUwX9XHy6/oeOg==}
 
   '@fastify/cookie@11.1.6':
     resolution: {integrity: sha512-qrbeQYm1FFLKdyEz810EceVcm5SpAZIWKLFfJJlhYvsUZTlbPbBiSXSWyt5aF/tBo9yy63SojZ3dU/vJ14BSWw==}
@@ -2769,6 +2775,12 @@ snapshots:
       fast-uri: 4.2.4
 
   '@fastify/busboy@3.2.7': {}
+
+  '@fastify/compress@9.4.3':
+    dependencies:
+      '@fastify/accept-negotiator': 2.1.3
+      fastify-plugin: 6.0.1
+      mime-db: 1.54.0
 
   '@fastify/cookie@11.1.6':
     dependencies:

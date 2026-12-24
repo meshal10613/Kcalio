@@ -35,7 +35,7 @@ const BANGLADESHI_FOOD_PRESETS: Array<{
   defaultCookingStyle: CookingStyle;
 }> = [
   {
-    name: "Cooked White Rice",
+    name: "সাদা ভাত (Cooked White Rice)",
     category: "Grains & Rice",
     kcalPer100g: 130,
     proteinPer100g: 2.7,
@@ -44,7 +44,7 @@ const BANGLADESHI_FOOD_PRESETS: Array<{
     defaultCookingStyle: CookingStyle.STANDARD,
   },
   {
-    name: "Lal Ruti (Whole Wheat Roti)",
+    name: "লাল রুটি (Whole Wheat Roti)",
     category: "Grains & Rice",
     kcalPer100g: 240,
     proteinPer100g: 8.0,
@@ -53,7 +53,7 @@ const BANGLADESHI_FOOD_PRESETS: Array<{
     defaultCookingStyle: CookingStyle.STANDARD,
   },
   {
-    name: "Home-Cooked Paratha",
+    name: "ঘরের পরোটা (Home-Cooked Paratha)",
     category: "Grains & Rice",
     kcalPer100g: 325,
     proteinPer100g: 6.5,
@@ -62,7 +62,7 @@ const BANGLADESHI_FOOD_PRESETS: Array<{
     defaultCookingStyle: CookingStyle.STANDARD,
   },
   {
-    name: "Kola Torkari",
+    name: "কাঁচকলা তরকারি (Kola Torkari)",
     category: "Vegetables & Torkari",
     kcalPer100g: 90,
     proteinPer100g: 1.8,
@@ -71,7 +71,7 @@ const BANGLADESHI_FOOD_PRESETS: Array<{
     defaultCookingStyle: CookingStyle.LIGHT_JHOL,
   },
   {
-    name: "Mach Curry (Rui)",
+    name: "রুই মাছের ঝোল (Rui Fish Curry)",
     category: "Fish & Protein",
     kcalPer100g: 160,
     proteinPer100g: 16.0,
@@ -80,7 +80,7 @@ const BANGLADESHI_FOOD_PRESETS: Array<{
     defaultCookingStyle: CookingStyle.STANDARD,
   },
   {
-    name: "Ilish Bhuna",
+    name: "ইলিশ ভুনা (Ilish Bhuna)",
     category: "Fish & Protein",
     kcalPer100g: 265,
     proteinPer100g: 19.0,
@@ -89,7 +89,7 @@ const BANGLADESHI_FOOD_PRESETS: Array<{
     defaultCookingStyle: CookingStyle.RICH_BHUNA,
   },
   {
-    name: "Murgir Mangsho (Chicken Curry)",
+    name: "মুরগির মাংস (Chicken Curry)",
     category: "Fish & Protein",
     kcalPer100g: 175,
     proteinPer100g: 18.0,
@@ -98,7 +98,7 @@ const BANGLADESHI_FOOD_PRESETS: Array<{
     defaultCookingStyle: CookingStyle.STANDARD,
   },
   {
-    name: "Masoor Dal",
+    name: "মসুর ডাল (Masoor Dal)",
     category: "Dal & Legumes",
     kcalPer100g: 115,
     proteinPer100g: 7.5,
@@ -107,7 +107,7 @@ const BANGLADESHI_FOOD_PRESETS: Array<{
     defaultCookingStyle: CookingStyle.LIGHT_JHOL,
   },
   {
-    name: "Shak Bhaji (Spinach Stir-Fry)",
+    name: "শাক ভাজি (Spinach Stir-Fry)",
     category: "Vegetables & Torkari",
     kcalPer100g: 65,
     proteinPer100g: 3.0,
@@ -116,7 +116,7 @@ const BANGLADESHI_FOOD_PRESETS: Array<{
     defaultCookingStyle: CookingStyle.STANDARD,
   },
   {
-    name: "Dim Bhaji / Omelette",
+    name: "ডিম ভাজি (Omelette)",
     category: "Fish & Protein",
     kcalPer100g: 155,
     proteinPer100g: 13.0,
@@ -125,7 +125,7 @@ const BANGLADESHI_FOOD_PRESETS: Array<{
     defaultCookingStyle: CookingStyle.STANDARD,
   },
   {
-    name: "Aloo Bhorta",
+    name: "আলু ভর্তা (Aloo Bhorta)",
     category: "Vegetables & Torkari",
     kcalPer100g: 135,
     proteinPer100g: 2.4,
@@ -134,7 +134,7 @@ const BANGLADESHI_FOOD_PRESETS: Array<{
     defaultCookingStyle: CookingStyle.STANDARD,
   },
   {
-    name: "Begun Bhorta",
+    name: "বেগুন ভর্তা (Begun Bhorta)",
     category: "Vegetables & Torkari",
     kcalPer100g: 105,
     proteinPer100g: 1.8,
@@ -143,7 +143,7 @@ const BANGLADESHI_FOOD_PRESETS: Array<{
     defaultCookingStyle: CookingStyle.STANDARD,
   },
   {
-    name: "Guava (Peyara)",
+    name: "পেয়ারা (Guava)",
     category: "Fruits & Snacks",
     kcalPer100g: 68,
     proteinPer100g: 2.6,
@@ -152,7 +152,7 @@ const BANGLADESHI_FOOD_PRESETS: Array<{
     defaultCookingStyle: CookingStyle.STANDARD,
   },
   {
-    name: "Muri & Chanachur",
+    name: "মুড়ি ও চানাচুর (Muri & Chanachur)",
     category: "Fruits & Snacks",
     kcalPer100g: 390,
     proteinPer100g: 8.5,
@@ -161,7 +161,7 @@ const BANGLADESHI_FOOD_PRESETS: Array<{
     defaultCookingStyle: CookingStyle.STANDARD,
   },
   {
-    name: "Dudh Cha (Milk Tea)",
+    name: "দুধ চা (Milk Tea)",
     category: "Beverages & Drinks",
     kcalPer100g: 52,
     proteinPer100g: 1.4,
@@ -347,7 +347,7 @@ async function main() {
       {
         date: today,
         period: MealPeriod.BREAKFAST,
-        foodName: "Lal Ruti (Whole Wheat Roti)",
+        foodName: "লাল রুটি (Whole Wheat Roti)",
         category: "Grains & Rice",
         grams: 120,
         kcalPer100g: 240,
@@ -358,7 +358,7 @@ async function main() {
       {
         date: today,
         period: MealPeriod.BREAKFAST,
-        foodName: "Dim Bhaji / Omelette",
+        foodName: "ডিম ভাজি (Omelette)",
         category: "Fish & Protein",
         grams: 68,
         kcalPer100g: 155,
@@ -369,7 +369,7 @@ async function main() {
       {
         date: today,
         period: MealPeriod.BREAKFAST,
-        foodName: "Dudh Cha (Milk Tea)",
+        foodName: "দুধ চা (Milk Tea)",
         category: "Beverages & Drinks",
         grams: 100,
         kcalPer100g: 52,
@@ -380,7 +380,7 @@ async function main() {
       {
         date: today,
         period: MealPeriod.LUNCH,
-        foodName: "Cooked White Rice",
+        foodName: "সাদা ভাত (Cooked White Rice)",
         category: "Grains & Rice",
         grams: 250,
         kcalPer100g: 130,
@@ -391,7 +391,7 @@ async function main() {
       {
         date: today,
         period: MealPeriod.LUNCH,
-        foodName: "Mach Curry (Rui)",
+        foodName: "রুই মাছের ঝোল (Rui Fish Curry)",
         category: "Fish & Protein",
         grams: 150,
         kcalPer100g: 160,
@@ -402,7 +402,7 @@ async function main() {
       {
         date: today,
         period: MealPeriod.LUNCH,
-        foodName: "Kola Torkari",
+        foodName: "কাঁচকলা তরকারি (Kola Torkari)",
         category: "Vegetables & Torkari",
         grams: 158,
         kcalPer100g: 90,
@@ -413,7 +413,7 @@ async function main() {
       {
         date: today,
         period: MealPeriod.AFTERNOON_SNACK,
-        foodName: "Guava (Peyara)",
+        foodName: "পেয়ারা (Guava)",
         category: "Fruits & Snacks",
         grams: 100,
         kcalPer100g: 68,
@@ -424,7 +424,7 @@ async function main() {
       {
         date: startOfUtcDay(-1),
         period: MealPeriod.BREAKFAST,
-        foodName: "Home-Cooked Paratha",
+        foodName: "ঘরের পরোটা (Home-Cooked Paratha)",
         category: "Grains & Rice",
         grams: 140,
         kcalPer100g: 325,
@@ -434,7 +434,7 @@ async function main() {
       {
         date: startOfUtcDay(-1),
         period: MealPeriod.LUNCH,
-        foodName: "Cooked White Rice",
+        foodName: "সাদা ভাত (Cooked White Rice)",
         category: "Grains & Rice",
         grams: 260,
         kcalPer100g: 130,
@@ -444,7 +444,7 @@ async function main() {
       {
         date: startOfUtcDay(-1),
         period: MealPeriod.LUNCH,
-        foodName: "Ilish Bhuna",
+        foodName: "ইলিশ ভুনা (Ilish Bhuna)",
         category: "Fish & Protein",
         grams: 150,
         kcalPer100g: 265,
@@ -454,7 +454,7 @@ async function main() {
       {
         date: startOfUtcDay(-1),
         period: MealPeriod.DINNER,
-        foodName: "Masoor Dal",
+        foodName: "মসুর ডাল (Masoor Dal)",
         category: "Dal & Legumes",
         grams: 180,
         kcalPer100g: 115,
@@ -464,7 +464,7 @@ async function main() {
       {
         date: startOfUtcDay(-2),
         period: MealPeriod.BREAKFAST,
-        foodName: "Lal Ruti (Whole Wheat Roti)",
+        foodName: "লাল রুটি (Whole Wheat Roti)",
         category: "Grains & Rice",
         grams: 150,
         kcalPer100g: 240,
@@ -474,7 +474,7 @@ async function main() {
       {
         date: startOfUtcDay(-2),
         period: MealPeriod.LUNCH,
-        foodName: "Cooked White Rice",
+        foodName: "সাদা ভাত (Cooked White Rice)",
         category: "Grains & Rice",
         grams: 240,
         kcalPer100g: 130,
@@ -484,7 +484,7 @@ async function main() {
       {
         date: startOfUtcDay(-2),
         period: MealPeriod.LUNCH,
-        foodName: "Murgir Mangsho (Chicken Curry)",
+        foodName: "মুরগির মাংস (Chicken Curry)",
         category: "Fish & Protein",
         grams: 200,
         kcalPer100g: 175,
@@ -494,7 +494,7 @@ async function main() {
       {
         date: startOfUtcDay(-2),
         period: MealPeriod.DINNER,
-        foodName: "Cooked White Rice",
+        foodName: "সাদা ভাত (Cooked White Rice)",
         category: "Grains & Rice",
         grams: 200,
         kcalPer100g: 130,
@@ -504,7 +504,7 @@ async function main() {
       {
         date: startOfUtcDay(-2),
         period: MealPeriod.DINNER,
-        foodName: "Aloo Bhorta",
+        foodName: "আলু ভর্তা (Aloo Bhorta)",
         category: "Vegetables & Torkari",
         grams: 150,
         kcalPer100g: 135,
@@ -514,7 +514,7 @@ async function main() {
       {
         date: startOfUtcDay(-3),
         period: MealPeriod.BREAKFAST,
-        foodName: "Lal Ruti (Whole Wheat Roti)",
+        foodName: "লাল রুটি (Whole Wheat Roti)",
         category: "Grains & Rice",
         grams: 140,
         kcalPer100g: 240,
@@ -524,7 +524,7 @@ async function main() {
       {
         date: startOfUtcDay(-3),
         period: MealPeriod.LUNCH,
-        foodName: "Cooked White Rice",
+        foodName: "সাদা ভাত (Cooked White Rice)",
         category: "Grains & Rice",
         grams: 280,
         kcalPer100g: 130,
@@ -534,7 +534,7 @@ async function main() {
       {
         date: startOfUtcDay(-3),
         period: MealPeriod.LUNCH,
-        foodName: "Mach Curry (Rui)",
+        foodName: "রুই মাছের ঝোল (Rui Fish Curry)",
         category: "Fish & Protein",
         grams: 200,
         kcalPer100g: 160,
@@ -544,7 +544,7 @@ async function main() {
       {
         date: startOfUtcDay(-3),
         period: MealPeriod.AFTERNOON_SNACK,
-        foodName: "Muri & Chanachur",
+        foodName: "মুড়ি ও চানাচুর (Muri & Chanachur)",
         category: "Fruits & Snacks",
         grams: 75,
         kcalPer100g: 390,
@@ -554,7 +554,7 @@ async function main() {
       {
         date: startOfUtcDay(-3),
         period: MealPeriod.DINNER,
-        foodName: "Shak Bhaji (Spinach Stir-Fry)",
+        foodName: "শাক ভাজি (Spinach Stir-Fry)",
         category: "Vegetables & Torkari",
         grams: 220,
         kcalPer100g: 65,
@@ -564,7 +564,7 @@ async function main() {
       {
         date: startOfUtcDay(-4),
         period: MealPeriod.BREAKFAST,
-        foodName: "Dim Bhaji / Omelette",
+        foodName: "ডিম ভাজি (Omelette)",
         category: "Fish & Protein",
         grams: 120,
         kcalPer100g: 155,
@@ -574,7 +574,7 @@ async function main() {
       {
         date: startOfUtcDay(-4),
         period: MealPeriod.BREAKFAST,
-        foodName: "Home-Cooked Paratha",
+        foodName: "ঘরের পরোটা (Home-Cooked Paratha)",
         category: "Grains & Rice",
         grams: 110,
         kcalPer100g: 325,
@@ -584,7 +584,7 @@ async function main() {
       {
         date: startOfUtcDay(-4),
         period: MealPeriod.LUNCH,
-        foodName: "Cooked White Rice",
+        foodName: "সাদা ভাত (Cooked White Rice)",
         category: "Grains & Rice",
         grams: 270,
         kcalPer100g: 130,
@@ -594,7 +594,7 @@ async function main() {
       {
         date: startOfUtcDay(-4),
         period: MealPeriod.LUNCH,
-        foodName: "Murgir Mangsho (Chicken Curry)",
+        foodName: "মুরগির মাংস (Chicken Curry)",
         category: "Fish & Protein",
         grams: 240,
         kcalPer100g: 175,
@@ -604,7 +604,7 @@ async function main() {
       {
         date: startOfUtcDay(-4),
         period: MealPeriod.DINNER,
-        foodName: "Begun Bhorta",
+        foodName: "বেগুন ভর্তা (Begun Bhorta)",
         category: "Vegetables & Torkari",
         grams: 160,
         kcalPer100g: 105,
@@ -614,7 +614,7 @@ async function main() {
       {
         date: startOfUtcDay(-5),
         period: MealPeriod.BREAKFAST,
-        foodName: "Lal Ruti (Whole Wheat Roti)",
+        foodName: "লাল রুটি (Whole Wheat Roti)",
         category: "Grains & Rice",
         grams: 130,
         kcalPer100g: 240,
@@ -624,7 +624,7 @@ async function main() {
       {
         date: startOfUtcDay(-5),
         period: MealPeriod.LUNCH,
-        foodName: "Cooked White Rice",
+        foodName: "সাদা ভাত (Cooked White Rice)",
         category: "Grains & Rice",
         grams: 250,
         kcalPer100g: 130,
@@ -634,7 +634,7 @@ async function main() {
       {
         date: startOfUtcDay(-5),
         period: MealPeriod.LUNCH,
-        foodName: "Masoor Dal",
+        foodName: "মসুর ডাল (Masoor Dal)",
         category: "Dal & Legumes",
         grams: 220,
         kcalPer100g: 115,
@@ -644,7 +644,7 @@ async function main() {
       {
         date: startOfUtcDay(-5),
         period: MealPeriod.DINNER,
-        foodName: "Mach Curry (Rui)",
+        foodName: "রুই মাছের ঝোল (Rui Fish Curry)",
         category: "Fish & Protein",
         grams: 180,
         kcalPer100g: 160,
@@ -654,7 +654,7 @@ async function main() {
       {
         date: startOfUtcDay(-6),
         period: MealPeriod.BREAKFAST,
-        foodName: "Lal Ruti (Whole Wheat Roti)",
+        foodName: "লাল রুটি (Whole Wheat Roti)",
         category: "Grains & Rice",
         grams: 140,
         kcalPer100g: 240,
@@ -664,7 +664,7 @@ async function main() {
       {
         date: startOfUtcDay(-6),
         period: MealPeriod.LUNCH,
-        foodName: "Cooked White Rice",
+        foodName: "সাদা ভাত (Cooked White Rice)",
         category: "Grains & Rice",
         grams: 260,
         kcalPer100g: 130,
@@ -674,7 +674,7 @@ async function main() {
       {
         date: startOfUtcDay(-6),
         period: MealPeriod.LUNCH,
-        foodName: "Murgir Mangsho (Chicken Curry)",
+        foodName: "মুরগির মাংস (Chicken Curry)",
         category: "Fish & Protein",
         grams: 210,
         kcalPer100g: 175,
@@ -684,7 +684,7 @@ async function main() {
       {
         date: startOfUtcDay(-6),
         period: MealPeriod.SUPPER,
-        foodName: "Guava (Peyara)",
+        foodName: "পেয়ারা (Guava)",
         category: "Fruits & Snacks",
         grams: 150,
         kcalPer100g: 68,

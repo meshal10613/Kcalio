@@ -11,6 +11,7 @@ export interface CacheService {
 
 export const cacheKeys = {
   userProfile: (userId: string) => `kcalio:user:profile:${userId}`,
+  sessionUser: (userId: string) => `kcalio:user:session:${userId}`,
   publicProfile: (username: string) =>
     `kcalio:user:public:${username.trim().toLowerCase()}`,
   authUser: (userId: string) => `kcalio:auth:user:${userId}`,
@@ -24,7 +25,14 @@ export const cacheKeys = {
   bodyMetrics: (userId: string, range: string, version = "0") =>
     `kcalio:metrics:${userId}:v${version}:${range}`,
   workoutsLibrary: (userId: string) => `kcalio:workouts:lib:${userId}`,
+  categoriesPublic: () => `kcalio:categories:public`,
+  exercisesCatalogVersion: () => `kcalio:v:exercises`,
+  exercisesCatalog: (queryKey: string, version = "0") =>
+    `kcalio:exercises:catalog:v${version}:${queryKey}`,
+  adminMonitorStats: () => `kcalio:admin:monitor:stats`,
+  adminBadgesStats: () => `kcalio:admin:badges:stats`,
   revokedAccessJti: (jti: string) => `kcalio:auth:revoked-jti:${jti}`,
+  revokedSession: (sessionId: string) => `kcalio:auth:revoked-session:${sessionId}`,
   revokedBefore: (userId: string) => `kcalio:auth:revoked-before:${userId}`,
   otpAttempts: (userId: string) => `kcalio:auth:otp-attempts:${userId}`,
   otpCooldown: (userId: string) => `kcalio:auth:otp-cooldown:${userId}`,
@@ -44,6 +52,9 @@ export const CACHE_TTL = {
   OTP_SEND_WINDOW_SECONDS: 900,
   REFRESH_GRACE_SECONDS: 10,
   SITE_SETTINGS_SECONDS: 60,
+  ADMIN_MONITOR_SECONDS: 60,
+  ADMIN_BADGES_SECONDS: 120,
+  EXERCISES_CATALOG_SECONDS: 300,
   VERSION_SECONDS: 86400,
 } as const;
 

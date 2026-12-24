@@ -1,5 +1,16 @@
 import type { PrismaClient } from "../../../generated/prisma/client";
-import { DEFAULT_TIMEZONE, Role, getTodayDateKey, toDateKey } from "../../lib/nutrition";
+import {
+  ACTIVITY_MULTIPLIER,
+  ActivityLevel,
+  DEFAULT_TIMEZONE,
+  Gender,
+  Role,
+  calculateAge,
+  calculateBmi,
+  calculateBmr,
+  getTodayDateKey,
+  toDateKey,
+} from "../../lib/nutrition";
 
 export interface DailyStreaksSummary {
   workoutStreak: number;
@@ -384,7 +395,54 @@ export const MILESTONE_BADGE_CATALOG: ReadonlyArray<{
     category: "metrics",
     tier: "gold",
   },
+  {
+    key: "PERFECT_BMI",
+    title: "Ideal BMI",
+    description: "Maintained a healthy BMI within the ideal 18.5 – 24.9 range.",
+    category: "metrics",
+    tier: "gold",
+  },
+  {
+    key: "OPTIMAL_BMR",
+    title: "Metabolic Prime",
+    description: "BMR is balanced within ±8% of your ideal-BMI metabolic baseline.",
+    category: "metrics",
+    tier: "gold",
+  },
+  {
+    key: "BODY_BALANCE_MASTER",
+    title: "Metabolic Harmony",
+    description: "Achieved both an ideal BMI and optimal BMR simultaneously.",
+    category: "metrics",
+    tier: "gold",
+  },
+  {
+    key: "GOAL_WEIGHT_ACHIEVED",
+    title: "Target Reached",
+    description: "Current weight is within 0.5 kg of your personal target weight.",
+    category: "metrics",
+    tier: "gold",
+  },
+  {
+    key: "SUSTAINABLE_GOAL",
+    title: "Sustainable Target",
+    description: "Daily calorie goal is aligned within a healthy 75% – 125% TDEE range.",
+    category: "calorie",
+    tier: "silver",
+  },
 ];
+
+/**
+ * Dynamic status badges are earned while the user's current metrics/goals
+ * meet the criteria and automatically removed if they fall out of range.
+ */
+export const DYNAMIC_BADGE_KEYS = new Set<string>([
+  "PERFECT_BMI",
+  "OPTIMAL_BMR",
+  "BODY_BALANCE_MASTER",
+  "GOAL_WEIGHT_ACHIEVED",
+  "SUSTAINABLE_GOAL",
+]);
 
 function shiftDateKey(dateKey: string, deltaDays: number): string {
   const parts = dateKey.split("-").map(Number);
@@ -470,6 +528,8 @@ async function loadStreakInputs(
     totalMetricsCount,
     existingBadges,
     scheduleRows,
+    userProfile,
+    latestMetric,
   ] = await Promise.all([
     prisma.mealLog.count({ where: { userId: user.id } }),
     prisma.dailyWorkoutLog.count({ where: { userId: user.id, completed: true } }),
@@ -484,6 +544,27 @@ async function loadStreakInputs(
           select: { dayOfWeek: true, isRestDay: true },
         })
       : Promise.resolve([]),
+    typeof prisma.user?.findUnique === "function"
+      ? prisma.user.findUnique({
+          where: { id: user.id },
+          select: {
+            weight: true,
+            height: true,
+            dateOfBirth: true,
+            gender: true,
+            targetWeight: true,
+            activityLevel: true,
+            dailyCalorieGoal: true,
+          },
+        })
+      : Promise.resolve(null),
+    typeof prisma.bodyMetricLog?.findFirst === "function"
+      ? prisma.bodyMetricLog.findFirst({
+          where: { userId: user.id },
+          orderBy: [{ date: "desc" }],
+          select: { weight: true, height: true, bmi: true, bmr: true },
+        })
+      : Promise.resolve(null),
   ]);
 
   if (
@@ -641,7 +722,89 @@ async function loadStreakInputs(
     if (totalMetricsCount >= n) qualifiedKeys.add(`WEIGHT_LOGGER_${n}`);
   }
 
-  return { streaks, existingBadges, qualifiedKeys };
+  // Dynamic body & metabolic status badges (earned when in range, removed when out of range)
+  const currentWeight = latestMetric?.weight ?? userProfile?.weight ?? null;
+  const currentHeight = latestMetric?.height ?? userProfile?.height ?? null;
+  const currentBmi =
+    calculateBmi(currentWeight, currentHeight) ?? latestMetric?.bmi ?? null;
+  const currentAge = calculateAge(userProfile?.dateOfBirth ?? null);
+  const currentGender = (userProfile?.gender as Gender | null) ?? null;
+  const currentBmr =
+    calculateBmr({
+      weightKg: currentWeight,
+      heightCm: currentHeight,
+      age: currentAge,
+      gender: currentGender,
+    }) ??
+    latestMetric?.bmr ??
+    null;
+
+  if (currentBmi !== null && currentBmi >= 18.5 && currentBmi <= 24.9) {
+    qualifiedKeys.add("PERFECT_BMI");
+  }
+
+  if (
+    currentBmr !== null &&
+    currentBmr >= 900 &&
+    currentHeight &&
+    currentHeight > 0 &&
+    currentAge !== null &&
+    currentGender
+  ) {
+    const heightM = currentHeight / 100;
+    const idealWeightKg = 21.7 * heightM * heightM;
+    const idealBmr = calculateBmr({
+      weightKg: idealWeightKg,
+      heightCm: currentHeight,
+      age: currentAge,
+      gender: currentGender,
+    });
+    if (idealBmr && idealBmr > 0) {
+      const relativeDiff = Math.abs(currentBmr - idealBmr) / idealBmr;
+      if (relativeDiff <= 0.08) {
+        qualifiedKeys.add("OPTIMAL_BMR");
+      }
+    }
+  }
+
+  if (qualifiedKeys.has("PERFECT_BMI") && qualifiedKeys.has("OPTIMAL_BMR")) {
+    qualifiedKeys.add("BODY_BALANCE_MASTER");
+  }
+
+  if (
+    currentWeight !== null &&
+    userProfile?.targetWeight !== null &&
+    userProfile?.targetWeight !== undefined &&
+    userProfile.targetWeight > 0 &&
+    Math.abs(currentWeight - userProfile.targetWeight) <= 0.5
+  ) {
+    qualifiedKeys.add("GOAL_WEIGHT_ACHIEVED");
+  }
+
+  if (currentBmr !== null && currentBmr > 0) {
+    const activity =
+      (userProfile?.activityLevel as ActivityLevel | null) ??
+      ActivityLevel.MODERATE;
+    const tdee = Math.round(
+      currentBmr * (ACTIVITY_MULTIPLIER[activity] ?? 1.55)
+    );
+    const goalKcal = userProfile?.dailyCalorieGoal ?? user.dailyCalorieGoal;
+    const minSafeGoal = Math.max(1200, Math.round(tdee * 0.75));
+    const maxSafeGoal = Math.round(tdee * 1.25);
+    if (goalKcal >= minSafeGoal && goalKcal <= maxSafeGoal) {
+      qualifiedKeys.add("SUSTAINABLE_GOAL");
+    }
+  }
+
+  return {
+    streaks,
+    existingBadges,
+    qualifiedKeys,
+    counts: {
+      totalMealsCount,
+      totalCompletedWorkoutsCount,
+    },
+  };
 }
 
 export async function awardEligibleBadges(
@@ -671,6 +834,9 @@ export async function awardEligibleBadges(
   const newlyEarned = Array.from(qualifiedKeys).filter(
     (k) => !existingSet.has(k)
   );
+  const revokedKeys = existingBadges
+    .map((b) => b.badgeKey)
+    .filter((k) => DYNAMIC_BADGE_KEYS.has(k) && !qualifiedKeys.has(k));
 
   if (newlyEarned.length > 0) {
     await prisma.userBadge.createMany({
@@ -679,6 +845,18 @@ export async function awardEligibleBadges(
         badgeKey,
       })),
       skipDuplicates: true,
+    });
+  }
+
+  if (
+    revokedKeys.length > 0 &&
+    typeof prisma.userBadge?.deleteMany === "function"
+  ) {
+    await prisma.userBadge.deleteMany({
+      where: {
+        userId: user.id,
+        badgeKey: { in: revokedKeys },
+      },
     });
   }
 }
@@ -694,9 +872,17 @@ export async function computeStreaksAndBadges(
 ): Promise<{
   streaks: DailyStreaksSummary | null;
   badges: MilestoneBadgeDTO[];
+  counts: {
+    totalMealsCount: number;
+    totalCompletedWorkoutsCount: number;
+  };
 }> {
   if (user.role === Role.ADMIN) {
-    return { streaks: null, badges: [] };
+    return {
+      streaks: null,
+      badges: [],
+      counts: { totalMealsCount: 0, totalCompletedWorkoutsCount: 0 },
+    };
   }
 
   if (
@@ -705,10 +891,14 @@ export async function computeStreaksAndBadges(
     typeof prisma.dailyWorkoutLog?.count !== "function" ||
     typeof prisma.bodyMetricLog?.count !== "function"
   ) {
-    return { streaks: null, badges: [] };
+    return {
+      streaks: null,
+      badges: [],
+      counts: { totalMealsCount: 0, totalCompletedWorkoutsCount: 0 },
+    };
   }
 
-  const { streaks, existingBadges } = await loadStreakInputs(prisma, user);
+  const { streaks, existingBadges, counts } = await loadStreakInputs(prisma, user);
   const existingMap = new Map(
     existingBadges.map((b) => [b.badgeKey, b.earnedAt])
   );
@@ -722,5 +912,5 @@ export async function computeStreaksAndBadges(
     };
   });
 
-  return { streaks, badges };
+  return { streaks, badges, counts };
 }

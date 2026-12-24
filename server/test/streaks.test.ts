@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { Role } from "../src/app/lib/nutrition";
+import { ActivityLevel, Gender, Role } from "../src/app/lib/nutrition";
 import type { PrismaClient } from "../src/generated/prisma/client";
 import { getTodayDateKey, parseCalendarDate, toDateKey } from "../src/app/lib/nutrition";
-import { computeStreaksAndBadges } from "../src/app/modules/streaks/streaks.service";
+import {
+  awardEligibleBadges,
+  computeStreaksAndBadges,
+} from "../src/app/modules/streaks/streaks.service";
 
 function shiftKey(dateKey: string, deltaDays: number): string {
   const dt = parseCalendarDate(dateKey);
@@ -126,5 +129,164 @@ describe("computeStreaksAndBadges", () => {
     });
     expect(overGoal.streaks?.calorieStreak).toBe(0);
     expect(overGoal.streaks?.perfectDayStreak).toBe(0);
+  });
+});
+
+describe("awardEligibleBadges dynamic body & metabolic badges", () => {
+  function createStatefulBadgePrisma(initial: {
+    weight: number | null;
+    height: number | null;
+    dateOfBirth: Date | null;
+    gender: Gender | null;
+    targetWeight: number | null;
+    activityLevel: ActivityLevel;
+    dailyCalorieGoal: number;
+    metricsCount?: number;
+  }) {
+    const state = { ...initial };
+    const badges = new Map<string, Date>();
+
+    const prisma = {
+      mealLog: {
+        findMany: async () => [],
+        count: async () => 0,
+      },
+      dailyWorkoutLog: {
+        findMany: async () => [],
+        count: async () => 0,
+      },
+      bodyMetricLog: {
+        count: async () => state.metricsCount ?? 1,
+        findFirst: async () =>
+          state.weight !== null && state.height !== null
+            ? {
+                weight: state.weight,
+                height: state.height,
+                bmi: null,
+                bmr: null,
+              }
+            : null,
+      },
+      user: {
+        findUnique: async () => ({
+          weight: state.weight,
+          height: state.height,
+          dateOfBirth: state.dateOfBirth,
+          gender: state.gender,
+          targetWeight: state.targetWeight,
+          activityLevel: state.activityLevel,
+          dailyCalorieGoal: state.dailyCalorieGoal,
+        }),
+      },
+      userBadge: {
+        findMany: async () =>
+          Array.from(badges.entries()).map(([badgeKey, earnedAt]) => ({
+            badgeKey,
+            earnedAt,
+          })),
+        createMany: async ({
+          data,
+        }: {
+          data: Array<{ userId: string; badgeKey: string }>;
+        }) => {
+          for (const row of data) {
+            if (!badges.has(row.badgeKey)) {
+              badges.set(row.badgeKey, new Date());
+            }
+          }
+          return { count: data.length };
+        },
+        deleteMany: async ({
+          where,
+        }: {
+          where: { userId: string; badgeKey: { in: string[] } };
+        }) => {
+          let count = 0;
+          for (const key of where.badgeKey.in) {
+            if (badges.delete(key)) count += 1;
+          }
+          return { count };
+        },
+      },
+      weeklyWorkoutSchedule: {
+        findMany: async () => [],
+      },
+    } as unknown as PrismaClient;
+
+    return { prisma, state, badges };
+  }
+
+  it("awards PERFECT_BMI, OPTIMAL_BMR, BODY_BALANCE_MASTER, GOAL_WEIGHT_ACHIEVED, and SUSTAINABLE_GOAL when in range, and removes them when out of range", async () => {
+    const dob = new Date(Date.UTC(1996, 0, 1));
+    // 175 cm, 68 kg -> BMI = 22.2 (perfect 18.5-24.9), BMR ~ 1633 (within 8% of ideal 1618), TDEE ~ 2531
+    const { prisma, state, badges } = createStatefulBadgePrisma({
+      weight: 68,
+      height: 175,
+      dateOfBirth: dob,
+      gender: Gender.MAN,
+      targetWeight: 68.2,
+      activityLevel: ActivityLevel.MODERATE,
+      dailyCalorieGoal: 2200,
+    });
+
+    await awardEligibleBadges(prisma, {
+      id: "u1",
+      role: Role.USER,
+      dailyCalorieGoal: state.dailyCalorieGoal,
+      timezone: "UTC",
+    });
+
+    expect(badges.has("FIRST_METRIC")).toBe(true);
+    expect(badges.has("PERFECT_BMI")).toBe(true);
+    expect(badges.has("OPTIMAL_BMR")).toBe(true);
+    expect(badges.has("BODY_BALANCE_MASTER")).toBe(true);
+    expect(badges.has("GOAL_WEIGHT_ACHIEVED")).toBe(true);
+    expect(badges.has("SUSTAINABLE_GOAL")).toBe(true);
+
+    // Weight drops too low: 50 kg -> BMI = 16.3 (low), BMR drops > 8% below ideal, drifts from targetWeight
+    state.weight = 50;
+    await awardEligibleBadges(prisma, {
+      id: "u1",
+      role: Role.USER,
+      dailyCalorieGoal: state.dailyCalorieGoal,
+      timezone: "UTC",
+    });
+
+    expect(badges.has("FIRST_METRIC")).toBe(true); // permanent milestone remains
+    expect(badges.has("PERFECT_BMI")).toBe(false);
+    expect(badges.has("OPTIMAL_BMR")).toBe(false);
+    expect(badges.has("BODY_BALANCE_MASTER")).toBe(false);
+    expect(badges.has("GOAL_WEIGHT_ACHIEVED")).toBe(false);
+
+    // Weight rises too high: 92 kg -> BMI = 30.0 (high), BMR > 8% above ideal, and crash calorie goal 900 kcal
+    state.weight = 92;
+    state.dailyCalorieGoal = 900;
+    await awardEligibleBadges(prisma, {
+      id: "u1",
+      role: Role.USER,
+      dailyCalorieGoal: state.dailyCalorieGoal,
+      timezone: "UTC",
+    });
+
+    expect(badges.has("PERFECT_BMI")).toBe(false);
+    expect(badges.has("OPTIMAL_BMR")).toBe(false);
+    expect(badges.has("BODY_BALANCE_MASTER")).toBe(false);
+    expect(badges.has("SUSTAINABLE_GOAL")).toBe(false);
+
+    // Weight returns to healthy 68 kg and sustainable goal 2200 -> badges are re-awarded
+    state.weight = 68;
+    state.dailyCalorieGoal = 2200;
+    await awardEligibleBadges(prisma, {
+      id: "u1",
+      role: Role.USER,
+      dailyCalorieGoal: state.dailyCalorieGoal,
+      timezone: "UTC",
+    });
+
+    expect(badges.has("PERFECT_BMI")).toBe(true);
+    expect(badges.has("OPTIMAL_BMR")).toBe(true);
+    expect(badges.has("BODY_BALANCE_MASTER")).toBe(true);
+    expect(badges.has("GOAL_WEIGHT_ACHIEVED")).toBe(true);
+    expect(badges.has("SUSTAINABLE_GOAL")).toBe(true);
   });
 });

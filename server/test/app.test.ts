@@ -1578,6 +1578,15 @@ describe("Fastify API integration", () => {
     expect(registerBody.requiresOtp).toBe(true);
     expect(registerBody.devPreviewOtp).toMatch(/^\d{6}$/);
 
+    // Clear registration cooldown so immediate PENDING login exercises OTP_REQUIRED
+    const registeredUser = await mockPrisma.user.findUnique({
+      where: { email: "nadia@kcalio.local" },
+      select: { id: true },
+    });
+    if (registeredUser) {
+      await cache.del(`kcalio:auth:otp-cooldown:${registeredUser.id}`);
+    }
+
     // Logging in while PENDING triggers OTP_REQUIRED and sends fresh OTP
     const pendingLoginRes = await app.inject({
       method: "POST",
@@ -2181,7 +2190,7 @@ describe("Fastify API integration", () => {
         animationKey: "press",
       },
     });
-    expect(customExRes.statusCode).toBe(403);
+    expect(customExRes.statusCode).toBe(201);
 
     // Add full CHEST_DAY split routine to today
     const splitRes = await app.inject({
@@ -2695,7 +2704,7 @@ describe("Fastify API integration", () => {
     expect(secondSplitRes.json().addedCount).toBe(0);
     expect(secondSplitRes.json().skippedCount).toBe(2);
 
-    // B9: Normal users cannot delete exercises (403) and clearing exercises does NOT re-seed starter exercises
+    // B9: Users can delete their own exercises (200) and clearing exercises does NOT re-seed starter exercises
     const listExRes = await app.inject({
       method: "GET",
       url: "/api/v1/workouts/exercises",
@@ -2704,12 +2713,12 @@ describe("Fastify API integration", () => {
     expect(listExRes.statusCode).toBe(200);
     const firstEx = listExRes.json().exercises[0];
     if (firstEx) {
-      const delForbidden = await app.inject({
+      const delOwn = await app.inject({
         method: "DELETE",
         url: `/api/v1/workouts/exercises/${firstEx.id}`,
         cookies: { access_token: accessCookie },
       });
-      expect(delForbidden.statusCode).toBe(403);
+      expect(delOwn.statusCode).toBe(200);
     }
     for (const ex of listExRes.json().exercises) {
       await mockPrisma.workoutExercise.delete({ where: { id: ex.id } });

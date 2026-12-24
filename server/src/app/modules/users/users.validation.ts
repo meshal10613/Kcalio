@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { isValidBirthDate, isValidTimeZone } from "../../lib/nutrition";
+import {
+  Role,
+  UserStatus,
+  isValidBirthDate,
+  isValidTimeZone,
+} from "../../lib/nutrition";
 import {
   activityLevelSchema,
   avatarIdSchema,
@@ -159,6 +164,9 @@ export const adminUserItemSchema = z.object({
 export const adminUsersQuerySchema = z.object({
   cursor: z.string().uuid().optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
+  search: z.string().trim().max(120).optional(),
+  status: z.nativeEnum(UserStatus).optional(),
+  role: z.nativeEnum(Role).optional(),
 });
 
 export const adminUsersListResponseSchema = z.object({

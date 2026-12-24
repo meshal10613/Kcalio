@@ -27,10 +27,16 @@ import { StatsGrid } from "@/components/dashboard/stats/StatsGrid";
 import { useTranslation } from "@/i18n/I18nProvider";
 import { Role } from "@/types/enum";
 
+import {
+  CalorieSimulatorSkeleton,
+  DashboardChartsSkeleton,
+  StreaksPanelSkeleton,
+} from "@/components/skeletons/PageSkeletons";
+
 const StreaksPanel = dynamic(
   () =>
     import("@/components/dashboard/StreaksPanel").then((m) => m.StreaksPanel),
-  { ssr: false, loading: () => <Skeleton className="h-32 w-full rounded-2xl" /> }
+  { ssr: false, loading: () => <StreaksPanelSkeleton /> }
 );
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -83,7 +89,7 @@ const DashboardCharts = dynamic(
     ),
   {
     ssr: false,
-    loading: () => <Skeleton className="h-85 w-full rounded-2xl" />,
+    loading: () => <DashboardChartsSkeleton />,
   }
 );
 
@@ -93,7 +99,7 @@ const InteractiveCalorieSimulator = dynamic(
       (mod) => mod.InteractiveCalorieSimulator
     ),
   {
-    loading: () => <Skeleton className="h-65 w-full rounded-2xl" />,
+    loading: () => <CalorieSimulatorSkeleton />,
   }
 );
 
@@ -101,14 +107,6 @@ const MealEntryModal = dynamic(
   () =>
     import("@/components/dashboard/MealEntryModal").then(
       (mod) => mod.MealEntryModal
-    ),
-  { ssr: false }
-);
-
-const AdminMonitorView = dynamic(
-  () =>
-    import("@/components/dashboard/AdminMonitorView").then(
-      (mod) => mod.AdminMonitorView
     ),
   { ssr: false }
 );
@@ -128,7 +126,7 @@ export interface UserDashboardViewProps {
 export function UserDashboardView(props: UserDashboardViewProps = {}) {
   const user = useAppSelector((state) => state.user.user);
   if (user?.role === Role.ADMIN) {
-    return <AdminMonitorView />;
+    return null;
   }
   return <UserDashboardContent {...props} />;
 }

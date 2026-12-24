@@ -1,7 +1,7 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { motion } from "motion/react";
 import {
   Activity,
   Dumbbell,
@@ -11,41 +11,76 @@ import {
   UtensilsCrossed,
   ArrowRight,
 } from "lucide-react";
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { AdminMonitorSkeleton } from "@/components/skeletons/PageSkeletons";
 import { QueryErrorState } from "@/components/ui/query-error-state";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/i18n/I18nProvider";
 import { useGetAdminMonitorStatsQuery } from "@/store/api/authApi";
 
-const STATUS_COLORS: Record<string, string> = {
-  ACTIVE: "#10b981",
-  PENDING: "#f59e0b",
-  BLOCKED: "#ef4444",
-  APPROVED: "#10b981",
-  REJECTED: "#ef4444",
-};
+function AdminMonitorChartsSkeleton() {
+  return (
+    <SkeletonRegion label="Loading monitor charts" className="space-y-5">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <Card className="border-border/70 bg-card shadow-xs lg:col-span-2">
+          <CardHeader className="space-y-2">
+            <Skeleton className="h-5 w-44" />
+            <Skeleton className="h-3.5 w-64" />
+          </CardHeader>
+          <CardContent className="h-72">
+            <Skeleton className="h-full w-full rounded-xl" />
+          </CardContent>
+        </Card>
+        <Card className="border-border/70 bg-card shadow-xs">
+          <CardHeader className="space-y-2">
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="h-3.5 w-52" />
+          </CardHeader>
+          <CardContent className="flex h-72 items-center justify-center">
+            <Skeleton className="size-40 rounded-full" />
+          </CardContent>
+        </Card>
+      </div>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <Card className="border-border/70 bg-card shadow-xs">
+          <CardHeader className="space-y-2">
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="h-3.5 w-52" />
+          </CardHeader>
+          <CardContent className="flex h-64 items-center justify-center">
+            <Skeleton className="size-36 rounded-full" />
+          </CardContent>
+        </Card>
+        <Card className="border-border/70 bg-card shadow-xs">
+          <CardHeader className="space-y-2">
+            <Skeleton className="h-5 w-48" />
+            <Skeleton className="h-3.5 w-56" />
+          </CardHeader>
+          <CardContent className="h-64">
+            <Skeleton className="h-full w-full rounded-xl" />
+          </CardContent>
+        </Card>
+      </div>
+    </SkeletonRegion>
+  );
+}
+
+const AdminMonitorCharts = dynamic(
+  () =>
+    import("@/components/dashboard/AdminMonitorCharts").then(
+      (mod) => mod.AdminMonitorCharts
+    ),
+  {
+    ssr: false,
+    loading: () => <AdminMonitorChartsSkeleton />,
+  }
+);
 
 export function AdminMonitorView() {
   const { t } = useTranslation();
@@ -133,190 +168,32 @@ export function AdminMonitorView() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {kpis.map((kpi, idx) => {
+        {kpis.map((kpi) => {
           const Icon = kpi.icon;
           return (
-            <motion.div
-              key={kpi.label}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.28, delay: idx * 0.05 }}
-            >
-              <Card className="border-border/70 bg-card shadow-xs">
-                <CardContent className="flex items-center justify-between p-5">
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground">
-                      {kpi.label}
-                    </p>
-                    <p className="mt-1 font-mono text-2xl font-bold text-foreground">
-                      {kpi.value}
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {kpi.sub}
-                    </p>
-                  </div>
-                  <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                    <Icon className="size-5" aria-hidden="true" />
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
+            <Card key={kpi.label} className="border-border/70 bg-card shadow-xs">
+              <CardContent className="flex items-center justify-between p-5">
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {kpi.label}
+                  </p>
+                  <p className="mt-1 font-mono text-2xl font-bold text-foreground">
+                    {kpi.value}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {kpi.sub}
+                  </p>
+                </div>
+                <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <Icon className="size-5" aria-hidden="true" />
+                </div>
+              </CardContent>
+            </Card>
           );
         })}
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        <motion.div
-          className="lg:col-span-2"
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.15 }}
-        >
-          <Card className="border-border/70 bg-card shadow-xs">
-            <CardHeader>
-              <CardTitle className="text-base">7-Day Platform Activity</CardTitle>
-              <CardDescription>
-                Daily meals logged and workouts completed across all users
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="h-72">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={data.dailyActivity}>
-                  <defs>
-                    <linearGradient id="mealsGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
-                    </linearGradient>
-                    <linearGradient id="workoutsGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#0ea5e9" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="#0ea5e9" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                  <XAxis dataKey="label" tick={{ fontSize: 12 }} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
-                  <Tooltip />
-                  <Area
-                    type="monotone"
-                    dataKey="mealsLogged"
-                    name="Meals Logged"
-                    stroke="#10b981"
-                    fill="url(#mealsGrad)"
-                    strokeWidth={2}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="workoutsCompleted"
-                    name="Workouts Completed"
-                    stroke="#0ea5e9"
-                    fill="url(#workoutsGrad)"
-                    strokeWidth={2}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.2 }}
-        >
-          <Card className="border-border/70 bg-card shadow-xs">
-            <CardHeader>
-              <CardTitle className="text-base">User Account Statuses</CardTitle>
-              <CardDescription>Active, Pending, and Blocked distribution</CardDescription>
-            </CardHeader>
-            <CardContent className="h-72">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={data.usersByStatus}
-                    dataKey="count"
-                    nameKey="status"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={52}
-                    outerRadius={82}
-                    paddingAngle={4}
-                  >
-                    {data.usersByStatus.map((entry) => (
-                      <Cell
-                        key={entry.status}
-                        fill={STATUS_COLORS[entry.status] ?? "#64748b"}
-                      />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-        </motion.div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.25 }}
-        >
-          <Card className="border-border/70 bg-card shadow-xs">
-            <CardHeader>
-              <CardTitle className="text-base">Food Request Queue</CardTitle>
-              <CardDescription>Pending vs Approved vs Rejected submissions</CardDescription>
-            </CardHeader>
-            <CardContent className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={data.requestsByStatus}
-                    dataKey="count"
-                    nameKey="status"
-                    cx="50%"
-                    cy="50%"
-                    outerRadius={80}
-                    label
-                  >
-                    {data.requestsByStatus.map((entry) => (
-                      <Cell
-                        key={entry.status}
-                        fill={STATUS_COLORS[entry.status] ?? "#64748b"}
-                      />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.3 }}
-        >
-          <Card className="border-border/70 bg-card shadow-xs">
-            <CardHeader>
-              <CardTitle className="text-base">Top Logged Food Categories</CardTitle>
-              <CardDescription>Most frequently logged meal categories</CardDescription>
-            </CardHeader>
-            <CardContent className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.topFoodCategories}>
-                  <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                  <XAxis dataKey="category" tick={{ fontSize: 11 }} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Bar dataKey="count" name="Meals" fill="#10b981" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-        </motion.div>
-      </div>
+      <AdminMonitorCharts data={data} />
     </div>
   );
 }

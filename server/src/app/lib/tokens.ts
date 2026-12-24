@@ -9,6 +9,7 @@ export const REFRESH_TOKEN_COOKIE = "refresh_token";
 export interface AccessTokenPayload {
   sub: string;
   jti: string;
+  sid?: string;
   type: "access";
   iatMs: number;
   iat?: number;
@@ -56,6 +57,7 @@ export async function signAccessToken(
   const maxAgeSeconds = parseExpiryToSeconds(env.ACCESS_TOKEN_EXPIRES_IN, 3600);
   const token = await new SignJWT({
     type: "access",
+    sid: payload.sid,
     email: payload.email,
     role: payload.role,
     name: payload.name,
@@ -98,6 +100,7 @@ export async function verifyAccessToken(
     return {
       sub: payload.sub,
       jti: payload.jti,
+      sid: typeof payload.sid === "string" ? payload.sid : undefined,
       type: "access",
       iatMs,
       iat: typeof payload.iat === "number" ? payload.iat : undefined,

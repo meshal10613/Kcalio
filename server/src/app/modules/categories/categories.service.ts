@@ -1,3 +1,9 @@
+import {
+  CACHE_TTL,
+  bumpCacheVersion,
+  cacheKeys,
+  type CacheService,
+} from "../../lib/cache";
 import { ConflictError, NotFoundError } from "../../lib/errors";
 import type { PrismaClient } from "../../../generated/prisma/client";
 import type { z } from "zod";
@@ -46,9 +52,29 @@ function toCategoryDTO(row: {
 }
 
 export class CategoriesService {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly cache?: CacheService
+  ) {}
+
+  private async invalidateCategoryCaches(): Promise<void> {
+    if (!this.cache) return;
+    await Promise.all([
+      this.cache.del(cacheKeys.categoriesPublic()),
+      bumpCacheVersion(this.cache, cacheKeys.foodsCatalogVersion()),
+    ]);
+  }
 
   async listPublicCategories() {
+    if (this.cache) {
+      const cached = await this.cache.get<{ categories: ReturnType<typeof toCategoryDTO>[] }>(
+        cacheKeys.categoriesPublic()
+      );
+      if (cached) {
+        return cached;
+      }
+    }
+
     const rows = await this.prisma.foodCategory.findMany({
       where: { isActive: true },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
@@ -60,7 +86,15 @@ export class CategoriesService {
         },
       },
     });
-    return { categories: rows.map(toCategoryDTO) };
+    const result = { categories: rows.map(toCategoryDTO) };
+    if (this.cache) {
+      await this.cache.set(
+        cacheKeys.categoriesPublic(),
+        result,
+        CACHE_TTL.FOODS_LIST_SECONDS
+      );
+    }
+    return result;
   }
 
   async listAdminCategories(includeArchived = false) {
@@ -102,6 +136,7 @@ export class CategoriesService {
       include: { _count: { select: { foods: true } } },
     });
 
+    await this.invalidateCategoryCaches();
     return toCategoryDTO(created);
   }
 
@@ -166,6 +201,7 @@ export class CategoriesService {
       return cat;
     });
 
+    await this.invalidateCategoryCaches();
     return toCategoryDTO(updated);
   }
 
@@ -184,6 +220,7 @@ export class CategoriesService {
       include: { _count: { select: { foods: true } } },
     });
 
+    await this.invalidateCategoryCaches();
     return toCategoryDTO(updated);
   }
 }

@@ -58,6 +58,7 @@ export const mealsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getMealSlots: builder.query<{ slots: MealSlotDefinition[] }, void>({
       query: () => "/meals/slots",
+      keepUnusedDataFor: 3600,
     }),
 
     getMeals: builder.query<

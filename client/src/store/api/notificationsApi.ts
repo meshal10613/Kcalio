@@ -85,6 +85,7 @@ export const notificationsApi = baseApi.injectEndpoints({
 
     getPushPublicKey: builder.query<{ publicKey: string | null }, void>({
       query: () => "/push/public-key",
+      keepUnusedDataFor: 3600,
     }),
 
     registerPushSubscription: builder.mutation<

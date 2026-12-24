@@ -77,6 +77,7 @@ model DailyWorkoutLog {
   updatedAt       DateTime           @updatedAt
 
   @@index([userId, date, createdAt])
+  @@index([userId, date, sortOrder])
   @@index([exerciseId])
 }
 

@@ -5,6 +5,7 @@ import type {
   DietaryPreference,
   FitnessGoal,
   Gender,
+  Role,
   UserStatus,
 } from "@/types/enum";
 import type {
@@ -268,12 +269,21 @@ export const authApi = baseApi.injectEndpoints({
 
     getAdminUsers: builder.query<
       { users: AdminUserSummary[]; nextCursor: string | null },
-      { cursor?: string; limit?: number } | void
+      {
+        cursor?: string;
+        limit?: number;
+        search?: string;
+        status?: UserStatus;
+        role?: Role;
+      } | void
     >({
       query: (params) => {
         const qs = new URLSearchParams();
         if (params?.cursor) qs.set("cursor", params.cursor);
         if (params?.limit) qs.set("limit", String(params.limit));
+        if (params?.search) qs.set("search", params.search);
+        if (params?.status) qs.set("status", params.status);
+        if (params?.role) qs.set("role", params.role);
         const queryStr = qs.toString();
         return `/users${queryStr ? `?${queryStr}` : ""}`;
       },

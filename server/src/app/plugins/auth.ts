@@ -17,7 +17,21 @@ import {
 declare module "fastify" {
   interface FastifyRequest {
     authUser?: AccessTokenPayload;
+    verifiedToken?: AccessTokenPayload | null;
+    siteSettingsChecked?: boolean;
   }
+}
+
+export async function resolveVerifiedAccessToken(
+  request: FastifyRequest
+): Promise<AccessTokenPayload | null> {
+  if (request.verifiedToken !== undefined) {
+    return request.verifiedToken;
+  }
+  const rawToken = extractAccessToken(request);
+  const payload = rawToken ? await verifyAccessToken(rawToken) : null;
+  request.verifiedToken = payload;
+  return payload;
 }
 
 export function extractAccessToken(request: FastifyRequest): string | undefined {
@@ -48,23 +62,22 @@ export function createAuthGuards(
   settings?: SettingsService
 ) {
   async function authenticate(request: FastifyRequest, _reply: FastifyReply): Promise<void> {
-    const rawToken = extractAccessToken(request);
-    if (!rawToken) {
-      throw new UnauthorizedError("Unauthorized");
-    }
-
-    const payload = await verifyAccessToken(rawToken);
+    const payload = await resolveVerifiedAccessToken(request);
     if (!payload) {
       throw new UnauthorizedError("Unauthorized");
     }
 
-    const [revokedJti, revokedBeforeRaw, cachedAuthUser] = await Promise.all([
-      cache.getString(cacheKeys.revokedAccessJti(payload.jti)),
-      cache.getString(cacheKeys.revokedBefore(payload.sub)),
-      cache.get<CachedAuthUser>(cacheKeys.authUser(payload.sub)),
-    ]);
+    const [revokedJti, revokedSession, revokedBeforeRaw, cachedAuthUser] =
+      await Promise.all([
+        cache.getString(cacheKeys.revokedAccessJti(payload.jti)),
+        payload.sid
+          ? cache.getString(cacheKeys.revokedSession(payload.sid))
+          : Promise.resolve(null),
+        cache.getString(cacheKeys.revokedBefore(payload.sub)),
+        cache.get<CachedAuthUser>(cacheKeys.authUser(payload.sub)),
+      ]);
 
-    if (revokedJti) {
+    if (revokedJti || revokedSession) {
       throw new UnauthorizedError("Session token has been revoked.");
     }
 
@@ -123,8 +136,9 @@ export function createAuthGuards(
       throw new UnauthorizedError("Account verification required.");
     }
 
-    if (settings && user.role !== Role.ADMIN) {
+    if (settings && user.role !== Role.ADMIN && !request.siteSettingsChecked) {
       const siteSettings = await settings.getSettings();
+      request.siteSettingsChecked = true;
       if (siteSettings.maintenanceMode) {
         throw new ServiceUnavailableError(
           "Kcalio is currently undergoing maintenance. Please try again later.",

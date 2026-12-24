@@ -1,4 +1,4 @@
-# Kcalio Milestone Badges (50 Total)
+# Kcalio Milestone Badges (55 Total)
 
 Animated SVG achievement crests displayed across user profiles, public share pages, and the admin badges dashboard.
 
@@ -23,7 +23,7 @@ Animated SVG achievement crests displayed across user profiles, public share pag
 | <img src="./docs/badges/WORKOUT_FINISHER_100.svg" width="56" height="56" alt="Centurion Lifter" /> | **Centurion Lifter** | `WORKOUT_FINISHER_100` | `gold` | Completed 100 or more workout sessions. |
 | <img src="./docs/badges/WORKOUT_FINISHER_250.svg" width="56" height="56" alt="Gym Mythic" /> | **Gym Mythic** | `WORKOUT_FINISHER_250` | `gold` | Completed 250 or more workout sessions. |
 
-## Calorie & Nutrition Badges (17)
+## Calorie & Nutrition Badges (18)
 
 | Crest | Badge | Key | Tier | Unlock Requirement |
 | :---: | :--- | :--- | :---: | :--- |
@@ -44,6 +44,7 @@ Animated SVG achievement crests displayed across user profiles, public share pag
 | <img src="./docs/badges/MEAL_LOGGER_100.svg" width="56" height="56" alt="Culinary Scholar" /> | **Culinary Scholar** | `MEAL_LOGGER_100` | `gold` | Logged 100 or more meal entries. |
 | <img src="./docs/badges/MEAL_LOGGER_250.svg" width="56" height="56" alt="Nutrition Sage" /> | **Nutrition Sage** | `MEAL_LOGGER_250` | `gold` | Logged 250 or more meal entries. |
 | <img src="./docs/badges/MEAL_LOGGER_500.svg" width="56" height="56" alt="Grand Dietitian" /> | **Grand Dietitian** | `MEAL_LOGGER_500` | `gold` | Logged 500 or more meal entries. |
+| <img src="./docs/badges/SUSTAINABLE_GOAL.svg" width="56" height="56" alt="Sustainable Target" /> | **Sustainable Target** | `SUSTAINABLE_GOAL` | `silver` | Daily calorie goal is aligned within a healthy 75% – 125% TDEE range *(dynamic: removed if out of range)*. |
 
 ## Perfect Day Badges (11)
 
@@ -61,7 +62,7 @@ Animated SVG achievement crests displayed across user profiles, public share pag
 | <img src="./docs/badges/PERFECT_STREAK_90.svg" width="56" height="56" alt="90-Day Legend" /> | **90-Day Legend** | `PERFECT_STREAK_90` | `gold` | Completed both workout and calorie goals for 90 straight days. |
 | <img src="./docs/badges/PERFECT_STREAK_100.svg" width="56" height="56" alt="100-Day Ascendant" /> | **100-Day Ascendant** | `PERFECT_STREAK_100` | `gold` | Completed both workout and calorie goals for 100 straight days. |
 
-## Body Metrics Badges (6)
+## Body Metrics Badges (10)
 
 | Crest | Badge | Key | Tier | Unlock Requirement |
 | :---: | :--- | :--- | :---: | :--- |
@@ -71,4 +72,8 @@ Animated SVG achievement crests displayed across user profiles, public share pag
 | <img src="./docs/badges/WEIGHT_LOGGER_10.svg" width="56" height="56" alt="Precision Sculptor" /> | **Precision Sculptor** | `WEIGHT_LOGGER_10` | `gold` | Tracked 10 or more body weight & height measurements. |
 | <img src="./docs/badges/WEIGHT_LOGGER_30.svg" width="56" height="56" alt="Monthly Analyst" /> | **Monthly Analyst** | `WEIGHT_LOGGER_30` | `gold` | Tracked 30 or more body weight & height measurements. |
 | <img src="./docs/badges/WEIGHT_LOGGER_60.svg" width="56" height="56" alt="Body Master" /> | **Body Master** | `WEIGHT_LOGGER_60` | `gold` | Tracked 60 or more body weight & height measurements. |
+| <img src="./docs/badges/PERFECT_BMI.svg" width="56" height="56" alt="Ideal BMI" /> | **Ideal BMI** | `PERFECT_BMI` | `gold` | Maintained a healthy BMI within the ideal 18.5 – 24.9 range *(dynamic: removed if low or high)*. |
+| <img src="./docs/badges/OPTIMAL_BMR.svg" width="56" height="56" alt="Metabolic Prime" /> | **Metabolic Prime** | `OPTIMAL_BMR` | `gold` | BMR is balanced within ±8% of your ideal-BMI metabolic baseline *(dynamic: removed if low or high)*. |
+| <img src="./docs/badges/BODY_BALANCE_MASTER.svg" width="56" height="56" alt="Metabolic Harmony" /> | **Metabolic Harmony** | `BODY_BALANCE_MASTER` | `gold` | Achieved both an ideal BMI and optimal BMR simultaneously *(dynamic: removed if either drops)*. |
+| <img src="./docs/badges/GOAL_WEIGHT_ACHIEVED.svg" width="56" height="56" alt="Target Reached" /> | **Target Reached** | `GOAL_WEIGHT_ACHIEVED` | `gold` | Current weight is within 0.5 kg of your personal target weight *(dynamic: removed if out of range)*. |
 

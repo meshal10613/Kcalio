@@ -216,12 +216,112 @@ function SkeletonCardGrid({
   );
 }
 
+function SkeletonChartBars({
+  bars = 7,
+  className,
+}: {
+  bars?: number;
+  className?: string;
+}) {
+  const heights = ["h-24", "h-36", "h-28", "h-44", "h-32", "h-40", "h-20"];
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        "flex h-52 items-end justify-between gap-2 rounded-xl border border-border/50 bg-muted/15 px-4 pt-6 pb-4",
+        className
+      )}
+    >
+      {Array.from({ length: bars }, (_, idx) => (
+        <div key={idx} className="flex flex-1 flex-col items-center gap-2">
+          <Skeleton
+            className={cn("w-full max-w-8 rounded-t-md", heights[idx % heights.length])}
+          />
+          <Skeleton className="h-2.5 w-7 rounded" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SkeletonPieChart({ className }: { className?: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn("flex flex-col items-center justify-center gap-4 py-4", className)}
+    >
+      <div className="relative flex items-center justify-center">
+        <Skeleton className="size-40 rounded-full" />
+        <div className="absolute size-20 rounded-full bg-card" />
+      </div>
+      <div className="flex flex-wrap justify-center gap-3">
+        <Skeleton className="h-3 w-16 rounded" />
+        <Skeleton className="h-3 w-16 rounded" />
+        <Skeleton className="h-3 w-16 rounded" />
+      </div>
+    </div>
+  );
+}
+
+function SkeletonFilterBar({
+  pills = 4,
+  className,
+}: {
+  pills?: number;
+  className?: string;
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn("flex flex-wrap items-center justify-between gap-3", className)}
+    >
+      <Skeleton className="h-10 w-full rounded-md sm:max-w-xs" />
+      <div className="flex flex-wrap gap-2">
+        {Array.from({ length: pills }, (_, idx) => (
+          <Skeleton key={idx} className="h-8 w-20 rounded-full" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function SkeletonBadgeCard({ className }: { className?: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        "flex flex-col items-center gap-2 rounded-xl border border-border/60 bg-card p-3 text-center",
+        className
+      )}
+    >
+      <Skeleton className="size-12 rounded-full" />
+      <Skeleton className="h-3.5 w-20 rounded" />
+      <Skeleton className="h-4 w-14 rounded-full" />
+      <Skeleton className="h-2.5 w-full rounded" />
+    </div>
+  );
+}
+
+function SkeletonFormField({ className }: { className?: string }) {
+  return (
+    <div aria-hidden="true" className={cn("space-y-1.5", className)}>
+      <Skeleton className="h-3.5 w-24 rounded" />
+      <Skeleton className="h-10 w-full rounded-md" />
+    </div>
+  );
+}
+
 export {
   Skeleton,
   SkeletonRegion,
   SkeletonText,
   SkeletonStatCard,
   SkeletonChart,
+  SkeletonChartBars,
+  SkeletonPieChart,
+  SkeletonFilterBar,
+  SkeletonBadgeCard,
+  SkeletonFormField,
   SkeletonListRow,
   SkeletonTable,
   SkeletonCardGrid,

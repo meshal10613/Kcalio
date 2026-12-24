@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import compress from "@fastify/compress";
 import multipart from "@fastify/multipart";
 import Fastify, { type FastifyInstance } from "fastify";
 import {
@@ -15,7 +16,6 @@ import type { PrismaClient } from "./generated/prisma/client";
 import type { CacheService } from "./app/lib/cache";
 import { AppError, ServiceUnavailableError } from "./app/lib/errors";
 import { Role } from "./app/lib/nutrition";
-import { verifyAccessToken } from "./app/lib/tokens";
 import { MAX_IMAGE_BYTES } from "./app/lib/images";
 import {
   AsyncFireAndForgetEmailDispatcher,
@@ -29,7 +29,7 @@ import {
   createStorageService,
   type StorageService,
 } from "./app/lib/storage";
-import { createAuthGuards, extractAccessToken } from "./app/plugins/auth";
+import { createAuthGuards, resolveVerifiedAccessToken } from "./app/plugins/auth";
 import { registerRateLimitPlugin } from "./app/plugins/rate-limit";
 import { registerSecurityPlugins } from "./app/plugins/security";
 import { registerSwaggerPlugins } from "./app/plugins/swagger";
@@ -111,6 +111,11 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
   app.setSerializerCompiler(serializerCompiler);
 
   await registerSecurityPlugins(app);
+
+  await app.register(compress, {
+    global: true,
+    threshold: 1024,
+  });
 
   await app.register(multipart, {
     limits: {
@@ -248,16 +253,14 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
     }
 
     const siteSettings = await settingsService.getSettings();
+    request.siteSettingsChecked = true;
     if (!siteSettings.maintenanceMode) {
       return;
     }
 
-    const rawToken = extractAccessToken(request);
-    if (rawToken) {
-      const payload = await verifyAccessToken(rawToken);
-      if (payload?.role === Role.ADMIN) {
-        return;
-      }
+    const payload = await resolveVerifiedAccessToken(request);
+    if (payload?.role === Role.ADMIN) {
+      return;
     }
 
     throw new ServiceUnavailableError(
@@ -273,7 +276,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
     settingsService
   );
   const mealsService = new MealsService(prisma, cache);
-  const categoriesService = new CategoriesService(prisma);
+  const categoriesService = new CategoriesService(prisma, cache);
   const dashboardService = new DashboardService(prisma, cache);
   const metricsService = new MetricsService(prisma, cache);
   const workoutsService = new WorkoutsService(prisma, cache);

@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
+import { AdminSettingsSkeleton } from "@/components/skeletons/PageSkeletons";
 import { cn } from "@/lib/utils";
 import {
   useGetAdminSiteSettingsQuery,
@@ -99,15 +99,7 @@ export function AdminSettingsView() {
   }
 
   if (isLoading) {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-24 rounded-2xl" />
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Skeleton className="h-44 rounded-2xl" />
-          <Skeleton className="h-44 rounded-2xl" />
-        </div>
-      </div>
-    );
+    return <AdminSettingsSkeleton />;
   }
 
   if (isError || !settings) {

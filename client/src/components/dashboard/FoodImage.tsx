@@ -17,9 +17,13 @@ export function FoodImage({
   className,
   iconClassName,
 }: FoodImageProps) {
-  const [failed, setFailed] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
 
-  if (!src || failed) {
+  const isFailed = !src || failedSrc === src;
+  const isLoaded = Boolean(src && loadedSrc === src);
+
+  if (isFailed) {
     return (
       <div
         className={cn(
@@ -34,16 +38,31 @@ export function FoodImage({
   }
 
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={src}
-      alt={alt}
-      loading="lazy"
-      onError={() => setFailed(true)}
+    <div
       className={cn(
-        "shrink-0 rounded-lg border border-border/60 object-cover bg-muted/30",
+        "relative shrink-0 overflow-hidden rounded-lg border border-border/60 bg-muted/30",
         className
       )}
-    />
+    >
+      {!isLoaded && (
+        <span
+          aria-hidden="true"
+          className="kcalio-skeleton absolute inset-0 block"
+        />
+      )}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        key={src}
+        src={src}
+        alt={alt}
+        loading="lazy"
+        onLoad={() => setLoadedSrc(src)}
+        onError={() => setFailedSrc(src)}
+        className={cn(
+          "size-full object-cover transition-opacity duration-200",
+          isLoaded ? "opacity-100" : "opacity-0"
+        )}
+      />
+    </div>
   );
 }

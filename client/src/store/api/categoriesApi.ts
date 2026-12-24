@@ -19,6 +19,7 @@ export const categoriesApi = baseApi.injectEndpoints({
     getCategories: builder.query<{ categories: FoodCategoryDTO[] }, void>({
       query: () => "/categories",
       providesTags: ["Foods"],
+      keepUnusedDataFor: 300,
     }),
     getAdminCategories: builder.query<
       { categories: FoodCategoryDTO[] },

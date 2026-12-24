@@ -206,20 +206,20 @@ export class MetricsService {
       });
     }
 
-    await Promise.all([
-      bumpCacheVersion(this.cache, cacheKeys.bodyMetricsVersion(userId)),
-      this.cache.del(cacheKeys.userProfile(userId)),
-      bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId)),
-    ]);
-
     if (user) {
-      void awardEligibleBadges(this.prisma, {
+      await awardEligibleBadges(this.prisma, {
         id: userId,
         role: user.role,
         dailyCalorieGoal: user.dailyCalorieGoal,
         timezone: user.timezone,
       }).catch(() => undefined);
     }
+
+    await Promise.all([
+      bumpCacheVersion(this.cache, cacheKeys.bodyMetricsVersion(userId)),
+      this.cache.del(cacheKeys.userProfile(userId)),
+      bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId)),
+    ]);
 
     return toBodyMetricLogDTO(metric);
   }
@@ -250,6 +250,20 @@ export class MetricsService {
           height: newestRemaining.height,
         },
       });
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true, dailyCalorieGoal: true, timezone: true },
+    });
+
+    if (user) {
+      await awardEligibleBadges(this.prisma, {
+        id: userId,
+        role: user.role,
+        dailyCalorieGoal: user.dailyCalorieGoal,
+        timezone: user.timezone,
+      }).catch(() => undefined);
     }
 
     await Promise.all([

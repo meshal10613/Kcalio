@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useStore } from "react-redux";
-import { useAppDispatch, type AppDispatch, type RootState } from "@/store";
+import { useEffect, useRef } from "react";
+import { useAppDispatch } from "@/store";
 import { useGetProfileQuery } from "@/store/api/authApi";
 import { setUser } from "@/store/userSlice";
+import { Role } from "@/types/enum";
 import type { UserProfile } from "@/types/user";
 
 export function UserInitializer({
@@ -13,22 +13,22 @@ export function UserInitializer({
   initialUser?: UserProfile | null;
 }) {
   const dispatch = useAppDispatch();
-  const store = useStore<RootState>();
+  const lastUserIdRef = useRef<string | null>(null);
 
-  useState(() => {
-    if (initialUser) {
-      const appDispatch = store.dispatch as AppDispatch;
-      if (!store.getState().user.user) {
-        appDispatch(setUser(initialUser));
-      }
-    }
-    return true;
+  const hasCompleteProfile = Boolean(
+    initialUser &&
+      (initialUser.role === Role.ADMIN || Array.isArray(initialUser.badges))
+  );
+
+  useGetProfileQuery(undefined, {
+    skip: hasCompleteProfile,
   });
 
-  useGetProfileQuery(undefined);
-
   useEffect(() => {
-    if (initialUser) {
+    if (initialUser && lastUserIdRef.current !== initialUser.id) {
+      lastUserIdRef.current = initialUser.id;
+      dispatch(setUser(initialUser));
+    } else if (initialUser) {
       dispatch(setUser(initialUser));
     }
   }, [dispatch, initialUser]);

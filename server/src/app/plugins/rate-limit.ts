@@ -2,8 +2,7 @@ import rateLimit from "@fastify/rate-limit";
 import type { FastifyInstance } from "fastify";
 import type { Redis } from "ioredis";
 import { env } from "../config/env";
-import { verifyAccessToken } from "../lib/tokens";
-import { extractAccessToken } from "./auth";
+import { resolveVerifiedAccessToken } from "./auth";
 
 export async function registerRateLimitPlugin(
   app: FastifyInstance,
@@ -28,12 +27,9 @@ export async function registerRateLimitPlugin(
       if (request.authUser?.sub) {
         return `user:${request.authUser.sub}`;
       }
-      const rawToken = extractAccessToken(request);
-      if (rawToken) {
-        const payload = await verifyAccessToken(rawToken);
-        if (payload?.sub) {
-          return `user:${payload.sub}`;
-        }
+      const payload = await resolveVerifiedAccessToken(request);
+      if (payload?.sub) {
+        return `user:${payload.sub}`;
       }
       return `ip:${request.ip}`;
     },
