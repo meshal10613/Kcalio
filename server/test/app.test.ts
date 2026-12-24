@@ -1257,6 +1257,7 @@ function createMockPrisma() {
               id,
               userId: String(item.userId),
               name: String(item.name),
+              environment: String(item.environment ?? "HOME"),
               split: String(item.split),
               customSplitName: (item.customSplitName as string | null) ?? null,
               targetMuscle: String(item.targetMuscle),
@@ -1297,6 +1298,7 @@ function createMockPrisma() {
             id: crypto.randomUUID(),
             userId: String(create.userId),
             name: String(create.name),
+            environment: String(create.environment ?? "HOME"),
             split: String(create.split),
             customSplitName: (create.customSplitName as string | null) ?? null,
             targetMuscle: String(create.targetMuscle),
@@ -4009,6 +4011,148 @@ describe("Fastify API integration", () => {
     expect(gramsRes.statusCode).toBe(200);
     expect(gramsRes.json().meal.totalKcal).toBe(488);
     expect(gramsRes.json().meal.proteinGrams).toBe(48.8);
+
+    await app.close();
+  });
+
+  it("sets environment on personal exercises, rejects unknown exerciseId, and assigns unique sequential sortOrder", async () => {
+    const { mockPrisma } = createMockPrisma();
+    const cache = new InMemoryCacheService();
+    const { app } = await buildApp({
+      prisma: mockPrisma,
+      cache,
+      pingPostgres: async () => ({ ok: true, latencyMs: 1 }),
+      enableRateLimit: false,
+      enableSwagger: false,
+      logger: false,
+    });
+
+    const userLogin = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/login",
+      payload: { email: "user@kcalio.local", password: "SecretPass123!" },
+    });
+    const userCookie = userLogin.cookies.find((c) => c.name === "access_token")!.value;
+
+    const adminLogin = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/login",
+      payload: { email: "admin@kcalio.local", password: "SecretPass123!" },
+    });
+    const adminCookie = adminLogin.cookies.find((c) => c.name === "access_token")!.value;
+
+    // 1. Personal/preset exercise with environment: "GYM"
+    const exRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/workouts/exercises",
+      cookies: { access_token: adminCookie },
+      payload: {
+        name: "Cable Flyes",
+        environment: "GYM",
+        split: "CHEST_DAY",
+        targetMuscle: "Chest",
+        defaultSets: 3,
+        defaultReps: 12,
+        kcalPerSet: 18,
+        animationKey: "full_body",
+      },
+    });
+    expect(exRes.statusCode).toBe(201);
+    expect(exRes.json().exercise.environment).toBe("GYM");
+
+    // 2. Unknown exerciseId in createWorkoutLog must return 404
+    const unknownRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/workouts/logs",
+      cookies: { access_token: userCookie },
+      payload: {
+        date: "2026-12-21",
+        split: "CHEST_DAY",
+        exerciseId: "00000000-0000-4000-8000-000000000999",
+        exerciseName: "Ghost Exercise",
+        targetMuscle: "Chest",
+        sets: 3,
+        reps: 10,
+        kcalPerSet: 15,
+      },
+    });
+    expect(unknownRes.statusCode).toBe(404);
+
+    // 3. Sequential sortOrder after delete
+    const log1 = await app.inject({
+      method: "POST",
+      url: "/api/v1/workouts/logs",
+      cookies: { access_token: userCookie },
+      payload: {
+        date: "2026-12-21",
+        split: "CHEST_DAY",
+        exerciseName: "Bench A",
+        targetMuscle: "Chest",
+        sets: 3,
+        reps: 10,
+        kcalPerSet: 15,
+      },
+    });
+    const log2 = await app.inject({
+      method: "POST",
+      url: "/api/v1/workouts/logs",
+      cookies: { access_token: userCookie },
+      payload: {
+        date: "2026-12-21",
+        split: "CHEST_DAY",
+        exerciseName: "Bench B",
+        targetMuscle: "Chest",
+        sets: 3,
+        reps: 10,
+        kcalPerSet: 15,
+      },
+    });
+    expect(log1.json().log.sortOrder).toBe(0);
+    expect(log2.json().log.sortOrder).toBe(1);
+
+    await app.inject({
+      method: "DELETE",
+      url: `/api/v1/workouts/logs/${log1.json().log.id}`,
+      cookies: { access_token: userCookie },
+    });
+
+    const log3 = await app.inject({
+      method: "POST",
+      url: "/api/v1/workouts/logs",
+      cookies: { access_token: userCookie },
+      payload: {
+        date: "2026-12-21",
+        split: "CHEST_DAY",
+        exerciseName: "Bench C",
+        targetMuscle: "Chest",
+        sets: 3,
+        reps: 10,
+        kcalPerSet: 15,
+      },
+    });
+    expect(log3.json().log.sortOrder).toBe(2);
+
+    // 4. addSplitRoutineToDay assigns sequential sortOrder and preserves environment
+    const splitRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/workouts/logs/add-split",
+      cookies: { access_token: userCookie },
+      payload: {
+        date: "2026-12-22",
+        split: "CHEST_DAY",
+      },
+    });
+    expect(splitRes.statusCode).toBe(201);
+    const added = splitRes.json().logs as Array<{
+      sortOrder: number;
+      exerciseName: string;
+      environment: string;
+    }>;
+    expect(added.length).toBeGreaterThanOrEqual(2);
+    expect(added.map((l) => l.sortOrder)).toEqual(
+      added.map((_, idx) => idx)
+    );
+    expect(added.every((l) => l.environment === "HOME" || l.environment === "GYM")).toBe(true);
 
     await app.close();
   });

@@ -103,6 +103,7 @@ export const workoutExerciseDtoSchema = z.object({
   id: z.string(),
   userId: z.string(),
   name: z.string(),
+  environment: workoutEnvironmentSchema.optional(),
   split: workoutSplitSchema,
   customSplitName: z.string().nullable(),
   targetMuscle: z.string(),
@@ -121,6 +122,7 @@ export const createWorkoutExerciseBodySchema = z.object({
     .trim()
     .min(1, "Exercise name is required.")
     .max(WORKOUT_LIMITS.NAME_MAX, "Exercise name is too long."),
+  environment: workoutEnvironmentSchema.default("HOME"),
   split: workoutSplitSchema.default("FULL_BODY"),
   customSplitName: z
     .string()

@@ -87,6 +87,7 @@ function toExerciseDTO(row: {
   id: string;
   userId: string;
   name: string;
+  environment?: string | null;
   split: string;
   customSplitName: string | null;
   targetMuscle: string;
@@ -96,12 +97,15 @@ function toExerciseDTO(row: {
   defaultDurationSeconds?: number | null;
   kcalPerSet: number;
   animationKey: string;
+  videoPath?: string | null;
+  posterPath?: string | null;
   createdAt: Date;
 }): WorkoutExerciseDTO {
   return {
     id: row.id,
     userId: row.userId,
     name: row.name,
+    environment: (row.environment as "HOME" | "GYM") ?? "HOME",
     split: row.split as WorkoutSplit,
     customSplitName: row.customSplitName,
     targetMuscle: row.targetMuscle,
@@ -373,6 +377,7 @@ export class WorkoutsService {
         },
       },
       update: {
+        environment: body.environment ?? "HOME",
         split: body.split,
         customSplitName: customSplit,
         targetMuscle: body.targetMuscle,
@@ -386,6 +391,7 @@ export class WorkoutsService {
       create: {
         userId,
         name: body.name,
+        environment: body.environment ?? "HOME",
         split: body.split,
         customSplitName: customSplit,
         targetMuscle: body.targetMuscle,
@@ -481,6 +487,10 @@ export class WorkoutsService {
         })
       : null;
 
+    if (body.exerciseId && !catalogExercise) {
+      throw new NotFoundError(WORKOUT_MESSAGES.EXERCISE_NOT_FOUND);
+    }
+
     const resolvedName = catalogExercise?.name ?? body.exerciseName ?? "Exercise";
     const resolvedMuscle = catalogExercise?.muscles ?? body.targetMuscle;
     const resolvedSplit = (catalogExercise?.split ?? body.split) as WorkoutSplit;
@@ -516,9 +526,15 @@ export class WorkoutsService {
     });
     const completed = Boolean(body.completed);
     const { start: dayStart, end: dayEnd } = dayRangeFromKey(body.date);
-    const existingCount = await this.prisma.dailyWorkoutLog.count({
+    const existingLogsForOrder = await this.prisma.dailyWorkoutLog.findMany({
       where: { userId, date: { gte: dayStart, lte: dayEnd } },
+      select: { sortOrder: true },
     });
+    const nextSortOrder =
+      existingLogsForOrder.reduce(
+        (max, row) => Math.max(max, row.sortOrder ?? 0),
+        -1
+      ) + 1;
     const completedSetIndices = completed
       ? Array.from({ length: body.sets }, (_, i) => i)
       : [];
@@ -542,7 +558,7 @@ export class WorkoutsService {
         completed,
         completedSetIndices,
         completedAt: completed ? new Date() : null,
-        sortOrder: existingCount,
+        sortOrder: nextSortOrder,
         animationKey: resolvedAnimationKey,
         videoPath: resolvedVideoPath,
         posterPath: resolvedPosterPath,
@@ -592,11 +608,16 @@ export class WorkoutsService {
             userId,
             date: { gte: start, lte: end },
           },
-          select: { exerciseName: true },
+          select: { exerciseName: true, sortOrder: true },
         });
         const existingNames = new Set(
           existingLogs.map((l) => l.exerciseName.trim().toLowerCase())
         );
+        let nextSortOrder =
+          existingLogs.reduce(
+            (max, l) => Math.max(max, l.sortOrder ?? 0),
+            -1
+          ) + 1;
 
         const toAdd = matching.filter(
           (ex) => !existingNames.has(ex.name.trim().toLowerCase())
@@ -614,6 +635,7 @@ export class WorkoutsService {
             data: {
               userId,
               date: dateUtc,
+              environment: ex.environment ?? "HOME",
               split: ex.split,
               customSplitName: ex.customSplitName,
               exerciseName: ex.name,
@@ -633,7 +655,10 @@ export class WorkoutsService {
               }),
               completed: false,
               completedAt: null,
+              sortOrder: nextSortOrder++,
               animationKey: ex.animationKey,
+              videoPath: ex.videoPath ?? null,
+              posterPath: ex.posterPath ?? null,
             },
           });
           created.push(row);
