@@ -133,7 +133,6 @@ function BodyMetricsContent() {
   const setWeightInput = setWeightDraft;
   const setHeightInput = setHeightDraft;
   const [notes, setNotes] = useState("");
-  const [formError, setFormError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<BodyMetricLog | null>(null);
 
   const {
@@ -178,7 +177,6 @@ function BodyMetricsContent() {
 
   async function handleSaveMetric(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setFormError(null);
 
     const parsed = upsertBodyMetricSchema.safeParse({
       date,
@@ -188,7 +186,7 @@ function BodyMetricsContent() {
     });
 
     if (!parsed.success) {
-      setFormError(parsed.error.issues[0]?.message ?? "Check your inputs.");
+      toast.error(parsed.error.issues[0]?.message ?? "Check your inputs.");
       return;
     }
 
@@ -197,7 +195,7 @@ function BodyMetricsContent() {
       toast.success(`Saved body check-in for ${parsed.data.date}.`);
     } catch (err: unknown) {
       const apiErr = err as { data?: { message?: string } };
-      setFormError(
+      toast.error(
         apiErr?.data?.message || "Failed to save daily weight & height."
       );
     }
@@ -208,7 +206,6 @@ function BodyMetricsContent() {
     setWeightInput(String(entry.weight));
     setHeightInput(String(entry.height));
     setNotes(entry.notes ?? "");
-    setFormError(null);
   }
 
   async function confirmDeleteEntry() {
@@ -429,15 +426,6 @@ function BodyMetricsContent() {
 
           <form onSubmit={handleSaveMetric}>
             <CardContent className="space-y-4">
-              {formError && (
-                <div
-                  role="alert"
-                  className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-                >
-                  {formError}
-                </div>
-              )}
-
               <div className="space-y-1.5">
                 <Label htmlFor="metric-date">Measurement Date</Label>
                 <Input

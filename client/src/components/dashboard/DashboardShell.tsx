@@ -183,7 +183,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                     href={item.href}
                     onClick={() => setMobileMenuOpen(false)}
                     className={cn(
-                      "flex items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium transition-colors",
+                      "flex items-center gap-3 rounded-md px-3.5 py-2.5 text-sm font-medium transition-colors",
                       active
                         ? "bg-primary text-primary-foreground shadow-xs"
                         : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
@@ -220,7 +220,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               size="icon-sm"
               aria-label="Open navigation menu"
               onClick={() => setMobileMenuOpen(true)}
-              className="rounded-full lg:hidden"
+              className="rounded-md lg:hidden"
             >
               <Menu className="size-4" aria-hidden="true" />
             </Button>
@@ -254,7 +254,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
           <nav
             aria-label="Primary"
-            className="hidden items-center gap-1 rounded-full border border-border/70 bg-card/90 p-1 shadow-2xs lg:flex"
+            className="hidden items-center gap-1 rounded-md border border-border/70 bg-card/90 p-1 shadow-2xs lg:flex"
           >
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -269,7 +269,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-medium transition-all",
+                    "flex items-center gap-2 rounded-md px-4 py-1.5 text-xs font-medium transition-all",
                     active
                       ? "bg-primary text-primary-foreground shadow-xs"
                       : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
@@ -292,7 +292,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-9 gap-2 rounded-full border-border/70 bg-card px-2.5 shadow-2xs"
+                  className="h-9 gap-2 rounded-md border-border/70 bg-card px-2.5 shadow-2xs"
                 >
                   <UserAvatar
                     id={user?.id}

@@ -68,7 +68,7 @@ export function AdminExercisesView() {
           size="sm"
           disabled={isSyncing}
           onClick={() => void handleSync()}
-          className="gap-1.5 rounded-full"
+          className="gap-1.5 rounded-md"
         >
           {isSyncing ? (
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />

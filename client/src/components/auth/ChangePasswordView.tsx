@@ -23,21 +23,19 @@ export function ChangePasswordView() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [changePassword, { isLoading }] = useChangePasswordMutation();
   const [logout, { isLoading: isLoggingOut }] = useLogoutMutation();
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setErrorMsg(null);
 
     const parsed = changePasswordSchema.safeParse({
       newPassword,
       confirmPassword,
     });
     if (!parsed.success) {
-      setErrorMsg(parsed.error.issues[0]?.message || "Check your password fields.");
+      toast.error(parsed.error.issues[0]?.message || "Check your password fields.");
       return;
     }
 
@@ -50,7 +48,6 @@ export function ChangePasswordView() {
       const msg =
         (err as { data?: { error?: string } })?.data?.error ||
         "Could not update password.";
-      setErrorMsg(msg);
       toast.error(msg);
     }
   }
@@ -78,15 +75,6 @@ export function ChangePasswordView() {
 
       <form onSubmit={handleSubmit} noValidate>
         <CardContent className="space-y-4">
-          {errorMsg && (
-            <div
-              role="alert"
-              className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive"
-            >
-              {errorMsg}
-            </div>
-          )}
-
           <div className="space-y-2">
             <Label htmlFor="change-new-password">New password</Label>
             <div className="relative">
@@ -102,9 +90,7 @@ export function ChangePasswordView() {
                 value={newPassword}
                 onChange={(e) => {
                   setNewPassword(e.target.value);
-                  if (errorMsg) setErrorMsg(null);
                 }}
-                aria-invalid={errorMsg ? "true" : "false"}
                 className="h-10 pr-10"
               />
               <button
@@ -140,9 +126,7 @@ export function ChangePasswordView() {
               value={confirmPassword}
               onChange={(e) => {
                 setConfirmPassword(e.target.value);
-                if (errorMsg) setErrorMsg(null);
               }}
-              aria-invalid={errorMsg ? "true" : "false"}
               className="h-10"
             />
           </div>

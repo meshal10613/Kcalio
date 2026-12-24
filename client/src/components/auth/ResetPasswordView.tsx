@@ -27,13 +27,10 @@ export function ResetPasswordView() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
   const [resetPassword, { isLoading }] = useResetPasswordMutation();
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setErrorMsg(null);
 
     const parsed = resetPasswordSchema.safeParse({
       token,
@@ -42,7 +39,7 @@ export function ResetPasswordView() {
     });
 
     if (!parsed.success) {
-      setErrorMsg(parsed.error.issues[0]?.message || "Check your inputs.");
+      toast.error(parsed.error.issues[0]?.message || "Check your inputs.");
       return;
     }
 
@@ -54,7 +51,6 @@ export function ResetPasswordView() {
       const msg =
         (err as { data?: { error?: string } })?.data?.error ||
         "Reset token is invalid or expired.";
-      setErrorMsg(msg);
       toast.error(msg);
     }
   }
@@ -75,18 +71,9 @@ export function ResetPasswordView() {
           {!token && (
             <div
               role="alert"
-              className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-sm text-amber-700 dark:text-amber-300"
+              className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-sm text-amber-700 dark:text-amber-300"
             >
               No reset token found in the URL. Please request a new reset link.
-            </div>
-          )}
-
-          {errorMsg && (
-            <div
-              role="alert"
-              className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive"
-            >
-              {errorMsg}
             </div>
           )}
 
@@ -109,9 +96,7 @@ export function ResetPasswordView() {
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
-                  if (errorMsg) setErrorMsg(null);
                 }}
-                aria-invalid={errorMsg ? "true" : "false"}
                 className="h-10 pr-10 pl-9"
               />
               <button
@@ -147,9 +132,7 @@ export function ResetPasswordView() {
               value={confirmPassword}
               onChange={(e) => {
                 setConfirmPassword(e.target.value);
-                if (errorMsg) setErrorMsg(null);
               }}
-              aria-invalid={errorMsg ? "true" : "false"}
               className="h-10"
             />
           </div>

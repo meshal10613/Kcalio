@@ -381,7 +381,7 @@ function UserDashboardContent({
             type="button"
             variant="outline"
             size="sm"
-            className="rounded-full"
+            className="rounded-md"
             onClick={() => updateSelectedDate(getTodayDateKey(user?.timezone))}
           >
             {t("common.today")}
@@ -391,7 +391,7 @@ function UserDashboardContent({
             type="button"
             size="sm"
             onClick={() => openAddModal()}
-            className="gap-1.5 rounded-full px-4 font-medium shadow-xs"
+            className="gap-1.5 rounded-md px-4 font-medium shadow-xs"
           >
             <Plus className="size-4" aria-hidden="true" />
             {t("dash.logMeal")}
@@ -526,7 +526,7 @@ function UserDashboardContent({
                       cookingStyle: food.defaultCookingStyle,
                     })
                   }
-                  className="h-8 rounded-full px-3 text-xs"
+                  className="h-8 rounded-md px-3 text-xs"
                 >
                   + {food.name}
                 </Button>
@@ -663,7 +663,7 @@ function UserDashboardContent({
                                       <span>·</span>
                                       <span
                                         className={cn(
-                                          "inline-flex items-center rounded-full border px-1.5 py-0 text-[10px] font-medium",
+                                          "inline-flex items-center rounded-md border px-1.5 py-0 text-[10px] font-medium",
                                           styleMeta.badgeClass
                                         )}
                                       >

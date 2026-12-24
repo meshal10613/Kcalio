@@ -30,7 +30,6 @@ function isSafePreviewHref(value: string): boolean {
 
 export function ForgotPasswordView() {
   const [email, setEmail] = useState("");
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [sentMessage, setSentMessage] = useState<string | null>(null);
   const [devPreviewUrl, setDevPreviewUrl] = useState<string | null>(null);
 
@@ -38,12 +37,11 @@ export function ForgotPasswordView() {
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setErrorMsg(null);
     setDevPreviewUrl(null);
 
     const parsed = forgotPasswordSchema.safeParse({ email });
     if (!parsed.success) {
-      setErrorMsg(parsed.error.issues[0]?.message || "Enter a valid email.");
+      toast.error(parsed.error.issues[0]?.message || "Enter a valid email.");
       return;
     }
 
@@ -58,7 +56,6 @@ export function ForgotPasswordView() {
       const msg =
         (err as { data?: { error?: string } })?.data?.error ||
         "Could not process password reset request.";
-      setErrorMsg(msg);
       toast.error(msg);
     }
   }
@@ -103,15 +100,6 @@ export function ForgotPasswordView() {
       ) : (
         <form onSubmit={handleSubmit} noValidate>
           <CardContent className="space-y-4">
-            {errorMsg && (
-              <div
-                role="alert"
-                className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive"
-              >
-                {errorMsg}
-              </div>
-            )}
-
             <div className="space-y-2">
               <Label htmlFor="forgot-email">Email address</Label>
               <div className="relative">
@@ -133,9 +121,7 @@ export function ForgotPasswordView() {
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
-                    if (errorMsg) setErrorMsg(null);
                   }}
-                  aria-invalid={errorMsg ? "true" : "false"}
                   className="h-10 pl-9"
                 />
               </div>

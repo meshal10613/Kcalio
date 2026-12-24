@@ -315,7 +315,7 @@ export function AdminSettingsView() {
             </div>
 
             <div className="flex justify-end">
-              <Button type="submit" disabled={isSaving} className="gap-2 rounded-full">
+              <Button type="submit" disabled={isSaving} className="gap-2 rounded-md">
                 {isSaving ? (
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                 ) : (

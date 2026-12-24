@@ -161,8 +161,6 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
       ? String(user.weight)
       : "",
   );
-  const [formError, setFormError] = useState<string | null>(null);
-
   const [updateProfile, { isLoading }] = useUpdateProfileMutation();
 
   const computedAge = calculateAgeFromDateString(dateOfBirth);
@@ -192,7 +190,6 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setFormError(null);
 
     const normalizedGender = gender === "" ? null : gender;
     const normalizedAvatar =
@@ -232,7 +229,6 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
 
     if (!parsed.success) {
       const msg = parsed.error.issues[0]?.message || "Invalid profile details.";
-      setFormError(msg);
       toast.error(msg);
       return;
     }
@@ -247,7 +243,6 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
       const msg =
         (err as { data?: { error?: string } })?.data?.error ||
         "Failed to update profile.";
-      setFormError(msg);
       toast.error(msg);
     }
   }
@@ -330,15 +325,6 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
 
       <form onSubmit={handleSubmit}>
         <CardContent className="space-y-5">
-          {formError && (
-            <div
-              role="alert"
-              className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-            >
-              {formError}
-            </div>
-          )}
-
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div className="space-y-1.5">
               <Label htmlFor="profile-name">Display Name</Label>

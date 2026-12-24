@@ -148,7 +148,6 @@ function MealEntryModalForm({
       CookingStyle.STANDARD
   );
   const [notes, setNotes] = useState(editingMeal?.notes ?? "");
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Request Food state
   const [reqName, setReqName] = useState("");
@@ -156,7 +155,6 @@ function MealEntryModalForm({
   const [reqKcal, setReqKcal] = useState("");
   const [reqNote, setReqNote] = useState("");
   const [reqImage, setReqImage] = useState<File | null>(null);
-  const [reqError, setReqError] = useState<string | null>(null);
 
   const debouncedSearch = useDebouncedValue(searchTerm, 300).trim();
   const effectiveSearch = debouncedSearch.length >= 2 ? debouncedSearch : "";
@@ -212,18 +210,15 @@ function MealEntryModalForm({
   function handlePickFood(food: FoodItemDTO) {
     setSelectedFood(food);
     setCookingStyle(food.defaultCookingStyle);
-    setErrorMsg(null);
   }
 
   function handleOpenRequestWithSearch() {
     setReqName(searchTerm.trim());
-    setReqError(null);
     setActiveTab("request");
   }
 
   async function handleSubmitMeal(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setErrorMsg(null);
 
     if (isEditing && editingMeal) {
       try {
@@ -244,14 +239,13 @@ function MealEntryModalForm({
         const msg =
           (err as { data?: { error?: string } })?.data?.error ||
           "Failed to update meal entry.";
-        setErrorMsg(msg);
         toast.error(msg);
       }
       return;
     }
 
     if (!selectedFood) {
-      setErrorMsg("Please select a food from the catalog.");
+      toast.error("Please select a food from the catalog.");
       return;
     }
 
@@ -265,7 +259,7 @@ function MealEntryModalForm({
     });
 
     if (!parsed.success) {
-      setErrorMsg(
+      toast.error(
         parsed.error.issues[0]?.message || "Please check meal inputs."
       );
       return;
@@ -281,14 +275,12 @@ function MealEntryModalForm({
       const msg =
         (err as { data?: { error?: string } })?.data?.error ||
         "Failed to save meal entry.";
-      setErrorMsg(msg);
       toast.error(msg);
     }
   }
 
   async function handleSubmitFoodRequest(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setReqError(null);
 
     const parsed = createFoodRequestSchema.safeParse({
       name: reqName,
@@ -298,7 +290,7 @@ function MealEntryModalForm({
     });
 
     if (!parsed.success) {
-      setReqError(
+      toast.error(
         parsed.error.issues[0]?.message || "Please check your request fields."
       );
       return;
@@ -333,7 +325,6 @@ function MealEntryModalForm({
       const msg =
         (err as { data?: { error?: string } })?.data?.error ||
         "Could not submit food request.";
-      setReqError(msg);
       toast.error(msg);
     }
   }
@@ -358,12 +349,6 @@ function MealEntryModalForm({
 
       <TabsContent value="log" className="mt-0">
         <form onSubmit={handleSubmitMeal} className="space-y-4">
-          {errorMsg && (
-            <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
-              {errorMsg}
-            </div>
-          )}
-
           {/* Searchable Global Catalog Picker */}
           <div className="space-y-2">
             <Label htmlFor="food-search">Search Global Food Catalog</Label>
@@ -621,12 +606,6 @@ function MealEntryModalForm({
 
       <TabsContent value="request" className="mt-0">
         <form onSubmit={handleSubmitFoodRequest} className="space-y-3.5">
-          {reqError && (
-            <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
-              {reqError}
-            </div>
-          )}
-
           <div className="space-y-1.5">
             <Label htmlFor="req-food-name">Food Name</Label>
             <Input

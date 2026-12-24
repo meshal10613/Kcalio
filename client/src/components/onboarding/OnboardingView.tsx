@@ -76,17 +76,17 @@ const ACTIVITY_OPTIONS = [
   },
   {
     value: "1.375",
-    label: "Lightly Active (1–3 days / week)",
+    label: "Lightly Active (1â€“3 days / week)",
     multiplier: 1.375,
   },
   {
     value: "1.55",
-    label: "Moderately Active (3–5 days / week)",
+    label: "Moderately Active (3â€“5 days / week)",
     multiplier: 1.55,
   },
   {
     value: "1.725",
-    label: "Very Active (6–7 days / week)",
+    label: "Very Active (6â€“7 days / week)",
     multiplier: 1.725,
   },
 ] as const;
@@ -145,7 +145,6 @@ function AnimatedNumber({
 function OnboardingWizard({ user }: { user: UserProfile }) {
   const router = useRouter();
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [stepError, setStepError] = useState<string | null>(null);
 
   const [phoneNumber, setPhoneNumber] = useState(user.phoneNumber ?? "");
   const [gender, setGender] = useState<Gender | "">(user.gender ?? "");
@@ -218,17 +217,15 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
     bmi !== null ? Math.min(100, Math.max(8, Math.round((bmi / 40) * 100))) : 0;
 
   function handleNextFromStep1() {
-    setStepError(null);
-
     if (!phoneNumber.trim() || !isValidPhoneNumber(phoneNumber.trim())) {
-      setStepError(
+      toast.error(
         "Please enter a valid phone number with country code (default: Bangladesh +880).",
       );
       return;
     }
 
     if (gender !== Gender.MAN && gender !== Gender.WOMAN) {
-      setStepError("Please select your gender (Man or Woman).");
+      toast.error("Please select your gender (Man or Woman).");
       return;
     }
 
@@ -239,7 +236,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
       computedAge < 5 ||
       computedAge > 120
     ) {
-      setStepError("Please enter a valid date of birth.");
+      toast.error("Please enter a valid date of birth.");
       return;
     }
 
@@ -272,15 +269,13 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
   }
 
   function handleNextFromStep2() {
-    setStepError(null);
-
     if (!heightInput.trim() || !Number.isFinite(heightNum) || heightNum < 50 || heightNum > 260) {
-      setStepError("Please enter a valid height between 50 and 260 cm.");
+      toast.error("Please enter a valid height between 50 and 260 cm.");
       return;
     }
 
     if (!weightInput.trim() || !Number.isFinite(weightNum) || weightNum < 20 || weightNum > 400) {
-      setStepError("Please enter a valid weight between 20 and 400 kg.");
+      toast.error("Please enter a valid weight between 20 and 400 kg.");
       return;
     }
 
@@ -289,7 +284,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
       dailyCalorieGoal < 800 ||
       dailyCalorieGoal > 8000
     ) {
-      setStepError(
+      toast.error(
         "Please enter a whole-number daily calorie goal between 800 and 8,000 kcal.",
       );
       return;
@@ -299,7 +294,6 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
   }
 
   async function handleFinishAndSave() {
-    setStepError(null);
     if (gender !== Gender.MAN && gender !== Gender.WOMAN) {
       setStep(1);
       return;
@@ -334,7 +328,6 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
       const msg =
         (err as { data?: { error?: string } })?.data?.error ||
         "Could not save your profile details.";
-      setStepError(msg);
       toast.error(msg);
     }
   }
@@ -435,7 +428,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
               </div>
               <CardDescription>
                 {step === 1 &&
-                  "All fields are required to tailor calorie calculations—or click Skip anytime."}
+                  "All fields are required to tailor calorie calculationsâ€”or click Skip anytime."}
                 {step === 2 &&
                   "We calculate your daily body energy needs using the Mifflin-St Jeor formula."}
                 {step === 3 &&
@@ -444,15 +437,6 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
             </CardHeader>
 
             <CardContent className="space-y-4">
-              {stepError && (
-                <div
-                  role="alert"
-                  className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive"
-                >
-                  {stepError}
-                </div>
-              )}
-
               {step === 1 && (
                 <div className="space-y-4">
                   <div className="space-y-1.5">
@@ -472,9 +456,8 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                       value={phoneNumber}
                       onChange={(next) => {
                         setPhoneNumber(next);
-                        if (stepError) setStepError(null);
                       }}
-                      ariaInvalid={Boolean(stepError)}
+                      ariaInvalid={false}
                     />
                     <p className="text-[11px] text-muted-foreground">
                       Defaults to Bangladesh (+880). Stored securely with
@@ -514,7 +497,6 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                                 if (!isAvatarValidForGender(avatar, opt.value)) {
                                   setAvatar(getDefaultAvatarIdForGender(opt.value));
                                 }
-                                if (stepError) setStepError(null);
                               }}
                               className="sr-only"
                             />
@@ -551,7 +533,6 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                       value={dateOfBirth}
                       onChange={(e) => {
                         setDateOfBirth(e.target.value);
-                        if (stepError) setStepError(null);
                       }}
                       className="h-10 font-mono"
                     />
@@ -600,7 +581,6 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                             weightInput,
                             activityLevel,
                           );
-                          if (stepError) setStepError(null);
                         }}
                         className="h-10 font-mono"
                       />
@@ -634,7 +614,6 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                             next,
                             activityLevel,
                           );
-                          if (stepError) setStepError(null);
                         }}
                         className="h-10 font-mono"
                       />
@@ -844,7 +823,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                         {user.name}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {gender === Gender.WOMAN ? "Woman" : "Man"} · {computedAge ?? "—"} yrs ·{" "}
+                        {gender === Gender.WOMAN ? "Woman" : "Man"} Â· {computedAge ?? "â€”"} yrs Â·{" "}
                         {phoneNumber}
                       </p>
                     </div>
@@ -871,7 +850,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                         {bmi !== null ? (
                           <AnimatedNumber target={bmi} decimals={1} />
                         ) : (
-                          "—"
+                          "â€”"
                         )}
                       </p>
                       <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted">
@@ -901,7 +880,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                         </Badge>
                       </div>
                       <p className="mt-2 font-mono text-3xl font-bold text-foreground">
-                        {bmr !== null ? <AnimatedNumber target={bmr} /> : "—"}
+                        {bmr !== null ? <AnimatedNumber target={bmr} /> : "â€”"}
                         <span className="ml-1.5 text-sm font-normal text-muted-foreground">
                           kcal/day
                         </span>
@@ -955,7 +934,6 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                     variant="outline"
                     disabled={isLoading}
                     onClick={() => {
-                      setStepError(null);
                       setStep((prev) => (prev === 3 ? 2 : 1));
                     }}
                     className="gap-1.5"

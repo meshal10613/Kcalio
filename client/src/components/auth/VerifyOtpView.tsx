@@ -49,7 +49,6 @@ export function VerifyOtpView() {
     }
     return null;
   });
-  const [formError, setFormError] = useState<string | null>(null);
   const [sessionModalOpen, setSessionModalOpen] = useState(false);
   const [sessionCounts, setSessionCounts] = useState({
     active: 3,
@@ -64,7 +63,6 @@ export function VerifyOtpView() {
     targetOtp: string,
     forceReplaceSessions = false,
   ) {
-    setFormError(null);
     const res = await verifyOtp({
       email: targetEmail,
       otp: targetOtp,
@@ -88,7 +86,6 @@ export function VerifyOtpView() {
       const message =
         errData?.error || "Invalid or expired OTP code. Please try again.";
       setSessionModalOpen(false);
-      setFormError(message);
       toast.error(message);
       return;
     }
@@ -111,11 +108,10 @@ export function VerifyOtpView() {
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setFormError(null);
 
     const parsed = verifyOtpSchema.safeParse({ email, otp });
     if (!parsed.success) {
-      setFormError(parsed.error.issues[0]?.message || "Enter your 6-digit OTP.");
+      toast.error(parsed.error.issues[0]?.message || "Enter your 6-digit OTP.");
       return;
     }
 
@@ -123,9 +119,8 @@ export function VerifyOtpView() {
   }
 
   async function handleResendOtp() {
-    setFormError(null);
     if (!email.trim()) {
-      setFormError("Please enter your email address first.");
+      toast.error("Please enter your email address first.");
       return;
     }
 
@@ -139,7 +134,6 @@ export function VerifyOtpView() {
       const msg =
         (err as { data?: { error?: string } })?.data?.error ||
         "Failed to resend OTP.";
-      setFormError(msg);
       toast.error(msg);
     }
   }
@@ -159,15 +153,6 @@ export function VerifyOtpView() {
 
         <form onSubmit={handleSubmit} noValidate>
           <CardContent className="space-y-4">
-            {formError && (
-              <div
-                role="alert"
-                className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive"
-              >
-                {formError}
-              </div>
-            )}
-
             {process.env.NODE_ENV !== "production" && devPreviewOtp && (
               <div className="rounded-lg border border-primary/30 bg-primary/10 px-3.5 py-2.5 text-xs text-foreground">
                 <p className="font-semibold">
@@ -196,7 +181,6 @@ export function VerifyOtpView() {
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
-                    if (formError) setFormError(null);
                   }}
                   className="h-10 pl-9"
                 />
@@ -238,9 +222,7 @@ export function VerifyOtpView() {
                   value={otp}
                   onChange={(e) => {
                     setOtp(e.target.value.replace(/\D/g, "").slice(0, 6));
-                    if (formError) setFormError(null);
                   }}
-                  aria-invalid={formError ? "true" : "false"}
                   className="h-11 pl-9 font-mono text-lg tracking-[0.35em]"
                 />
               </div>
@@ -282,7 +264,7 @@ export function VerifyOtpView() {
         onConfirmContinue={() => executeVerify(email, otp, true)}
         onCancelSkip={() => {
           setSessionModalOpen(false);
-          setFormError(
+          toast.info(
             "Verification paused because 3 active sessions are already open.",
           );
         }}

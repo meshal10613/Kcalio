@@ -634,7 +634,7 @@ function WorkoutsViewContent() {
               aria-selected={selectedSplit === "ALL"}
               onClick={() => setSelectedSplit("ALL")}
               className={cn(
-                "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                "rounded-md border px-3 py-1 text-xs font-medium transition-colors",
                 selectedSplit === "ALL"
                   ? "border-primary/40 bg-primary/15 text-primary"
                   : "border-border/70 bg-muted/30 text-muted-foreground hover:text-foreground"
@@ -653,7 +653,7 @@ function WorkoutsViewContent() {
                   aria-selected={active}
                   onClick={() => setSelectedSplit(splitKey)}
                   className={cn(
-                    "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                    "rounded-md border px-3 py-1 text-xs font-medium transition-colors",
                     active
                       ? "border-primary/40 bg-primary/15 text-primary"
                       : "border-border/70 bg-muted/30 text-muted-foreground hover:text-foreground"
@@ -996,7 +996,7 @@ function WorkoutsViewContent() {
                         </div>
 
                         <div className="flex items-center gap-1">
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2.5 py-0.5 font-mono text-xs font-semibold text-amber-700 dark:text-amber-300">
+                          <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/12 px-2.5 py-0.5 font-mono text-xs font-semibold text-amber-700 dark:text-amber-300">
                             <Flame className="size-3" aria-hidden="true" />
                             {earnedBurn > 0 && earnedBurn < log.caloriesBurned
                               ? `~${earnedBurn} / ${log.caloriesBurned} kcal est.`

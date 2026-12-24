@@ -36,7 +36,6 @@ export function RegisterView() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
 
   const [registerUser, { isLoading }] = useRegisterMutation();
   const { data: siteSettingsData } = useGetPublicSiteSettingsQuery();
@@ -68,7 +67,6 @@ export function RegisterView() {
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setFormError(null);
 
     const parsed = registerSchema.safeParse({
       name,
@@ -78,7 +76,7 @@ export function RegisterView() {
     });
 
     if (!parsed.success) {
-      setFormError(
+      toast.error(
         parsed.error.issues[0]?.message || "Please check your registration details.",
       );
       return;
@@ -102,7 +100,6 @@ export function RegisterView() {
       const message =
         (err as { data?: { error?: string } })?.data?.error ||
         "Could not create account. Please try again.";
-      setFormError(message);
       toast.error(message);
     }
   }
@@ -120,15 +117,6 @@ export function RegisterView() {
 
       <form onSubmit={handleSubmit} noValidate>
         <CardContent className="space-y-4">
-          {formError && (
-            <div
-              role="alert"
-              className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive"
-            >
-              {formError}
-            </div>
-          )}
-
           <div className="space-y-2">
             <Label htmlFor="register-name">Full Name</Label>
             <div className="relative">
@@ -146,9 +134,7 @@ export function RegisterView() {
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value);
-                  if (formError) setFormError(null);
                 }}
-                aria-invalid={formError ? "true" : "false"}
                 className="h-10 pl-9"
               />
             </div>
@@ -173,9 +159,7 @@ export function RegisterView() {
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
-                  if (formError) setFormError(null);
                 }}
-                aria-invalid={formError ? "true" : "false"}
                 className="h-10 pl-9"
               />
             </div>
@@ -200,9 +184,7 @@ export function RegisterView() {
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
-                  if (formError) setFormError(null);
                 }}
-                aria-invalid={formError ? "true" : "false"}
                 className="h-10 pr-10 pl-9"
               />
               <button
@@ -245,9 +227,7 @@ export function RegisterView() {
                 value={confirmPassword}
                 onChange={(e) => {
                   setConfirmPassword(e.target.value);
-                  if (formError) setFormError(null);
                 }}
-                aria-invalid={formError ? "true" : "false"}
                 className="h-10 pl-9"
               />
             </div>

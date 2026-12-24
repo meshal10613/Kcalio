@@ -47,7 +47,6 @@ export function LoginView() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
   const [sessionModalOpen, setSessionModalOpen] = useState(false);
   const [sessionCounts, setSessionCounts] = useState({
     active: 3,
@@ -63,7 +62,6 @@ export function LoginView() {
     targetPassword: string,
     forceReplaceSessions = false,
   ) {
-    setFormError(null);
     const res = await login({
       email: targetEmail,
       password: targetPassword,
@@ -106,7 +104,6 @@ export function LoginView() {
       const message =
         errData?.error || "Invalid email or password. Please try again.";
       setSessionModalOpen(false);
-      setFormError(message);
       toast.error(message);
       return;
     }
@@ -127,11 +124,10 @@ export function LoginView() {
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setFormError(null);
 
     const parsed = loginSchema.safeParse({ email, password });
     if (!parsed.success) {
-      setFormError(parsed.error.issues[0]?.message || "Invalid credentials.");
+      toast.error(parsed.error.issues[0]?.message || "Invalid credentials.");
       return;
     }
 
@@ -151,13 +147,12 @@ export function LoginView() {
     setSessionModalOpen(false);
     const msg =
       "Sign in cancelled. You can choose Continue to close your 3 existing sessions.";
-    setFormError(msg);
     toast.info(msg);
   }
 
   return (
     <>
-      <Card className="rounded-3xl border-border/70 bg-card shadow-sm">
+      <Card className="rounded-md border-border/70 bg-card shadow-sm">
         <CardHeader className="space-y-1.5">
           <CardTitle className="text-2xl font-bold tracking-tight">
             {t("auth.login.title")}
@@ -169,15 +164,6 @@ export function LoginView() {
 
         <form onSubmit={handleSubmit} noValidate>
           <CardContent className="space-y-4">
-            {formError && (
-              <div
-                role="alert"
-                className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive"
-              >
-                {formError}
-              </div>
-            )}
-
             {siteSettings?.maintenanceMode && (
               <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
                 {siteSettings.announcementBanner ||
@@ -206,9 +192,7 @@ export function LoginView() {
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
-                    if (formError) setFormError(null);
                   }}
-                  aria-invalid={formError ? "true" : "false"}
                   className="h-10 pl-9"
                 />
               </div>
@@ -240,9 +224,7 @@ export function LoginView() {
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
-                    if (formError) setFormError(null);
                   }}
-                  aria-invalid={formError ? "true" : "false"}
                   className="h-10 pr-10 pl-9"
                 />
                 <button
