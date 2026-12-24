@@ -230,13 +230,15 @@ export class MetricsService {
       select: { weight: true, height: true },
     });
 
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: {
-        weight: newestRemaining?.weight ?? null,
-        height: newestRemaining?.height ?? null,
-      },
-    });
+    if (newestRemaining) {
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: {
+          weight: newestRemaining.weight,
+          height: newestRemaining.height,
+        },
+      });
+    }
 
     await Promise.all([
       bumpCacheVersion(this.cache, cacheKeys.bodyMetricsVersion(userId)),

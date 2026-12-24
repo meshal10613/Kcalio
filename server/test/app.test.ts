@@ -3865,4 +3865,52 @@ describe("Fastify API integration", () => {
 
     await app.close();
   });
+
+  it("keeps user profile weight and height when deleting the last body metric", async () => {
+    const { mockPrisma } = createMockPrisma();
+    const cache = new InMemoryCacheService();
+    const { app } = await buildApp({
+      prisma: mockPrisma,
+      cache,
+      pingPostgres: async () => ({ ok: true, latencyMs: 1 }),
+      enableRateLimit: false,
+      enableSwagger: false,
+      logger: false,
+    });
+
+    const loginRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/login",
+      payload: { email: "user@kcalio.local", password: "SecretPass123!" },
+    });
+    const cookie = loginRes.cookies.find((c) => c.name === "access_token")!.value;
+
+    const putRes = await app.inject({
+      method: "PUT",
+      url: "/api/v1/metrics",
+      cookies: { access_token: cookie },
+      payload: { date: "2026-12-20", weight: 74, height: 175 },
+    });
+    expect(putRes.statusCode).toBe(200);
+    const metricId = putRes.json().metric.id;
+
+    const delRes = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/metrics/${metricId}`,
+      cookies: { access_token: cookie },
+    });
+    expect(delRes.statusCode).toBe(200);
+
+    const profileRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/users/profile",
+      cookies: { access_token: cookie },
+    });
+    expect(profileRes.statusCode).toBe(200);
+    expect(profileRes.json().user.weight).toBe(74);
+    expect(profileRes.json().user.height).toBe(175);
+    expect(profileRes.json().user.needsOnboarding).toBe(false);
+
+    await app.close();
+  });
 });
