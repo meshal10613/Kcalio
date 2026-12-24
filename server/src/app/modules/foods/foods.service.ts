@@ -460,7 +460,7 @@ export class FoodsService {
               type: "FOOD_REQUEST_CREATED",
               title: "New food request",
               body: `A user requested "${dto.name}" to be added to the catalog.`,
-              url: "/dashboard/admin?tab=requests",
+              url: "/admin/requests",
             })
             .catch(() => undefined);
         }

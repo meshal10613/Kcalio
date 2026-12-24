@@ -3082,6 +3082,7 @@ describe("Fastify API integration", () => {
     expect(adminNotifs.statusCode).toBe(200);
     expect(adminNotifs.json().unreadCount).toBe(1);
     expect(adminNotifs.json().notifications[0].type).toBe("FOOD_REQUEST_CREATED");
+    expect(adminNotifs.json().notifications[0].url).toBe("/admin/requests");
     expect(enqueuedJobs.some((j) => j.endpoint.includes("admin-device-1"))).toBe(true);
 
     // 5. Rejecting the food request notifies the requester with the reason
