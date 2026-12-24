@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import { useStore } from "react-redux";
 import { useTranslation } from "@/i18n/I18nProvider";
@@ -43,19 +43,27 @@ export function UserInitializer({
 
   const prefLang = activeUser?.preferredLanguage ?? initialUser?.preferredLanguage;
   const prefTheme = activeUser?.themePreference ?? initialUser?.themePreference;
+  const lastSyncedLangRef = useRef<AppLanguage | undefined>(undefined);
+  const lastSyncedThemeRef = useRef<ThemePreference | undefined>(undefined);
 
   useEffect(() => {
-    if (prefLang === AppLanguage.EN || prefLang === AppLanguage.BN) {
+    if (
+      (prefLang === AppLanguage.EN || prefLang === AppLanguage.BN) &&
+      lastSyncedLangRef.current !== prefLang
+    ) {
+      lastSyncedLangRef.current = prefLang;
       setLanguage(prefLang);
     }
   }, [prefLang, setLanguage]);
 
   useEffect(() => {
     if (
-      prefTheme === ThemePreference.LIGHT ||
-      prefTheme === ThemePreference.DARK ||
-      prefTheme === ThemePreference.SYSTEM
+      (prefTheme === ThemePreference.LIGHT ||
+        prefTheme === ThemePreference.DARK ||
+        prefTheme === ThemePreference.SYSTEM) &&
+      lastSyncedThemeRef.current !== prefTheme
     ) {
+      lastSyncedThemeRef.current = prefTheme;
       setTheme(prefTheme);
     }
   }, [prefTheme, setTheme]);

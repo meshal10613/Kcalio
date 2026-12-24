@@ -3,6 +3,7 @@
 import { Apple, Flame, Sun, Sunrise } from "lucide-react";
 import { StatsCard } from "@/components/dashboard/stats/StatsCard";
 import { formatKcal } from "@/lib/utils";
+import { useTranslation } from "@/i18n/I18nProvider";
 import { MealPeriod } from "@/types/enum";
 import type { DashboardStatsResponse } from "@/types/dashboard";
 
@@ -12,6 +13,7 @@ interface StatsGridProps {
 }
 
 export function StatsGrid({ stats, isLoading }: StatsGridProps) {
+  const { t } = useTranslation();
   const totalKcal = stats?.totalKcal ?? 0;
   const burnedToday = stats?.caloriesBurnedToday ?? 0;
   const netKcal = stats?.netKcal ?? totalKcal;
@@ -44,7 +46,7 @@ export function StatsGrid({ stats, isLoading }: StatsGridProps) {
       className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
     >
       <StatsCard
-        title="Total Calories"
+        title={t("stats.totalCalories")}
         value={totalKcal}
         subtitle={
           burnedToday > 0
@@ -76,9 +78,9 @@ export function StatsGrid({ stats, isLoading }: StatsGridProps) {
       />
 
       <StatsCard
-        title="Breakfast (06:00-09:00)"
+        title={t("stats.breakfast")}
         value={breakfast}
-        subtitle="Morning slot intake"
+        subtitle={t("stats.breakfastSub")}
         icon={Sunrise}
         tone="amber"
         badge={{
@@ -93,9 +95,9 @@ export function StatsGrid({ stats, isLoading }: StatsGridProps) {
       />
 
       <StatsCard
-        title="Lunch (12:00-15:00)"
+        title={t("stats.lunch")}
         value={lunch}
-        subtitle="Midday slot intake"
+        subtitle={t("stats.lunchSub")}
         icon={Sun}
         tone="sky"
         badge={{
@@ -110,9 +112,9 @@ export function StatsGrid({ stats, isLoading }: StatsGridProps) {
       />
 
       <StatsCard
-        title="Dinner &amp; Snacks"
+        title={t("stats.dinnerSnacks")}
         value={snacksAndOther}
-        subtitle="All snack, pre-dawn &amp; evening slots"
+        subtitle={t("stats.dinnerSnacksSub")}
         icon={Apple}
         tone="violet"
         badge={{

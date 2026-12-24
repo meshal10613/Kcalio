@@ -21,7 +21,7 @@ export function Providers({ children }: { children: ReactNode }) {
       >
         <I18nProvider>
           {children}
-          <Toaster richColors position="top-right" closeButton />
+          <Toaster richColors position="bottom-right" closeButton />
         </I18nProvider>
       </ThemeProvider>
     </Provider>

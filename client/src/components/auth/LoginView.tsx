@@ -26,6 +26,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { loginSchema } from "@/lib/validations";
+import { useTranslation } from "@/i18n/I18nProvider";
 import { Role } from "@/types/enum";
 import {
   useLoginMutation,
@@ -36,6 +37,7 @@ import { useGetPublicSiteSettingsQuery } from "@/store/api/settingsApi";
 export function LoginView() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { t } = useTranslation();
   const callbackUrl = searchParams.get("callbackUrl");
   const safeCallback =
     callbackUrl && callbackUrl.startsWith("/") && !callbackUrl.startsWith("//")
@@ -158,11 +160,10 @@ export function LoginView() {
       <Card className="rounded-3xl border-border/70 bg-card shadow-sm">
         <CardHeader className="space-y-1.5">
           <CardTitle className="text-2xl font-bold tracking-tight">
-            Sign in to your dashboard
+            {t("auth.login.title")}
           </CardTitle>
           <CardDescription>
-            Track daily home-cooked calories, portion sizes, and cooking
-            richness.
+            {t("auth.login.subtitle")}
           </CardDescription>
         </CardHeader>
 
@@ -185,7 +186,7 @@ export function LoginView() {
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="login-email">Email address</Label>
+              <Label htmlFor="login-email">{t("auth.login.email")}</Label>
               <div className="relative">
                 <Mail
                   className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -215,12 +216,12 @@ export function LoginView() {
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label htmlFor="login-password">Password</Label>
+                <Label htmlFor="login-password">{t("auth.login.password")}</Label>
                 <Link
                   href="/forgot-password"
                   className="text-xs font-medium text-primary hover:underline"
                 >
-                  Forgot password?
+                  {t("auth.login.forgot")}
                 </Link>
               </div>
               <div className="relative">
@@ -281,22 +282,22 @@ export function LoginView() {
               {isLoading ? (
                 <>
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  Signing in...
+                  {t("auth.login.submitting")}
                 </>
               ) : (
-                "Sign In"
+                t("auth.login.submit")
               )}
             </Button>
 
             {(siteSettings?.registrationEnabled ?? true) && (
               <p className="text-center text-xs text-muted-foreground">
-                New to Kcalio?{" "}
+                {t("auth.login.new")}{" "}
                 <Link
                   href="/register"
                   className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
                 >
                   <UserPlus className="size-3.5" aria-hidden="true" />
-                  Create an account
+                  {t("auth.login.create")}
                 </Link>
               </p>
             )}

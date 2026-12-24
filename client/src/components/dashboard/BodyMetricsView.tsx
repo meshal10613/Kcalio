@@ -228,11 +228,10 @@ function BodyMetricsContent() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Body Architecture &amp; Measurement History
+            {t("body.title")}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Update daily weight and height, inspect your live biomechanical body
-            model, and track trends across any timeframe.
+            {t("body.subtitle")}
           </p>
         </div>
 

@@ -61,6 +61,7 @@ import {
   toDateKey,
 } from "@/lib/utils";
 import { useAppSelector } from "@/store";
+import { useTranslation } from "@/i18n/I18nProvider";
 import {
   useAddSplitRoutineToDayMutation,
   useCreateWorkoutLogMutation,
@@ -119,6 +120,7 @@ export function WorkoutsView() {
 }
 
 function WorkoutsViewContent() {
+  const { t } = useTranslation();
   const user = useAppSelector((state) => state.user.user);
   const router = useRouter();
   const pathname = usePathname();
@@ -486,11 +488,10 @@ function WorkoutsViewContent() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Workouts &amp; Daily Calorie Burn Studio
+            {t("workouts.title")}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Customize Chest Day, Leg Day, Full Body, or your own split—check off
-            completed exercises to count calorie burn directly on your dashboard.
+            {t("workouts.subtitle")}
           </p>
         </div>
 
@@ -538,7 +539,7 @@ function WorkoutsViewContent() {
               size="sm"
               onClick={() => updateSelectedDate(todayKey)}
             >
-              Today
+              {t("common.today")}
             </Button>
           )}
         </div>

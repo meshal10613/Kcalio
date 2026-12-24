@@ -244,7 +244,9 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                   {appName}
                 </p>
                 <p className="text-[10px] leading-none text-muted-foreground">
-                  {user?.role === Role.ADMIN ? "System Monitor" : "Nutrition & Fitness"}
+                  {user?.role === Role.ADMIN
+                    ? t("shell.adminSubtitle")
+                    : t("shell.userSubtitle")}
                 </p>
               </div>
             </Link>

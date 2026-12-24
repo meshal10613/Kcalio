@@ -268,7 +268,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
             />
             <div>
               <CardTitle className="flex flex-wrap items-center gap-2 text-lg">
-                Profile &amp; Daily Calorie Target
+                {t("profile.title")}
                 <StatusBadge
                   tone={user.role === Role.ADMIN ? "special" : "info"}
                   label={user.role}

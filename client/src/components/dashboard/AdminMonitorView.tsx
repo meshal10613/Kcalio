@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/card";
 import { AdminMonitorSkeleton } from "@/components/skeletons/PageSkeletons";
 import { QueryErrorState } from "@/components/ui/query-error-state";
+import { useTranslation } from "@/i18n/I18nProvider";
 import { useGetAdminMonitorStatsQuery } from "@/store/api/authApi";
 
 const STATUS_COLORS: Record<string, string> = {
@@ -45,6 +46,7 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 export function AdminMonitorView() {
+  const { t } = useTranslation();
   const { data, isLoading, isError, refetch } = useGetAdminMonitorStatsQuery();
 
   if (isError) {
@@ -63,25 +65,25 @@ export function AdminMonitorView() {
 
   const kpis = [
     {
-      label: "Total Users",
+      label: t("admin.monitor.totalUsers"),
       value: data.overview.totalUsers,
       sub: `${data.overview.activeUsers} active · ${data.overview.pendingUsers} pending`,
       icon: Users,
     },
     {
-      label: "Global Foods & Requests",
+      label: t("admin.monitor.globalFoods"),
       value: data.overview.totalGlobalFoods,
       sub: `${data.overview.pendingFoodRequests} pending review`,
       icon: UtensilsCrossed,
     },
     {
-      label: "Workout Catalog",
+      label: t("admin.monitor.workoutCatalog"),
       value: data.overview.totalExercises,
       sub: `${data.overview.totalWorkoutsCompletedToday} completed today`,
       icon: Dumbbell,
     },
     {
-      label: "Meals Logged Today",
+      label: t("admin.monitor.mealsToday"),
       value: data.overview.totalMealsLoggedToday,
       sub: "Across all active users",
       icon: Activity,
@@ -93,20 +95,20 @@ export function AdminMonitorView() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-semibold tracking-wider text-primary uppercase">
-            System Monitor
+            {t("admin.monitor.eyebrow")}
           </p>
           <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-foreground">
             <ShieldCheck className="size-6 text-primary" aria-hidden="true" />
-            Kcalio Platform Overview
+            {t("admin.monitor.title")}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Monitor users, food catalog requests, and daily activity without personal meal or workout plans.
+            {t("admin.monitor.subtitle")}
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => refetch()}>
-            Refresh Metrics
+            {t("admin.monitor.refresh")}
           </Button>
           <Button asChild size="sm" className="gap-1.5">
             <Link href="/dashboard/admin">

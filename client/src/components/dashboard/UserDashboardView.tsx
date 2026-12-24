@@ -24,6 +24,7 @@ import { DailyGoalProgressBar } from "@/components/dashboard/DailyGoalProgressBa
 import { FoodImage } from "@/components/dashboard/FoodImage";
 import type { MealModalPrefill } from "@/components/dashboard/MealEntryModal";
 import { StatsGrid } from "@/components/dashboard/stats/StatsGrid";
+import { useTranslation } from "@/i18n/I18nProvider";
 import { Role } from "@/types/enum";
 
 const StreaksPanel = dynamic(
@@ -137,6 +138,7 @@ function UserDashboardContent({
   initialStats,
   initialMeals,
 }: UserDashboardViewProps) {
+  const { t } = useTranslation();
   const user = useAppSelector((state) => state.user.user);
   const store = useStore<RootState>();
   const router = useRouter();
@@ -327,10 +329,10 @@ function UserDashboardContent({
       <div className="flex flex-col gap-4 rounded-2xl border border-border/70 bg-card p-5 shadow-xs lg:flex-row lg:items-center lg:justify-between">
         <div>
           <p className="text-xs font-semibold tracking-wider text-primary uppercase">
-            Daily Nutrition Overview
+            {t("dash.eyebrow")}
           </p>
           <h1 className="mt-0.5 text-2xl font-bold tracking-tight text-foreground">
-            {user?.name ? `${user.name}'s Calorie Log` : "Calorie & Meal Log"}
+            {user?.name ? `${user.name}'s ${t("dash.titleDefault")}` : t("dash.titleDefault")}
           </h1>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
             <CalendarDays className="size-3.5" aria-hidden="true" />
@@ -382,7 +384,7 @@ function UserDashboardContent({
             className="rounded-full"
             onClick={() => updateSelectedDate(getTodayDateKey(user?.timezone))}
           >
-            Today
+            {t("common.today")}
           </Button>
 
           <Button
@@ -392,7 +394,7 @@ function UserDashboardContent({
             className="gap-1.5 rounded-full px-4 font-medium shadow-xs"
           >
             <Plus className="size-4" aria-hidden="true" />
-            Log Meal
+            {t("dash.logMeal")}
           </Button>
         </div>
       </div>
@@ -436,7 +438,7 @@ function UserDashboardContent({
               </div>
               <div>
                 <p className="text-xs font-medium text-muted-foreground">
-                  Daily Training Burn
+                  {t("dash.trainingBurn")}
                 </p>
                 <p className="flex items-center gap-1.5 text-base font-bold text-foreground">
                   <Flame className="size-4 text-amber-500" aria-hidden="true" />
@@ -449,7 +451,7 @@ function UserDashboardContent({
             </div>
             <Button asChild size="sm" variant="outline" className="gap-1.5">
               <Link href="/dashboard/workouts">
-                Open Workouts
+                {t("dash.openWorkouts")}
                 <ArrowRight className="size-3.5" aria-hidden="true" />
               </Link>
             </Button>

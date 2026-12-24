@@ -260,7 +260,15 @@ export const authApi = baseApi.injectEndpoints({
         body,
       }),
       invalidatesTags: ["UserProfile", "DashboardStats", "AdminUsers"],
-      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+      async onQueryStarted(arg, { dispatch, queryFulfilled }) {
+        if (arg.preferredLanguage || arg.themePreference) {
+          dispatch(
+            updateUserFields({
+              ...(arg.preferredLanguage ? { preferredLanguage: arg.preferredLanguage } : {}),
+              ...(arg.themePreference ? { themePreference: arg.themePreference } : {}),
+            })
+          );
+        }
         try {
           const { data } = await queryFulfilled;
           dispatch(setUser(data.user));
