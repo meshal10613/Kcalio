@@ -1,7 +1,12 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { PrismaClient } from "../generated/prisma/client";
 import { cacheKeys, type CacheService } from "../lib/cache";
-import { ForbiddenError, UnauthorizedError } from "../lib/errors";
+import {
+  ForbiddenError,
+  ServiceUnavailableError,
+  UnauthorizedError,
+} from "../lib/errors";
+import type { SettingsService } from "../modules/settings/settings.service";
 import type { Role } from "../lib/nutrition";
 import {
   ACCESS_TOKEN_COOKIE,
@@ -30,7 +35,11 @@ export function extractAccessToken(request: FastifyRequest): string | undefined 
   return undefined;
 }
 
-export function createAuthGuards(cache: CacheService, prisma: PrismaClient) {
+export function createAuthGuards(
+  cache: CacheService,
+  prisma: PrismaClient,
+  settings?: SettingsService
+) {
   async function authenticate(request: FastifyRequest, _reply: FastifyReply): Promise<void> {
     const rawToken = extractAccessToken(request);
     if (!rawToken) {
@@ -88,6 +97,16 @@ export function createAuthGuards(cache: CacheService, prisma: PrismaClient) {
 
     if (user.status !== "ACTIVE") {
       throw new UnauthorizedError("Account verification required.");
+    }
+
+    if (settings && user.role !== "ADMIN") {
+      const siteSettings = await settings.getSettings();
+      if (siteSettings.maintenanceMode) {
+        throw new ServiceUnavailableError(
+          "Kcalio is currently undergoing maintenance. Please try again later.",
+          "MAINTENANCE_MODE"
+        );
+      }
     }
 
     const mustChangePassword = Boolean(

@@ -15,6 +15,7 @@ import {
   BadRequestError,
   ConflictError,
   ForbiddenError,
+  ServiceUnavailableError,
   TooManyRequestsError,
   UnauthorizedError,
 } from "../../lib/errors";
@@ -343,6 +344,12 @@ export class AuthService {
 
   async register(input: RegisterBody): Promise<RegisterResult> {
     const siteSettings = await this.settings?.getSettings();
+    if (siteSettings?.maintenanceMode) {
+      throw new ServiceUnavailableError(
+        "Kcalio is currently undergoing maintenance. Please try again later.",
+        "MAINTENANCE_MODE"
+      );
+    }
     if (siteSettings && !siteSettings.registrationEnabled) {
       throw new ForbiddenError(
         "New registrations are currently disabled by the administrator.",
@@ -456,6 +463,12 @@ export class AuthService {
     }
 
     const siteSettings = await this.settings?.getSettings();
+    if (siteSettings?.maintenanceMode && user.role !== "ADMIN") {
+      throw new ServiceUnavailableError(
+        "Kcalio is currently undergoing maintenance. Please try again later.",
+        "MAINTENANCE_MODE"
+      );
+    }
     if (siteSettings && !siteSettings.loginEnabled && user.role !== "ADMIN") {
       throw new ForbiddenError(
         "Sign-in is temporarily disabled by the administrator.",
@@ -653,6 +666,12 @@ export class AuthService {
     }
 
     const siteSettings = await this.settings?.getSettings();
+    if (siteSettings?.maintenanceMode && user.role !== "ADMIN") {
+      throw new ServiceUnavailableError(
+        "Kcalio is currently undergoing maintenance. Please try again later.",
+        "MAINTENANCE_MODE"
+      );
+    }
     if (siteSettings && !siteSettings.loginEnabled && user.role !== "ADMIN") {
       throw new ForbiddenError(
         "Sign-in is temporarily disabled by the administrator.",

@@ -3728,4 +3728,140 @@ describe("Fastify API integration", () => {
       otpSpy.mockRestore();
     }
   });
+
+  it("enforces maintenanceMode (503 for non-admins) and pushNotificationsEnabled (blocks subscribe & push dispatch)", async () => {
+    const { mockPrisma } = createMockPrisma();
+    const cache = new InMemoryCacheService();
+    const pushJobs: PushJobPayload[] = [];
+    const pushDispatcher: PushDispatcher = {
+      enqueue: async (jobs) => {
+        pushJobs.push(...jobs);
+      },
+      close: async () => {},
+    };
+    const { app } = await buildApp({
+      prisma: mockPrisma,
+      cache,
+      pushDispatcher,
+      pingPostgres: async () => ({ ok: true, latencyMs: 1 }),
+      enableRateLimit: false,
+      enableSwagger: false,
+      logger: false,
+    });
+
+    const userLogin = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/login",
+      payload: { email: "user@kcalio.local", password: "SecretPass123!" },
+    });
+    const userCookie = userLogin.cookies.find((c) => c.name === "access_token")!.value;
+
+    const adminLogin = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/login",
+      payload: { email: "admin@kcalio.local", password: "SecretPass123!" },
+    });
+    const adminCookie = adminLogin.cookies.find((c) => c.name === "access_token")!.value;
+
+    // 1. Toggle maintenanceMode=true and pushNotificationsEnabled=false
+    const patchRes = await app.inject({
+      method: "PATCH",
+      url: "/api/v1/admin/settings",
+      cookies: { access_token: adminCookie },
+      payload: {
+        maintenanceMode: true,
+        pushNotificationsEnabled: false,
+      },
+    });
+    expect(patchRes.statusCode).toBe(200);
+
+    // Health, public settings, and admin endpoints remain 200
+    expect((await app.inject({ method: "GET", url: "/api/v1/health" })).statusCode).toBe(200);
+    expect((await app.inject({ method: "GET", url: "/api/v1/settings/public" })).statusCode).toBe(200);
+    expect(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/v1/admin/settings",
+          cookies: { access_token: adminCookie },
+        })
+      ).statusCode
+    ).toBe(200);
+
+    // Normal user & public catalog routes return 503
+    expect(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/v1/users/profile",
+          cookies: { access_token: userCookie },
+        })
+      ).statusCode
+    ).toBe(503);
+    expect(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/v1/foods",
+        })
+      ).statusCode
+    ).toBe(503);
+    expect(
+      (
+        await app.inject({
+          method: "POST",
+          url: "/api/v1/auth/login",
+          payload: { email: "user@kcalio.local", password: "SecretPass123!" },
+        })
+      ).statusCode
+    ).toBe(503);
+
+    // Admin can still log in during maintenanceMode
+    expect(
+      (
+        await app.inject({
+          method: "POST",
+          url: "/api/v1/auth/login",
+          payload: { email: "admin@kcalio.local", password: "SecretPass123!" },
+        })
+      ).statusCode
+    ).toBe(200);
+
+    // Turn maintenanceMode back off to test pushNotificationsEnabled
+    await app.inject({
+      method: "PATCH",
+      url: "/api/v1/admin/settings",
+      cookies: { access_token: adminCookie },
+      payload: { maintenanceMode: false },
+    });
+
+    const subRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/push/subscriptions",
+      cookies: { access_token: userCookie },
+      payload: {
+        endpoint: "https://fcm.googleapis.com/fcm/send/test-disabled",
+        keys: { p256dh: "test-p256dh", auth: "test-auth" },
+      },
+    });
+    expect(subRes.statusCode).toBe(403);
+
+    // Even if user had a subscription, food request notification should not enqueue push
+    const reqRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/food-requests",
+      cookies: { access_token: userCookie },
+      payload: {
+        name: "Maintenance Dal",
+        kcalPer100g: 120,
+        proteinPer100g: 8,
+        carbsPer100g: 18,
+        fatPer100g: 2,
+      },
+    });
+    expect(reqRes.statusCode).toBe(201);
+    expect(pushJobs).toHaveLength(0);
+
+    await app.close();
+  });
 });

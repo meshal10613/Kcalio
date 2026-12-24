@@ -13,7 +13,8 @@ import type { Redis } from "ioredis";
 import { env } from "./app/config/env";
 import type { PrismaClient } from "./app/generated/prisma/client";
 import type { CacheService } from "./app/lib/cache";
-import { AppError } from "./app/lib/errors";
+import { AppError, ServiceUnavailableError } from "./app/lib/errors";
+import { verifyAccessToken } from "./app/lib/tokens";
 import { MAX_IMAGE_BYTES } from "./app/lib/images";
 import {
   AsyncFireAndForgetEmailDispatcher,
@@ -27,7 +28,7 @@ import {
   createStorageService,
   type StorageService,
 } from "./app/lib/storage";
-import { createAuthGuards } from "./app/plugins/auth";
+import { createAuthGuards, extractAccessToken } from "./app/plugins/auth";
 import { registerRateLimitPlugin } from "./app/plugins/rate-limit";
 import { registerSecurityPlugins } from "./app/plugins/security";
 import { registerSwaggerPlugins } from "./app/plugins/swagger";
@@ -232,8 +233,12 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
     await Promise.all([pushDispatcher.close(), emailDispatcher.close()]);
   });
 
-  const { authenticate, requireRole } = createAuthGuards(cache, prisma);
   const settingsService = new SettingsService(prisma, cache);
+  const { authenticate, requireRole } = createAuthGuards(
+    cache,
+    prisma,
+    settingsService
+  );
   const authService = new AuthService(
     prisma,
     cache,
@@ -246,7 +251,41 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
     authService,
     settingsService
   );
-  const notificationsService = new NotificationsService(prisma, pushDispatcher);
+  const notificationsService = new NotificationsService(
+    prisma,
+    pushDispatcher,
+    settingsService
+  );
+
+  app.addHook("preHandler", async (request) => {
+    const routeUrl = request.routeOptions?.url ?? request.url.split("?")[0] ?? "";
+    if (
+      !routeUrl.startsWith("/api/v1/") ||
+      routeUrl === "/api/v1/health" ||
+      routeUrl === "/api/v1/settings/public" ||
+      routeUrl.startsWith("/api/v1/auth/")
+    ) {
+      return;
+    }
+
+    const siteSettings = await settingsService.getSettings();
+    if (!siteSettings.maintenanceMode) {
+      return;
+    }
+
+    const rawToken = extractAccessToken(request);
+    if (rawToken) {
+      const payload = await verifyAccessToken(rawToken);
+      if (payload?.role === "ADMIN") {
+        return;
+      }
+    }
+
+    throw new ServiceUnavailableError(
+      "Kcalio is currently undergoing maintenance. Please try again later.",
+      "MAINTENANCE_MODE"
+    );
+  });
   const foodsService = new FoodsService(
     prisma,
     cache,

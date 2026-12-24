@@ -1,6 +1,7 @@
 import { env } from "../../config/env";
-import { NotFoundError } from "../../lib/errors";
+import { ForbiddenError, NotFoundError } from "../../lib/errors";
 import type { PrismaClient } from "../../generated/prisma/client";
+import type { SettingsService } from "../settings/settings.service";
 import type { PushDispatcher, PushJobPayload } from "./notifications.queue";
 
 export interface NotificationDTO {
@@ -39,7 +40,8 @@ function toNotificationDTO(row: {
 export class NotificationsService {
   constructor(
     private readonly prisma: PrismaClient,
-    private readonly pushDispatcher: PushDispatcher
+    private readonly pushDispatcher: PushDispatcher,
+    private readonly settings?: SettingsService
   ) {}
 
   getPublicKey(): { publicKey: string | null } {
@@ -53,6 +55,14 @@ export class NotificationsService {
     input: { endpoint: string; keys: { p256dh: string; auth: string } },
     userAgent?: string | null
   ): Promise<{ subscribed: true; endpoint: string }> {
+    const siteSettings = await this.settings?.getSettings();
+    if (siteSettings && !siteSettings.pushNotificationsEnabled) {
+      throw new ForbiddenError(
+        "Push notifications are currently disabled by the administrator.",
+        "PUSH_NOTIFICATIONS_DISABLED"
+      );
+    }
+
     await this.prisma.pushSubscription.upsert({
       where: { endpoint: input.endpoint },
       update: {
@@ -166,6 +176,11 @@ export class NotificationsService {
         url: payload.url,
       })),
     });
+
+    const siteSettings = await this.settings?.getSettings();
+    if (siteSettings && !siteSettings.pushNotificationsEnabled) {
+      return;
+    }
 
     const subscriptions = await this.prisma.pushSubscription.findMany({
       where: { userId: { in: uniqueIds } },
