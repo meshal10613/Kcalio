@@ -267,7 +267,68 @@ export function AdminFoodsPanel() {
             compact
           />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="space-y-3 md:hidden">
+            {foods.map((food) => (
+              <div
+                key={food.id}
+                className="space-y-2.5 rounded-xl border border-border/70 bg-muted/20 p-3.5"
+              >
+                <div className="flex items-center gap-3">
+                  <FoodImage
+                    src={food.thumbUrl ?? food.imageUrl}
+                    alt={food.name}
+                    className="size-10"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium text-foreground">
+                      {food.name}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {food.category} · {food.kcalPer100g} kcal/100g
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Badge
+                    variant="outline"
+                    className={
+                      food.isActive
+                        ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        : "border-zinc-500/30 bg-zinc-500/15 text-muted-foreground"
+                    }
+                  >
+                    {food.isActive ? "Active" : "Archived"}
+                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => openEdit(food)}
+                      className="min-h-11"
+                    >
+                      <Pencil className="mr-1 size-3.5" aria-hidden="true" />
+                      Edit
+                    </Button>
+                    {food.isActive && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleArchive(food)}
+                        className="min-h-11"
+                      >
+                        <Archive className="mr-1 size-3.5" aria-hidden="true" />
+                        Archive
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -344,6 +405,7 @@ export function AdminFoodsPanel() {
                 ))}
               </TableBody>
             </Table>
+          </div>
             {foodsNextCursor && (
               <div className="mt-4 flex justify-center">
                 <Button
@@ -352,6 +414,7 @@ export function AdminFoodsPanel() {
                   size="sm"
                   disabled={isLoadingMoreFoods}
                   onClick={handleLoadMoreFoods}
+                  className="min-h-11 sm:min-h-9"
                 >
                   {isLoadingMoreFoods && (
                     <Loader2
@@ -363,7 +426,7 @@ export function AdminFoodsPanel() {
                 </Button>
               </div>
             )}
-          </div>
+          </>
         )}
       </CardContent>
 

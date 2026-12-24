@@ -1,8 +1,9 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useStore } from "react-redux";
 import {
   Activity,
@@ -62,6 +63,7 @@ import { useAppSelector, type AppDispatch, type RootState } from "@/store";
 import { dashboardApi, useGetDashboardStatsQuery } from "@/store/api/dashboardApi";
 import {
   mealsApi,
+  useAddMealMutation,
   useDeleteMealMutation,
   useGetFoodsQuery,
   useGetMealSlotsQuery,
@@ -135,6 +137,14 @@ function UserDashboardContent({
 }: UserDashboardViewProps) {
   const user = useAppSelector((state) => state.user.user);
   const store = useStore<RootState>();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const urlDateParam = searchParams.get("date");
+  const validUrlDate =
+    urlDateParam && /^\d{4}-\d{2}-\d{2}$/.test(urlDateParam)
+      ? urlDateParam
+      : null;
 
   useState(() => {
     if (initialDate) {
@@ -162,8 +172,23 @@ function UserDashboardContent({
   });
 
   const [selectedDate, setSelectedDate] = useState<string>(
-    () => initialDate ?? getTodayDateKey(user?.timezone)
+    () => validUrlDate ?? initialDate ?? getTodayDateKey(user?.timezone)
   );
+
+  function updateSelectedDate(nextDateOrUpdater: string | ((prev: string) => string)) {
+    setSelectedDate((prev) => {
+      const next =
+        typeof nextDateOrUpdater === "function"
+          ? nextDateOrUpdater(prev)
+          : nextDateOrUpdater;
+      if (next !== prev) {
+        const params = new URLSearchParams(searchParams.toString());
+        params.set("date", next);
+        router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+      }
+      return next;
+    });
+  }
   const [periodFilter, setPeriodFilter] = useState<"ALL" | MealPeriod>("ALL");
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -193,11 +218,36 @@ function UserDashboardContent({
   });
   const { data: foodsData } = useGetFoodsQuery();
   const { data: slotsData } = useGetMealSlotsQuery();
+  const [addMeal] = useAddMealMutation();
   const [deleteMeal, { isLoading: isDeleting }] = useDeleteMealMutation();
 
   const foods = foodsData?.foods ?? [];
   const slots = stats?.slots ?? slotsData?.slots ?? [];
   const allMeals = mealsData?.meals ?? [];
+
+  const quickAddFoods = useMemo(() => {
+    const mealList = mealsData?.meals ?? [];
+    const foodList = foodsData?.foods ?? [];
+    const seen = new Set<string>();
+    const list: typeof foodList = [];
+    for (const m of mealList) {
+      if (!m.foodItemId || seen.has(m.foodItemId)) continue;
+      const matched = foodList.find((f) => f.id === m.foodItemId);
+      if (matched) {
+        seen.add(matched.id);
+        list.push(matched);
+      }
+      if (list.length >= 4) break;
+    }
+    for (const f of foodList) {
+      if (list.length >= 4) break;
+      if (!seen.has(f.id)) {
+        seen.add(f.id);
+        list.push(f);
+      }
+    }
+    return list;
+  }, [mealsData?.meals, foodsData?.foods]);
   const isTodaySelected = selectedDate === getTodayDateKey(user?.timezone);
   const currentSlotKey = getCurrentSlotKey(slots, user?.timezone);
   const filteredMeals =
@@ -237,10 +287,30 @@ function UserDashboardContent({
 
   async function confirmDeleteMeal() {
     if (!mealPendingDelete) return;
+    const deleted = mealPendingDelete;
     try {
-      await deleteMeal(mealPendingDelete.id).unwrap();
-      toast.success(`Removed "${mealPendingDelete.foodName}" from log.`);
+      await deleteMeal(deleted.id).unwrap();
       setMealPendingDelete(null);
+      toast.success(`Removed "${deleted.foodName}" from log.`, {
+        action: deleted.foodItemId
+          ? {
+              label: "Undo",
+              onClick: () => {
+                void addMeal({
+                  date: deleted.date,
+                  period: deleted.slot ?? deleted.period,
+                  foodItemId: deleted.foodItemId!,
+                  grams: deleted.grams,
+                  cookingStyle: deleted.cookingStyle,
+                  notes: deleted.notes ?? undefined,
+                })
+                  .unwrap()
+                  .then(() => toast.success(`Restored "${deleted.foodName}".`))
+                  .catch(() => toast.error("Could not restore meal."));
+              },
+            }
+          : undefined,
+      });
     } catch (err: unknown) {
       const msg =
         (err as { data?: { error?: string } })?.data?.error ||
@@ -274,7 +344,7 @@ function UserDashboardContent({
               size="icon-sm"
               aria-label="Previous day"
               onClick={() =>
-                setSelectedDate((prev) => shiftDateKeyLocal(prev, -1))
+                updateSelectedDate((prev) => shiftDateKeyLocal(prev, -1))
               }
             >
               <ChevronLeft className="size-4" aria-hidden="true" />
@@ -285,7 +355,7 @@ function UserDashboardContent({
               type="date"
               value={selectedDate}
               onChange={(e) => {
-                if (e.target.value) setSelectedDate(e.target.value);
+                if (e.target.value) updateSelectedDate(e.target.value);
               }}
               className="h-8 w-35.5 border-0 bg-transparent px-2 text-xs font-medium shadow-none focus-visible:ring-0"
             />
@@ -296,7 +366,7 @@ function UserDashboardContent({
               size="icon-sm"
               aria-label="Next day"
               onClick={() =>
-                setSelectedDate((prev) => shiftDateKeyLocal(prev, 1))
+                updateSelectedDate((prev) => shiftDateKeyLocal(prev, 1))
               }
             >
               <ChevronRight className="size-4" aria-hidden="true" />
@@ -308,7 +378,7 @@ function UserDashboardContent({
             variant="outline"
             size="sm"
             className="rounded-full"
-            onClick={() => setSelectedDate(getTodayDateKey(user?.timezone))}
+            onClick={() => updateSelectedDate(getTodayDateKey(user?.timezone))}
           >
             Today
           </Button>
@@ -426,6 +496,33 @@ function UserDashboardContent({
       {/* 8-Slot Daily Timeline */}
       <Card className="border-border/70 bg-card shadow-xs">
         <CardHeader className="pb-3">
+          {quickAddFoods.length > 0 && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-border/60 pb-3">
+              <span className="text-xs font-medium text-muted-foreground">
+                Quick add:
+              </span>
+              {quickAddFoods.map((food) => (
+                <Button
+                  key={food.id}
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    openAddModal({
+                      foodItemId: food.id,
+                      foodName: food.name,
+                      category: food.category,
+                      kcalPer100g: food.kcalPer100g,
+                      cookingStyle: food.defaultCookingStyle,
+                    })
+                  }
+                  className="h-8 rounded-full px-3 text-xs"
+                >
+                  + {food.name}
+                </Button>
+              ))}
+            </div>
+          )}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2.5">
               <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">

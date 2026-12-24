@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   CheckCircle2,
   Clock,
@@ -67,6 +68,18 @@ const STATUS_BADGE_MAP: Record<
 
 export function AdminUsersView() {
   const currentUser = useAppSelector((state) => state.user.user);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const urlTab = searchParams.get("tab");
+  const activeTab =
+    urlTab === "foods" || urlTab === "requests" ? urlTab : "users";
+
+  function handleTabChange(nextTab: string) {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("tab", nextTab);
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  }
   const { data, isLoading, isError, refetch } = useGetAdminUsersQuery({
     limit: 50,
   });
@@ -143,7 +156,11 @@ export function AdminUsersView() {
         </Button>
       </div>
 
-      <Tabs defaultValue="users" className="space-y-4">
+      <Tabs
+        value={activeTab}
+        onValueChange={handleTabChange}
+        className="space-y-4"
+      >
         <TabsList>
           <TabsTrigger value="users">Users &amp; Sessions</TabsTrigger>
           <TabsTrigger value="foods">Global Foods</TabsTrigger>
@@ -175,7 +192,83 @@ export function AdminUsersView() {
               compact
             />
           ) : (
-            <div className="overflow-x-auto">
+            <>
+            <div className="space-y-3 md:hidden">
+              {users.map((u) => {
+                const isSelf = currentUser?.id === u.id;
+                const busy = updatingId === u.id;
+                const badgeMeta = STATUS_BADGE_MAP[u.status];
+                return (
+                  <div
+                    key={u.id}
+                    className="space-y-3 rounded-xl border border-border/70 bg-muted/20 p-3.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <UserAvatar
+                          id={u.id}
+                          role={u.role}
+                          name={u.name}
+                          gender={u.gender}
+                          avatar={u.avatar}
+                          size="sm"
+                          rounded="xl"
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-foreground">
+                            {u.name}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {u.email}
+                          </p>
+                        </div>
+                      </div>
+                      <Badge variant="outline" className={badgeMeta.className}>
+                        {badgeMeta.label}
+                      </Badge>
+                    </div>
+                    {!isSelf && u.role !== "ADMIN" && (
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={u.status === "ACTIVE" ? "secondary" : "outline"}
+                          disabled={busy || u.status === "ACTIVE"}
+                          onClick={() => handleStatusChange(u.id, "ACTIVE", u.name)}
+                          className="min-h-11 flex-1 gap-1"
+                        >
+                          <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                          Activate
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={u.status === "PENDING" ? "secondary" : "outline"}
+                          disabled={busy || u.status === "PENDING"}
+                          onClick={() => handleStatusChange(u.id, "PENDING", u.name)}
+                          className="min-h-11 flex-1 gap-1"
+                        >
+                          <Clock className="size-3.5" aria-hidden="true" />
+                          Pending
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={u.status === "BLOCKED" ? "destructive" : "outline"}
+                          disabled={busy || u.status === "BLOCKED"}
+                          onClick={() => handleStatusChange(u.id, "BLOCKED", u.name)}
+                          className="min-h-11 flex-1 gap-1"
+                        >
+                          <ShieldAlert className="size-3.5" aria-hidden="true" />
+                          Block
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <div className="hidden overflow-x-auto md:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -321,6 +414,7 @@ export function AdminUsersView() {
                   })}
                 </TableBody>
               </Table>
+            </div>
               {nextCursor && (
                 <div className="mt-4 flex justify-center">
                   <Button
@@ -329,6 +423,7 @@ export function AdminUsersView() {
                     size="sm"
                     disabled={isLoadingMore}
                     onClick={handleLoadMore}
+                    className="min-h-11 sm:min-h-9"
                   >
                     {isLoadingMore && (
                       <Loader2
@@ -340,7 +435,7 @@ export function AdminUsersView() {
                   </Button>
                 </div>
               )}
-            </div>
+            </>
           )}
         </CardContent>
       </Card>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowDown,
   ArrowUp,
@@ -115,13 +116,43 @@ export function WorkoutsView() {
 
 function WorkoutsViewContent() {
   const user = useAppSelector((state) => state.user.user);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const urlDate = searchParams.get("date");
+  const validUrlDate =
+    urlDate && /^\d{4}-\d{2}-\d{2}$/.test(urlDate) ? urlDate : null;
+  const urlEnv = searchParams.get("env");
+  const validUrlEnv: WorkoutEnvironment =
+    urlEnv === "GYM" ? "GYM" : "HOME";
+
   const todayKey = getTodayDateKey(user?.timezone);
-  const [selectedDate, setSelectedDate] = useState(todayKey);
+  const [selectedDate, setSelectedDate] = useState(validUrlDate ?? todayKey);
   const [selectedSplit, setSelectedSplit] = useState<WorkoutSplit | "ALL">(
     "ALL"
   );
   const [environmentTab, setEnvironmentTab] =
-    useState<WorkoutEnvironment>("HOME");
+    useState<WorkoutEnvironment>(validUrlEnv);
+
+  function updateSelectedDate(nextOrUpdater: string | ((prev: string) => string)) {
+    setSelectedDate((prev) => {
+      const next =
+        typeof nextOrUpdater === "function" ? nextOrUpdater(prev) : nextOrUpdater;
+      if (next !== prev) {
+        const params = new URLSearchParams(searchParams.toString());
+        params.set("date", next);
+        router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+      }
+      return next;
+    });
+  }
+
+  function updateEnvironmentTab(nextEnv: WorkoutEnvironment) {
+    setEnvironmentTab(nextEnv);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("env", nextEnv);
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  }
   const [customSplitFilter, setCustomSplitFilter] = useState("");
   const [catalogSearch, setCatalogSearch] = useState("");
 
@@ -405,9 +436,36 @@ function WorkoutsViewContent() {
   }
 
   async function handleDeleteLog(id: string, name: string) {
+    const deleted = logs.find((l) => l.id === id);
     try {
       await deleteWorkoutLog(id).unwrap();
-      toast.success(`Removed ${name} from ${selectedDate}.`);
+      toast.success(`Removed ${name} from ${selectedDate}.`, {
+        action: deleted
+          ? {
+              label: "Undo",
+              onClick: () => {
+                void createWorkoutLog({
+                  date: deleted.date,
+                  split: deleted.split,
+                  customSplitName: deleted.customSplitName ?? undefined,
+                  exerciseName: deleted.exerciseName,
+                  targetMuscle: deleted.targetMuscle,
+                  sets: deleted.sets,
+                  reps: deleted.reps,
+                  measureType: deleted.measureType ?? "REPS",
+                  durationSeconds: deleted.durationSeconds ?? null,
+                  kcalPerSet: deleted.kcalPerSet,
+                  animationKey: deleted.animationKey,
+                  completed: deleted.completed,
+                  notes: deleted.notes ?? undefined,
+                })
+                  .unwrap()
+                  .then(() => toast.success(`Restored ${name}.`))
+                  .catch(() => toast.error("Could not restore workout."));
+              },
+            }
+          : undefined,
+      });
     } catch {
       toast.error("Could not remove exercise.");
     }
@@ -437,7 +495,7 @@ function WorkoutsViewContent() {
               variant="ghost"
               size="icon-sm"
               aria-label="Previous day"
-              onClick={() => setSelectedDate((d) => shiftDateKey(d, -1))}
+              onClick={() => updateSelectedDate((d) => shiftDateKey(d, -1))}
             >
               <ChevronLeft className="size-4" aria-hidden="true" />
             </Button>
@@ -451,7 +509,7 @@ function WorkoutsViewContent() {
                 aria-label="Workout log date"
                 value={selectedDate}
                 onChange={(e) => {
-                  if (e.target.value) setSelectedDate(e.target.value);
+                  if (e.target.value) updateSelectedDate(e.target.value);
                 }}
                 className="h-7 w-33 border-0 bg-transparent px-1 font-mono text-xs shadow-none focus-visible:ring-0"
               />
@@ -461,7 +519,7 @@ function WorkoutsViewContent() {
               variant="ghost"
               size="icon-sm"
               aria-label="Next day"
-              onClick={() => setSelectedDate((d) => shiftDateKey(d, 1))}
+              onClick={() => updateSelectedDate((d) => shiftDateKey(d, 1))}
             >
               <ChevronRight className="size-4" aria-hidden="true" />
             </Button>
@@ -472,7 +530,7 @@ function WorkoutsViewContent() {
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => setSelectedDate(todayKey)}
+              onClick={() => updateSelectedDate(todayKey)}
             >
               Today
             </Button>
@@ -615,7 +673,7 @@ function WorkoutsViewContent() {
         <CardContent>
           <Tabs
             value={environmentTab}
-            onValueChange={(v) => setEnvironmentTab(v as WorkoutEnvironment)}
+            onValueChange={(v) => updateEnvironmentTab(v as WorkoutEnvironment)}
             className="mb-5 space-y-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">

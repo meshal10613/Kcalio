@@ -159,20 +159,6 @@ function countCompletedDayStreak(
   return streak;
 }
 
-function hasQueryRaw(
-  prisma: PrismaClient
-): prisma is PrismaClient & {
-  $queryRaw: <T = unknown>(
-    strings: TemplateStringsArray,
-    ...values: unknown[]
-  ) => Promise<T>;
-} {
-  return (
-    typeof (prisma as unknown as { $queryRaw?: unknown }).$queryRaw ===
-    "function"
-  );
-}
-
 async function loadStreakInputs(
   prisma: PrismaClient,
   user: {

@@ -38,8 +38,7 @@ export async function renderEmailTemplate(
     | "otp-verification"
     | "password-reset"
     | "password-changed"
-    | "welcome"
-    | "daily-digest",
+    | "welcome",
   data: Record<string, unknown>
 ): Promise<string> {
   const templatesDir = resolveTemplatesDir();
@@ -197,36 +196,5 @@ export async function sendWelcomeEmail({
     subject: `Welcome to ${env.APP_NAME}`,
     html,
     text: `Hi ${name || "there"}, welcome to ${env.APP_NAME}! Your daily calorie target is ${dailyCalorieGoal} kcal.`,
-  });
-}
-
-export async function sendDailyDigestEmail({
-  to,
-  name,
-  dateLabel,
-  totalKcal,
-  dailyCalorieGoal,
-  mealCount,
-}: {
-  to: string;
-  name: string;
-  dateLabel: string;
-  totalKcal: number;
-  dailyCalorieGoal: number;
-  mealCount: number;
-}): Promise<{ sent: boolean }> {
-  const html = await renderEmailTemplate("daily-digest", {
-    name,
-    dateLabel,
-    totalKcal,
-    dailyCalorieGoal,
-    mealCount,
-  });
-
-  return sendRenderedEmail({
-    to,
-    subject: `${env.APP_NAME} Daily Nutrition Summary — ${dateLabel}`,
-    html,
-    text: `Hi ${name || "there"}, on ${dateLabel} you logged ${totalKcal} kcal across ${mealCount} meal(s) (Goal: ${dailyCalorieGoal} kcal).`,
   });
 }

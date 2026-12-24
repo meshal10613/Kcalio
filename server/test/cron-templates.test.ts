@@ -23,7 +23,7 @@ describe("EJS email templates", () => {
     expect(html).toContain("&lt;script&gt;");
   });
 
-  it("renders password-reset, password-changed, welcome, and daily-digest templates", async () => {
+  it("renders password-reset, password-changed, and welcome templates", async () => {
     const resetHtml = await renderEmailTemplate("password-reset", {
       name: "Nadia",
       resetUrl: "http://localhost:3000/reset-password?token=abc",
@@ -44,16 +44,6 @@ describe("EJS email templates", () => {
       dailyCalorieGoal: 1850,
     });
     expect(welcomeHtml).toContain("1850 kcal");
-
-    const digestHtml = await renderEmailTemplate("daily-digest", {
-      name: "Nadia",
-      dateLabel: "Dec 22, 2026",
-      totalKcal: 1720,
-      dailyCalorieGoal: 1850,
-      mealCount: 4,
-    });
-    expect(digestHtml).toContain("1720 kcal");
-    expect(digestHtml).toContain("4");
   });
 });
 

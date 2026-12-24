@@ -1,3 +1,5 @@
+import { cache } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Dumbbell, Target, Utensils } from "lucide-react";
@@ -10,20 +12,38 @@ import { Card, CardContent } from "@/components/ui/card";
 import { getInternalApiBaseUrl } from "@/lib/env";
 import type { PublicUserProfile } from "@/types/user";
 
-async function fetchPublicProfile(
-  username: string
-): Promise<PublicUserProfile | null> {
-  try {
-    const res = await fetch(
-      `${getInternalApiBaseUrl()}/api/v1/users/public/${encodeURIComponent(username)}`,
-      { cache: "no-store" }
-    );
-    if (!res.ok) return null;
-    const data = (await res.json()) as { profile: PublicUserProfile };
-    return data.profile;
-  } catch {
-    return null;
+const fetchPublicProfile = cache(
+  async (username: string): Promise<PublicUserProfile | null> => {
+    try {
+      const res = await fetch(
+        `${getInternalApiBaseUrl()}/api/v1/users/public/${encodeURIComponent(username)}`,
+        { cache: "no-store" }
+      );
+      if (!res.ok) return null;
+      const data = (await res.json()) as { profile: PublicUserProfile };
+      return data.profile;
+    } catch {
+      return null;
+    }
   }
+);
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ username: string }>;
+}): Promise<Metadata> {
+  const { username } = await params;
+  const profile = await fetchPublicProfile(username);
+  if (!profile) {
+    return {
+      title: "Profile Not Found",
+    };
+  }
+  return {
+    title: `${profile.name} (@${profile.username})`,
+    description: `${profile.name}'s public fitness profile on Kcalio — ${profile.stats.totalWorkoutsCompleted} workouts completed and ${profile.stats.totalMealsLogged} meals logged.`,
+  };
 }
 
 export default async function PublicProfilePage({
