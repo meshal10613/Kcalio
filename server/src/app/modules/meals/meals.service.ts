@@ -5,6 +5,7 @@ import {
 } from "../../lib/cache";
 import { BadRequestError, NotFoundError } from "../../lib/errors";
 import {
+  COOKING_STYLE_MULTIPLIER,
   DEFAULT_TIMEZONE,
   calculateMealCalories,
   dayRangeFromKey,
@@ -81,7 +82,8 @@ function computeMacroSnapshot(
     proteinPer100g: number;
     carbsPer100g: number;
     fatPer100g: number;
-  } | null
+  } | null,
+  cookingStyle: CookingStyle = "STANDARD"
 ): {
   proteinGrams: number;
   carbsGrams: number;
@@ -89,7 +91,8 @@ function computeMacroSnapshot(
   macrosEstimated: boolean;
 } {
   if (matchedPreset) {
-    const factor = grams / 100;
+    const multiplier = COOKING_STYLE_MULTIPLIER[cookingStyle] ?? 1.0;
+    const factor = (grams / 100) * multiplier;
     return {
       proteinGrams: Number((matchedPreset.proteinPer100g * factor).toFixed(2)),
       carbsGrams: Number((matchedPreset.carbsPer100g * factor).toFixed(2)),
@@ -215,7 +218,12 @@ export class MealsService {
       food.kcalPer100g,
       data.cookingStyle as CookingStyle
     );
-    const macros = computeMacroSnapshot(data.grams, totalKcal, food);
+    const macros = computeMacroSnapshot(
+      data.grams,
+      totalKcal,
+      food,
+      data.cookingStyle as CookingStyle
+    );
 
     const meal = await this.prisma.mealLog.create({
       data: {
@@ -272,7 +280,11 @@ export class MealsService {
       imageUrl: string | null;
     } | null = null;
 
-    if (updates.foodItemId) {
+    const foodChanged = Boolean(
+      updates.foodItemId && updates.foodItemId !== existing.foodItemId
+    );
+
+    if (foodChanged && updates.foodItemId) {
       resolvedFood = await this.prisma.foodItem.findFirst({
         where: { id: updates.foodItemId, isActive: true },
         select: {
@@ -290,35 +302,25 @@ export class MealsService {
       if (!resolvedFood) {
         throw new NotFoundError("Selected food item was not found or is archived.");
       }
-    } else if (existing.foodItemId) {
-      resolvedFood = await this.prisma.foodItem.findUnique({
-        where: { id: existing.foodItemId },
-        select: {
-          id: true,
-          name: true,
-          category: true,
-          kcalPer100g: true,
-          proteinPer100g: true,
-          carbsPer100g: true,
-          fatPer100g: true,
-          thumbUrl: true,
-          imageUrl: true,
-        },
-      });
     }
 
     const nextGrams = updates.grams ?? existing.grams;
+    const prevCookingStyle = existing.cookingStyle as CookingStyle;
+    const nextCookingStyle = (updates.cookingStyle ??
+      existing.cookingStyle) as CookingStyle;
+    const gramsChanged = updates.grams !== undefined && updates.grams !== existing.grams;
+    const styleChanged =
+      updates.cookingStyle !== undefined &&
+      updates.cookingStyle !== existing.cookingStyle;
+
     const nextKcalPer100g = resolvedFood
       ? resolvedFood.kcalPer100g
       : existing.kcalPer100g;
-    const nextCookingStyle = (updates.cookingStyle ??
-      existing.cookingStyle) as CookingStyle;
     const nextFoodName = resolvedFood ? resolvedFood.name : existing.foodName;
-    const nextTotalKcal = calculateMealCalories(
-      nextGrams,
-      nextKcalPer100g,
-      nextCookingStyle
-    );
+    const nextTotalKcal =
+      foodChanged || gramsChanged || styleChanged
+        ? calculateMealCalories(nextGrams, nextKcalPer100g, nextCookingStyle)
+        : existing.totalKcal;
 
     let macros: {
       proteinGrams: number;
@@ -328,14 +330,28 @@ export class MealsService {
     };
 
     if (resolvedFood) {
-      macros = computeMacroSnapshot(nextGrams, nextTotalKcal, resolvedFood);
+      macros = computeMacroSnapshot(
+        nextGrams,
+        nextTotalKcal,
+        resolvedFood,
+        nextCookingStyle
+      );
+    } else if (!gramsChanged && !styleChanged && existing.proteinGrams != null && existing.carbsGrams != null && existing.fatGrams != null) {
+      macros = {
+        proteinGrams: existing.proteinGrams,
+        carbsGrams: existing.carbsGrams,
+        fatGrams: existing.fatGrams,
+        macrosEstimated: Boolean(existing.macrosEstimated),
+      };
     } else if (
       existing.proteinGrams != null &&
       existing.carbsGrams != null &&
       existing.fatGrams != null &&
       existing.grams > 0
     ) {
-      const ratio = nextGrams / existing.grams;
+      const prevMult = COOKING_STYLE_MULTIPLIER[prevCookingStyle] ?? 1.0;
+      const nextMult = COOKING_STYLE_MULTIPLIER[nextCookingStyle] ?? 1.0;
+      const ratio = (nextGrams / existing.grams) * (nextMult / prevMult);
       macros = {
         proteinGrams: Number((existing.proteinGrams * ratio).toFixed(2)),
         carbsGrams: Number((existing.carbsGrams * ratio).toFixed(2)),
@@ -343,7 +359,12 @@ export class MealsService {
         macrosEstimated: Boolean(existing.macrosEstimated),
       };
     } else {
-      macros = computeMacroSnapshot(nextGrams, nextTotalKcal, null);
+      macros = computeMacroSnapshot(
+        nextGrams,
+        nextTotalKcal,
+        null,
+        nextCookingStyle
+      );
     }
 
     let nextEatenAt: Date | null | undefined = existing.eatenAt;

@@ -1014,6 +1014,20 @@ function createMockPrisma() {
       ),
     },
     mealLog: {
+      findFirst: vi.fn(
+        async ({
+          where,
+        }: {
+          where: { id?: string; userId?: string };
+        }) => {
+          for (const row of mealLogs.values()) {
+            if (where.id && row.id !== where.id) continue;
+            if (where.userId && row.userId !== where.userId) continue;
+            return { ...row };
+          }
+          return null;
+        }
+      ),
       findMany: vi.fn(
         async ({
           where,
@@ -3910,6 +3924,91 @@ describe("Fastify API integration", () => {
     expect(profileRes.json().user.weight).toBe(74);
     expect(profileRes.json().user.height).toBe(175);
     expect(profileRes.json().user.needsOnboarding).toBe(false);
+
+    await app.close();
+  });
+
+  it("preserves meal snapshot on notes-only edit and scales macros with cookingStyle", async () => {
+    const { mockPrisma } = createMockPrisma();
+    const cache = new InMemoryCacheService();
+    const { app } = await buildApp({
+      prisma: mockPrisma,
+      cache,
+      pingPostgres: async () => ({ ok: true, latencyMs: 1 }),
+      enableRateLimit: false,
+      enableSwagger: false,
+      logger: false,
+    });
+
+    const userLogin = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/login",
+      payload: { email: "user@kcalio.local", password: "SecretPass123!" },
+    });
+    const userCookie = userLogin.cookies.find((c) => c.name === "access_token")!.value;
+
+    const food = await mockPrisma.foodItem.create({
+      data: {
+        name: "Bhuna Chicken Test",
+        normalizedName: "bhuna chicken test",
+        category: "Meat",
+        kcalPer100g: 200,
+        proteinPer100g: 20,
+        carbsPer100g: 10,
+        fatPer100g: 8,
+        defaultCookingStyle: "STANDARD",
+        isActive: true,
+      },
+    });
+
+    // 1. Create meal with RICH_BHUNA (1.22x) -> calories & macros must both scale by 1.22
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/meals",
+      cookies: { access_token: userCookie },
+      payload: {
+        date: "2026-12-20",
+        period: "LUNCH",
+        foodItemId: food.id,
+        grams: 100,
+        cookingStyle: "RICH_BHUNA",
+      },
+    });
+    expect(createRes.statusCode).toBe(201);
+    const createdMeal = createRes.json().meal;
+    expect(createdMeal.totalKcal).toBe(244);
+    expect(createdMeal.proteinGrams).toBe(24.4);
+    expect(createdMeal.carbsGrams).toBe(12.2);
+    expect(createdMeal.fatGrams).toBe(9.76);
+
+    // 2. Catalog food is updated by admin
+    await mockPrisma.foodItem.update({
+      where: { id: food.id },
+      data: { kcalPer100g: 350, proteinPer100g: 30 },
+    });
+
+    // 3. Notes-only edit must NOT rewrite history from updated catalog
+    const noteRes = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/meals/${createdMeal.id}`,
+      cookies: { access_token: userCookie },
+      payload: { notes: "Just a note" },
+    });
+    expect(noteRes.statusCode).toBe(200);
+    expect(noteRes.json().meal.totalKcal).toBe(244);
+    expect(noteRes.json().meal.kcalPer100g).toBe(200);
+    expect(noteRes.json().meal.proteinGrams).toBe(24.4);
+
+    // 4. Grams edit without changing foodItemId must recalculate from stored snapshot
+    const gramsRes = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/meals/${createdMeal.id}`,
+      cookies: { access_token: userCookie },
+      payload: { grams: 200 },
+    });
+    expect(gramsRes.statusCode).toBe(200);
+    expect(gramsRes.json().meal.totalKcal).toBe(488);
+    expect(gramsRes.json().meal.proteinGrams).toBe(48.8);
 
     await app.close();
   });
