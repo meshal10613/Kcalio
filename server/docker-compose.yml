@@ -25,7 +25,8 @@ services:
       - "host.docker.internal:host-gateway"
     environment:
       NODE_ENV: production
-      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:postgres@host.docker.internal:5432/calorie_dashboard_dev?schema=public}
+      DATABASE_URL: ${DIRECT_URL:-${DATABASE_URL:-postgresql://postgres:postgres@host.docker.internal:5432/calorie_dashboard_dev?schema=public}}
+      DIRECT_URL: ${DIRECT_URL:-}
     restart: "no"
 
   server:
