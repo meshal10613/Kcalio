@@ -187,7 +187,8 @@ export class AuthService {
   async issueDualTokenSession(
     user: IssueTokenUserPayload,
     userAgent?: string | null,
-    issuedAtMs = Date.now()
+    issuedAtMs = Date.now(),
+    db: Pick<PrismaClient, "session"> = this.prisma
   ): Promise<IssuedDualTokens> {
     const sessionId = crypto.randomUUID();
     const access = await signAccessToken(
@@ -209,7 +210,7 @@ export class AuthService {
     const tokenHash = hashToken(refresh.token);
     const expiresAt = new Date(Date.now() + refresh.maxAgeSeconds * 1000);
 
-    await this.prisma.session.create({
+    await db.session.create({
       data: {
         id: sessionId,
         tokenHash,
@@ -232,49 +233,79 @@ export class AuthService {
     userAgent?: string | null,
     forceReplaceSessions = false
   ): Promise<IssuedDualTokens> {
-    const now = new Date();
-    const activeSessions = await this.prisma.session.count({
-      where: {
-        userId: user.id,
-        revokedAt: null,
-        expiresAt: { gt: now },
-      },
-    });
+    const { tokens, revokedAtMs } = await this.prisma.$transaction(
+      async (tx) => {
+        if (
+          typeof (tx as unknown as { $executeRaw?: unknown }).$executeRaw ===
+          "function"
+        ) {
+          await (
+            tx as unknown as {
+              $executeRaw: (
+                strings: TemplateStringsArray,
+                ...values: unknown[]
+              ) => Promise<unknown>;
+            }
+          ).$executeRaw`SELECT 1 FROM "User" WHERE id = ${user.id} FOR UPDATE`;
+        }
 
-    let issuedAtMs = Date.now();
-    if (activeSessions >= AUTH_CONSTANTS.MAX_ACTIVE_SESSIONS) {
-      if (!forceReplaceSessions) {
-        throw new ConflictError(
-          AUTH_MESSAGES.SESSION_LIMIT_REACHED,
-          AUTH_CODES.SESSION_LIMIT_REACHED,
-          {
-            sessionLimitReached: true,
-            activeSessions,
-            maxSessions: AUTH_CONSTANTS.MAX_ACTIVE_SESSIONS,
+        const now = new Date();
+        const activeSessions = await tx.session.count({
+          where: {
+            userId: user.id,
+            revokedAt: null,
+            expiresAt: { gt: now },
+          },
+        });
+
+        let issuedAtMs = Date.now();
+        let nextRevokedAtMs: number | null = null;
+        if (activeSessions >= AUTH_CONSTANTS.MAX_ACTIVE_SESSIONS) {
+          if (!forceReplaceSessions) {
+            throw new ConflictError(
+              AUTH_MESSAGES.SESSION_LIMIT_REACHED,
+              AUTH_CODES.SESSION_LIMIT_REACHED,
+              {
+                sessionLimitReached: true,
+                activeSessions,
+                maxSessions: AUTH_CONSTANTS.MAX_ACTIVE_SESSIONS,
+              }
+            );
           }
-        );
-      }
 
-      const revokedAtMs = Date.now();
+          nextRevokedAtMs = Date.now();
+          await Promise.all([
+            tx.session.deleteMany({
+              where: { userId: user.id },
+            }),
+            tx.user.update({
+              where: { id: user.id },
+              data: { revokedBefore: new Date(nextRevokedAtMs) },
+            }),
+          ]);
+          issuedAtMs = nextRevokedAtMs + 1;
+        }
+
+        const issued = await this.issueDualTokenSession(
+          user,
+          userAgent,
+          issuedAtMs,
+          tx
+        );
+        return { tokens: issued, revokedAtMs: nextRevokedAtMs };
+      }
+    );
+
+    if (revokedAtMs !== null) {
       const accessTtl = parseExpiryToSeconds(env.ACCESS_TOKEN_EXPIRES_IN, 3600);
-      await Promise.all([
-        this.prisma.session.deleteMany({
-          where: { userId: user.id },
-        }),
-        this.prisma.user.update({
-          where: { id: user.id },
-          data: { revokedBefore: new Date(revokedAtMs) },
-        }),
-        this.cache.setString(
-          cacheKeys.revokedBefore(user.id),
-          String(revokedAtMs),
-          accessTtl
-        ),
-      ]);
-      issuedAtMs = revokedAtMs + 1;
+      await this.cache.setString(
+        cacheKeys.revokedBefore(user.id),
+        String(revokedAtMs),
+        accessTtl
+      );
     }
 
-    return this.issueDualTokenSession(user, userAgent, issuedAtMs);
+    return tokens;
   }
 
   private async enforceOtpSendLimits(userId: string): Promise<void> {

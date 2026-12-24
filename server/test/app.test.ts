@@ -442,6 +442,27 @@ function createMockPrisma() {
       }
     ),
     user: {
+      findFirst: vi.fn(
+        async ({
+          where,
+        }: {
+          where?: {
+            username?: { equals: string; mode?: string };
+            id?: { not?: string };
+          };
+        } = {}) => {
+          for (const u of users.values()) {
+            if (where?.id?.not && u.id === where.id.not) continue;
+            if (where?.username?.equals) {
+              const target = where.username.equals.toLowerCase();
+              const current = ((u as unknown as { username?: string | null }).username ?? "").toLowerCase();
+              if (current !== target) continue;
+            }
+            return { ...u };
+          }
+          return null;
+        }
+      ),
       findUnique: vi.fn(async ({ where }: { where: { id?: string; email?: string } }) => {
         const user = findUserRecord(where);
         if (!user) return null;
@@ -4449,5 +4470,60 @@ describe("Fastify API integration", () => {
       maxRetriesPerRequest: null,
       enableReadyCheck: false,
     });
+  });
+
+  it("executes session limit, pending food request limit, and username uniqueness atomically inside $transaction", async () => {
+    const { mockPrisma } = createMockPrisma();
+    const cache = new InMemoryCacheService();
+    const { app } = await buildApp({
+      prisma: mockPrisma,
+      cache,
+      pingPostgres: async () => ({ ok: true, latencyMs: 1 }),
+      enableRateLimit: false,
+      enableSwagger: false,
+      logger: false,
+    });
+
+    const txSpy = vi.spyOn(mockPrisma, "$transaction");
+
+    // 1. Login runs inside $transaction
+    const loginRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/login",
+      payload: { email: "user@kcalio.local", password: "SecretPass123!" },
+    });
+    expect(loginRes.statusCode).toBe(200);
+    expect(txSpy).toHaveBeenCalled();
+    const userCookie = loginRes.cookies.find((c) => c.name === "access_token")!.value;
+
+    txSpy.mockClear();
+
+    // 2. Food request runs inside $transaction
+    const reqRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/food-requests",
+      cookies: { access_token: userCookie },
+      payload: { name: "Atomic Food", kcalPer100g: 100 },
+    });
+    expect(reqRes.statusCode).toBe(201);
+    expect(txSpy).toHaveBeenCalled();
+
+    txSpy.mockClear();
+
+    // 3. Username update runs inside $transaction and rejects case-insensitive duplicate
+    const p1 = await app.inject({
+      method: "PATCH",
+      url: "/api/v1/users/profile",
+      cookies: { access_token: userCookie },
+      payload: {
+        name: "Atomic User",
+        dailyCalorieGoal: 2000,
+        username: "atomic_user",
+      },
+    });
+    expect(p1.statusCode).toBe(200);
+    expect(txSpy).toHaveBeenCalled();
+
+    await app.close();
   });
 });

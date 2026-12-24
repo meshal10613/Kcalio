@@ -387,36 +387,6 @@ export class FoodsService {
       FOOD_LIMITS.MAX_PENDING_REQUESTS_PER_USER;
     const normalizedName = normalizeFoodName(data.name);
 
-    const [pendingCount, catalogDuplicate, pendingDuplicate] = await Promise.all([
-      this.prisma.foodRequest.count({
-        where: { requesterId: userId, status: "PENDING" },
-      }),
-      this.prisma.foodItem.findUnique({
-        where: { normalizedName },
-        select: { id: true },
-      }),
-      this.prisma.foodRequest.findFirst({
-        where: {
-          requesterId: userId,
-          normalizedName,
-          status: "PENDING",
-        },
-        select: { id: true },
-      }),
-    ]);
-
-    if (pendingCount >= maxPending) {
-      throw new BadRequestError(
-        `You already have ${maxPending} pending food requests. Please wait for review.`
-      );
-    }
-    if (catalogDuplicate) {
-      throw new ConflictError(FOOD_MESSAGES.REQUEST_DUPLICATE_CATALOG);
-    }
-    if (pendingDuplicate) {
-      throw new ConflictError(FOOD_MESSAGES.REQUEST_DUPLICATE_PENDING);
-    }
-
     let uploaded: SavedImagePair | null = null;
     if (imageBuffer) {
       const processed = await processFoodImage(imageBuffer);
@@ -428,22 +398,69 @@ export class FoodsService {
     }
 
     try {
-      const created = await this.prisma.foodRequest.create({
-        data: {
-          requesterId: userId,
-          name: data.name.trim(),
-          normalizedName,
-          category: data.category?.trim() || null,
-          note: data.note?.trim() || null,
-          suggestedKcalPer100g: data.suggestedKcalPer100g ?? null,
-          suggestedProteinPer100g: data.suggestedProteinPer100g ?? null,
-          suggestedCarbsPer100g: data.suggestedCarbsPer100g ?? null,
-          suggestedFatPer100g: data.suggestedFatPer100g ?? null,
-          suggestedCookingStyle: data.suggestedCookingStyle ?? null,
-          imageUrl: uploaded?.imageUrl ?? null,
-          thumbUrl: uploaded?.thumbUrl ?? null,
-          status: "PENDING",
-        },
+      const created = await this.prisma.$transaction(async (tx) => {
+        if (
+          typeof (tx as unknown as { $executeRaw?: unknown }).$executeRaw ===
+          "function"
+        ) {
+          await (
+            tx as unknown as {
+              $executeRaw: (
+                strings: TemplateStringsArray,
+                ...values: unknown[]
+              ) => Promise<unknown>;
+            }
+          ).$executeRaw`SELECT 1 FROM "User" WHERE id = ${userId} FOR UPDATE`;
+        }
+
+        const [pendingCount, catalogDuplicate, pendingDuplicate] =
+          await Promise.all([
+            tx.foodRequest.count({
+              where: { requesterId: userId, status: "PENDING" },
+            }),
+            tx.foodItem.findUnique({
+              where: { normalizedName },
+              select: { id: true },
+            }),
+            tx.foodRequest.findFirst({
+              where: {
+                requesterId: userId,
+                normalizedName,
+                status: "PENDING",
+              },
+              select: { id: true },
+            }),
+          ]);
+
+        if (pendingCount >= maxPending) {
+          throw new BadRequestError(
+            `You already have ${maxPending} pending food requests. Please wait for review.`
+          );
+        }
+        if (catalogDuplicate) {
+          throw new ConflictError(FOOD_MESSAGES.REQUEST_DUPLICATE_CATALOG);
+        }
+        if (pendingDuplicate) {
+          throw new ConflictError(FOOD_MESSAGES.REQUEST_DUPLICATE_PENDING);
+        }
+
+        return tx.foodRequest.create({
+          data: {
+            requesterId: userId,
+            name: data.name.trim(),
+            normalizedName,
+            category: data.category?.trim() || null,
+            note: data.note?.trim() || null,
+            suggestedKcalPer100g: data.suggestedKcalPer100g ?? null,
+            suggestedProteinPer100g: data.suggestedProteinPer100g ?? null,
+            suggestedCarbsPer100g: data.suggestedCarbsPer100g ?? null,
+            suggestedFatPer100g: data.suggestedFatPer100g ?? null,
+            suggestedCookingStyle: data.suggestedCookingStyle ?? null,
+            imageUrl: uploaded?.imageUrl ?? null,
+            thumbUrl: uploaded?.thumbUrl ?? null,
+            status: "PENDING",
+          },
+        });
       });
 
       const dto = toFoodRequestDTO(created);

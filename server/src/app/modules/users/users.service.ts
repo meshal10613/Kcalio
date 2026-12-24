@@ -150,16 +150,6 @@ export class UsersService {
       if (input.username.trim().toLowerCase() === "kcalio") {
         throw new BadRequestError("The username 'Kcalio' is reserved for system administrators.");
       }
-      const conflict = await this.prisma.user.findFirst({
-        where: {
-          username: { equals: input.username.trim(), mode: "insensitive" },
-          id: { not: userId },
-        },
-        select: { id: true },
-      });
-      if (conflict) {
-        throw new ConflictError("That username is already taken.");
-      }
       nextUsername = input.username.trim();
     }
 
@@ -185,29 +175,72 @@ export class UsersService {
       }
     }
 
-    const updated = await this.prisma.user.update({
-      where: { id: userId },
-      data: {
-        name: input.name,
-        username: nextUsername,
-        isProfilePublic: nextIsProfilePublic,
-        dailyCalorieGoal: input.dailyCalorieGoal,
-        timezone: input.timezone,
-        phoneNumber:
-          input.phoneNumber !== undefined ? input.phoneNumber || null : undefined,
-        dateOfBirth:
-          input.dateOfBirth !== undefined
-            ? input.dateOfBirth
-              ? parseCalendarDate(input.dateOfBirth)
-              : null
-            : undefined,
-        height: input.height !== undefined ? input.height : undefined,
-        weight: input.weight !== undefined ? input.weight : undefined,
-        gender: input.gender !== undefined ? input.gender : undefined,
-        avatar: nextAvatar,
-      },
-      select: USER_PUBLIC_SELECT,
-    });
+    let updated;
+    try {
+      updated = await this.prisma.$transaction(async (tx) => {
+        if (!isAdmin && nextUsername !== undefined && nextUsername !== null) {
+          if (
+            typeof (tx as unknown as { $executeRaw?: unknown }).$executeRaw ===
+            "function"
+          ) {
+            const lockKey = `username:${nextUsername.toLowerCase()}`;
+            await (
+              tx as unknown as {
+                $executeRaw: (
+                  strings: TemplateStringsArray,
+                  ...values: unknown[]
+                ) => Promise<unknown>;
+              }
+            ).$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
+          }
+
+          const conflict = await tx.user.findFirst({
+            where: {
+              username: { equals: nextUsername, mode: "insensitive" },
+              id: { not: userId },
+            },
+            select: { id: true },
+          });
+          if (conflict) {
+            throw new ConflictError("That username is already taken.");
+          }
+        }
+
+        return tx.user.update({
+          where: { id: userId },
+          data: {
+            name: input.name,
+            username: nextUsername,
+            isProfilePublic: nextIsProfilePublic,
+            dailyCalorieGoal: input.dailyCalorieGoal,
+            timezone: input.timezone,
+            phoneNumber:
+              input.phoneNumber !== undefined ? input.phoneNumber || null : undefined,
+            dateOfBirth:
+              input.dateOfBirth !== undefined
+                ? input.dateOfBirth
+                  ? parseCalendarDate(input.dateOfBirth)
+                  : null
+                : undefined,
+            height: input.height !== undefined ? input.height : undefined,
+            weight: input.weight !== undefined ? input.weight : undefined,
+            gender: input.gender !== undefined ? input.gender : undefined,
+            avatar: nextAvatar,
+          },
+          select: USER_PUBLIC_SELECT,
+        });
+      });
+    } catch (err) {
+      if (
+        typeof err === "object" &&
+        err !== null &&
+        "code" in err &&
+        (err as { code?: string }).code === "P2002"
+      ) {
+        throw new ConflictError("That username is already taken.");
+      }
+      throw err;
+    }
 
     const weightChanged =
       !isAdmin && input.weight !== undefined && input.weight !== existing.weight;
