@@ -108,19 +108,48 @@ function shiftDateKey(dateKey: string, deltaDays: number): string {
   return toDateKey(dt);
 }
 
-function countConsecutiveStreak(
+function getDayOfWeek(dateKey: string): number {
+  const parts = dateKey.split("-").map(Number);
+  const y = parts[0] ?? 2026;
+  const m = parts[1] ?? 1;
+  const d = parts[2] ?? 1;
+  return new Date(Date.UTC(y, m - 1, d, 12, 0, 0)).getUTCDay();
+}
+
+function countWorkoutStreak(
   todayKey: string,
+  isWorkoutDone: (dateKey: string) => boolean,
+  isRestDayBridge: (dateKey: string) => boolean,
+  maxLookbackDays = 120
+): number {
+  let cursor =
+    isWorkoutDone(todayKey) || isRestDayBridge(todayKey)
+      ? todayKey
+      : shiftDateKey(todayKey, -1);
+
+  let streak = 0;
+  for (let i = 0; i < maxLookbackDays; i += 1) {
+    if (isWorkoutDone(cursor)) {
+      streak += 1;
+    } else if (!isRestDayBridge(cursor)) {
+      break;
+    }
+    cursor = shiftDateKey(cursor, -1);
+  }
+  return streak;
+}
+
+function countCompletedDayStreak(
+  todayKey: string,
+  todayExceededGoal: boolean,
   dayPredicate: (dateKey: string) => boolean,
   maxLookbackDays = 120
 ): number {
-  let cursor = dayPredicate(todayKey)
-    ? todayKey
-    : shiftDateKey(todayKey, -1);
-
-  if (!dayPredicate(cursor)) {
+  if (todayExceededGoal) {
     return 0;
   }
 
+  let cursor = shiftDateKey(todayKey, -1);
   let streak = 0;
   for (let i = 0; i < maxLookbackDays; i += 1) {
     if (!dayPredicate(cursor)) break;
@@ -161,24 +190,41 @@ export async function computeStreaksAndBadges(
   const lookbackStart = new Date(`${lookbackStartKey}T00:00:00.000Z`);
   const todayEnd = new Date(`${todayKey}T23:59:59.999Z`);
 
-  const [meals, workouts, totalMealsCount, totalCompletedWorkoutsCount, totalMetricsCount, existingBadges] =
-    await Promise.all([
-      prisma.mealLog.findMany({
-        where: { userId: user.id, date: { gte: lookbackStart, lte: todayEnd } },
-        select: { date: true, totalKcal: true },
-      }),
-      prisma.dailyWorkoutLog.findMany({
-        where: { userId: user.id, date: { gte: lookbackStart, lte: todayEnd } },
-        select: { date: true, completed: true },
-      }),
-      prisma.mealLog.count({ where: { userId: user.id } }),
-      prisma.dailyWorkoutLog.count({ where: { userId: user.id, completed: true } }),
-      prisma.bodyMetricLog.count({ where: { userId: user.id } }),
-      prisma.userBadge.findMany({
-        where: { userId: user.id },
-        select: { badgeKey: true, earnedAt: true },
-      }),
-    ]);
+  const [
+    meals,
+    workouts,
+    totalMealsCount,
+    totalCompletedWorkoutsCount,
+    totalMetricsCount,
+    existingBadges,
+    scheduleRows,
+  ] = await Promise.all([
+    prisma.mealLog.findMany({
+      where: { userId: user.id, date: { gte: lookbackStart, lte: todayEnd } },
+      select: { date: true, totalKcal: true },
+    }),
+    prisma.dailyWorkoutLog.findMany({
+      where: { userId: user.id, date: { gte: lookbackStart, lte: todayEnd } },
+      select: { date: true, completed: true },
+    }),
+    prisma.mealLog.count({ where: { userId: user.id } }),
+    prisma.dailyWorkoutLog.count({ where: { userId: user.id, completed: true } }),
+    prisma.bodyMetricLog.count({ where: { userId: user.id } }),
+    prisma.userBadge.findMany({
+      where: { userId: user.id },
+      select: { badgeKey: true, earnedAt: true },
+    }),
+    typeof prisma.weeklyWorkoutSchedule?.findMany === "function"
+      ? prisma.weeklyWorkoutSchedule.findMany({
+          where: { userId: user.id },
+          select: { dayOfWeek: true, isRestDay: true },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const restDaysOfWeek = new Set<number>(
+    scheduleRows.filter((r) => r.isRestDay).map((r) => r.dayOfWeek)
+  );
 
   const mealByDay = new Map<string, number>();
   for (const m of meals) {
@@ -200,20 +246,40 @@ export async function computeStreaksAndBadges(
     return Boolean(entry && entry.total > 0 && entry.completed === entry.total);
   };
 
+  const isRestDayBridge = (key: string) => {
+    if (!restDaysOfWeek.has(getDayOfWeek(key))) return false;
+    const entry = workoutByDay.get(key);
+    return !entry || entry.total === 0;
+  };
+
   const isCalorieWithinGoal = (key: string) => {
     const kcal = mealByDay.get(key) ?? 0;
     return kcal > 0 && kcal <= user.dailyCalorieGoal;
   };
 
   const isPerfectDay = (key: string) =>
-    isWorkoutDone(key) && isCalorieWithinGoal(key);
+    (isWorkoutDone(key) || isRestDayBridge(key)) && isCalorieWithinGoal(key);
 
-  const workoutStreak = countConsecutiveStreak(todayKey, isWorkoutDone);
-  const calorieStreak = countConsecutiveStreak(todayKey, isCalorieWithinGoal);
-  const perfectDayStreak = countConsecutiveStreak(todayKey, isPerfectDay);
+  const todayIntake = mealByDay.get(todayKey) ?? 0;
+  const todayExceededGoal = todayIntake > user.dailyCalorieGoal;
+
+  const workoutStreak = countWorkoutStreak(
+    todayKey,
+    isWorkoutDone,
+    isRestDayBridge
+  );
+  const calorieStreak = countCompletedDayStreak(
+    todayKey,
+    todayExceededGoal,
+    isCalorieWithinGoal
+  );
+  const perfectDayStreak = countCompletedDayStreak(
+    todayKey,
+    todayExceededGoal,
+    isPerfectDay
+  );
 
   const todayWorkout = workoutByDay.get(todayKey) ?? { total: 0, completed: 0 };
-  const todayIntake = mealByDay.get(todayKey) ?? 0;
 
   const streaks: DailyStreaksSummary = {
     workoutStreak,
