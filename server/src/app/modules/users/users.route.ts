@@ -109,6 +109,24 @@ export function createUsersRoutes(
     );
 
     app.get(
+      "/session",
+      {
+        preHandler: authenticate,
+        schema: {
+          tags: ["Users"],
+          summary: "Fetch lightweight authenticated user session without streaks/badges",
+          security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+          response: {
+            200: userProfileResponseSchema,
+            401: errorResponseSchema,
+            404: errorResponseSchema,
+          },
+        },
+      },
+      controller.getSessionUser
+    );
+
+    app.get(
       "/profile",
       {
         preHandler: authenticate,

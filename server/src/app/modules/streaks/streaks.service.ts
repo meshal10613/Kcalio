@@ -159,7 +159,21 @@ function countCompletedDayStreak(
   return streak;
 }
 
-export async function computeStreaksAndBadges(
+function hasQueryRaw(
+  prisma: PrismaClient
+): prisma is PrismaClient & {
+  $queryRaw: <T = unknown>(
+    strings: TemplateStringsArray,
+    ...values: unknown[]
+  ) => Promise<T>;
+} {
+  return (
+    typeof (prisma as unknown as { $queryRaw?: unknown }).$queryRaw ===
+    "function"
+  );
+}
+
+async function loadStreakInputs(
   prisma: PrismaClient,
   user: {
     id: string;
@@ -167,46 +181,23 @@ export async function computeStreaksAndBadges(
     dailyCalorieGoal: number;
     timezone?: string | null;
   }
-): Promise<{
-  streaks: DailyStreaksSummary | null;
-  badges: MilestoneBadgeDTO[];
-}> {
-  if (user.role === "ADMIN") {
-    return { streaks: null, badges: [] };
-  }
-
-  if (
-    typeof prisma.userBadge?.findMany !== "function" ||
-    typeof prisma.mealLog?.count !== "function" ||
-    typeof prisma.dailyWorkoutLog?.count !== "function" ||
-    typeof prisma.bodyMetricLog?.count !== "function"
-  ) {
-    return { streaks: null, badges: [] };
-  }
-
+) {
   const tz = user.timezone || DEFAULT_TIMEZONE;
   const todayKey = getTodayDateKey(tz);
   const lookbackStartKey = shiftDateKey(todayKey, -120);
   const lookbackStart = new Date(`${lookbackStartKey}T00:00:00.000Z`);
   const todayEnd = new Date(`${todayKey}T23:59:59.999Z`);
 
+  const mealByDay = new Map<string, number>();
+  const workoutByDay = new Map<string, { total: number; completed: number }>();
+
   const [
-    meals,
-    workouts,
     totalMealsCount,
     totalCompletedWorkoutsCount,
     totalMetricsCount,
     existingBadges,
     scheduleRows,
   ] = await Promise.all([
-    prisma.mealLog.findMany({
-      where: { userId: user.id, date: { gte: lookbackStart, lte: todayEnd } },
-      select: { date: true, totalKcal: true },
-    }),
-    prisma.dailyWorkoutLog.findMany({
-      where: { userId: user.id, date: { gte: lookbackStart, lte: todayEnd } },
-      select: { date: true, completed: true },
-    }),
     prisma.mealLog.count({ where: { userId: user.id } }),
     prisma.dailyWorkoutLog.count({ where: { userId: user.id, completed: true } }),
     prisma.bodyMetricLog.count({ where: { userId: user.id } }),
@@ -222,24 +213,65 @@ export async function computeStreaksAndBadges(
       : Promise.resolve([]),
   ]);
 
+  if (hasQueryRaw(prisma)) {
+    const [mealAgg, workoutAgg] = await Promise.all([
+      prisma.$queryRaw<Array<{ date: Date; totalKcal: number }>>`
+        SELECT "date", COALESCE(SUM("totalKcal"), 0)::double precision AS "totalKcal"
+        FROM "MealLog"
+        WHERE "userId" = ${user.id} AND "date" >= ${lookbackStart} AND "date" <= ${todayEnd}
+        GROUP BY "date"
+      `,
+      prisma.$queryRaw<
+        Array<{ date: Date; total: number; completed: number }>
+      >`
+        SELECT "date",
+               COUNT(*)::int AS "total",
+               COALESCE(SUM(CASE WHEN "completed" THEN 1 ELSE 0 END), 0)::int AS "completed"
+        FROM "DailyWorkoutLog"
+        WHERE "userId" = ${user.id} AND "date" >= ${lookbackStart} AND "date" <= ${todayEnd}
+        GROUP BY "date"
+      `,
+    ]);
+
+    for (const row of mealAgg) {
+      const key = toDateKey(new Date(row.date));
+      mealByDay.set(key, Number(row.totalKcal) || 0);
+    }
+    for (const row of workoutAgg) {
+      const key = toDateKey(new Date(row.date));
+      workoutByDay.set(key, {
+        total: Number(row.total) || 0,
+        completed: Number(row.completed) || 0,
+      });
+    }
+  } else {
+    const [meals, workouts] = await Promise.all([
+      prisma.mealLog.findMany({
+        where: { userId: user.id, date: { gte: lookbackStart, lte: todayEnd } },
+        select: { date: true, totalKcal: true },
+      }),
+      prisma.dailyWorkoutLog.findMany({
+        where: { userId: user.id, date: { gte: lookbackStart, lte: todayEnd } },
+        select: { date: true, completed: true },
+      }),
+    ]);
+
+    for (const m of meals) {
+      const key = toDateKey(m.date);
+      mealByDay.set(key, (mealByDay.get(key) ?? 0) + m.totalKcal);
+    }
+    for (const w of workouts) {
+      const key = toDateKey(w.date);
+      const prev = workoutByDay.get(key) ?? { total: 0, completed: 0 };
+      prev.total += 1;
+      if (w.completed) prev.completed += 1;
+      workoutByDay.set(key, prev);
+    }
+  }
+
   const restDaysOfWeek = new Set<number>(
     scheduleRows.filter((r) => r.isRestDay).map((r) => r.dayOfWeek)
   );
-
-  const mealByDay = new Map<string, number>();
-  for (const m of meals) {
-    const key = toDateKey(m.date);
-    mealByDay.set(key, (mealByDay.get(key) ?? 0) + m.totalKcal);
-  }
-
-  const workoutByDay = new Map<string, { total: number; completed: number }>();
-  for (const w of workouts) {
-    const key = toDateKey(w.date);
-    const prev = workoutByDay.get(key) ?? { total: 0, completed: 0 };
-    prev.total += 1;
-    if (w.completed) prev.completed += 1;
-    workoutByDay.set(key, prev);
-  }
 
   const isWorkoutDone = (key: string) => {
     const entry = workoutByDay.get(key);
@@ -308,10 +340,36 @@ export async function computeStreaksAndBadges(
   if (perfectDayStreak >= 7) qualifiedKeys.add("PERFECT_STREAK_7");
   if (totalMetricsCount >= 3) qualifiedKeys.add("WEIGHT_LOGGER");
 
-  const existingMap = new Map(
-    existingBadges.map((b) => [b.badgeKey, b.earnedAt])
+  return { streaks, existingBadges, qualifiedKeys };
+}
+
+export async function awardEligibleBadges(
+  prisma: PrismaClient,
+  user: {
+    id: string;
+    role: string;
+    dailyCalorieGoal: number;
+    timezone?: string | null;
+  }
+): Promise<void> {
+  if (user.role === "ADMIN") return;
+  if (
+    typeof prisma.userBadge?.findMany !== "function" ||
+    typeof prisma.mealLog?.count !== "function" ||
+    typeof prisma.dailyWorkoutLog?.count !== "function" ||
+    typeof prisma.bodyMetricLog?.count !== "function"
+  ) {
+    return;
+  }
+
+  const { existingBadges, qualifiedKeys } = await loadStreakInputs(
+    prisma,
+    user
   );
-  const newlyEarned = Array.from(qualifiedKeys).filter((k) => !existingMap.has(k));
+  const existingSet = new Set(existingBadges.map((b) => b.badgeKey));
+  const newlyEarned = Array.from(qualifiedKeys).filter(
+    (k) => !existingSet.has(k)
+  );
 
   if (newlyEarned.length > 0) {
     await prisma.userBadge.createMany({
@@ -321,11 +379,38 @@ export async function computeStreaksAndBadges(
       })),
       skipDuplicates: true,
     });
-    const now = new Date();
-    for (const k of newlyEarned) {
-      existingMap.set(k, now);
-    }
   }
+}
+
+export async function computeStreaksAndBadges(
+  prisma: PrismaClient,
+  user: {
+    id: string;
+    role: string;
+    dailyCalorieGoal: number;
+    timezone?: string | null;
+  }
+): Promise<{
+  streaks: DailyStreaksSummary | null;
+  badges: MilestoneBadgeDTO[];
+}> {
+  if (user.role === "ADMIN") {
+    return { streaks: null, badges: [] };
+  }
+
+  if (
+    typeof prisma.userBadge?.findMany !== "function" ||
+    typeof prisma.mealLog?.count !== "function" ||
+    typeof prisma.dailyWorkoutLog?.count !== "function" ||
+    typeof prisma.bodyMetricLog?.count !== "function"
+  ) {
+    return { streaks: null, badges: [] };
+  }
+
+  const { streaks, existingBadges } = await loadStreakInputs(prisma, user);
+  const existingMap = new Map(
+    existingBadges.map((b) => [b.badgeKey, b.earnedAt])
+  );
 
   const badges: MilestoneBadgeDTO[] = MILESTONE_BADGE_CATALOG.map((def) => {
     const earnedAt = existingMap.get(def.key) ?? null;

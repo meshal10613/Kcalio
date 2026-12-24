@@ -11,6 +11,9 @@ export interface CacheService {
 
 export const cacheKeys = {
   userProfile: (userId: string) => `kcalio:user:profile:${userId}`,
+  publicProfile: (username: string) =>
+    `kcalio:user:public:${username.trim().toLowerCase()}`,
+  authUser: (userId: string) => `kcalio:auth:user:${userId}`,
   foodsCatalogVersion: () => `kcalio:v:foods`,
   foodsCatalog: (queryKey: string, version = "0") =>
     `kcalio:foods:catalog:v${version}:${queryKey}`,
@@ -32,6 +35,8 @@ export const cacheKeys = {
 
 export const CACHE_TTL = {
   USER_PROFILE_SECONDS: 300,
+  PUBLIC_PROFILE_SECONDS: 60,
+  AUTH_USER_SECONDS: 30,
   FOODS_LIST_SECONDS: 600,
   DASHBOARD_STATS_SECONDS: 300,
   OTP_ATTEMPTS_SECONDS: 900,

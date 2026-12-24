@@ -16,6 +16,7 @@ import {
   type WorkoutSplit,
 } from "../../lib/nutrition";
 import type { PrismaClient } from "../../generated/prisma/client";
+import { awardEligibleBadges } from "../streaks/streaks.service";
 import {
   DEFAULT_STARTER_EXERCISES,
   WORKOUT_CACHE_TTL_SECONDS,
@@ -481,7 +482,7 @@ export class WorkoutsService {
   ): Promise<WorkoutLogDTO> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { weight: true },
+      select: { weight: true, role: true, dailyCalorieGoal: true, timezone: true },
     });
     const catalogExercise = body.exerciseId
       ? await this.prisma.exercise.findFirst({
@@ -572,6 +573,14 @@ export class WorkoutsService {
       bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId)),
       this.cache.del(cacheKeys.userProfile(userId)),
     ]);
+    if (completed && user) {
+      void awardEligibleBadges(this.prisma, {
+        id: userId,
+        role: user.role,
+        dailyCalorieGoal: user.dailyCalorieGoal,
+        timezone: user.timezone,
+      }).catch(() => undefined);
+    }
     return toWorkoutLogDTO(log);
   }
 
@@ -598,7 +607,7 @@ export class WorkoutsService {
 
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { weight: true },
+      select: { weight: true, role: true, dailyCalorieGoal: true, timezone: true },
     });
     const dateUtc = parseCalendarDate(body.date);
     const { start, end } = dayRangeFromKey(body.date);
@@ -695,7 +704,7 @@ export class WorkoutsService {
       }),
       this.prisma.user.findUnique({
         where: { id: userId },
-        select: { weight: true },
+        select: { weight: true, role: true, dailyCalorieGoal: true, timezone: true },
       }),
     ]);
 
@@ -780,6 +789,14 @@ export class WorkoutsService {
       bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId)),
       this.cache.del(cacheKeys.userProfile(userId)),
     ]);
+    if (nextCompleted && user) {
+      void awardEligibleBadges(this.prisma, {
+        id: userId,
+        role: user.role,
+        dailyCalorieGoal: user.dailyCalorieGoal,
+        timezone: user.timezone,
+      }).catch(() => undefined);
+    }
     return toWorkoutLogDTO(updated);
   }
 

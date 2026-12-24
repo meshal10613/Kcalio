@@ -18,6 +18,7 @@ import {
   type MealPeriod,
 } from "../../lib/nutrition";
 import { MACRO_FALLBACK_RATIOS } from "../dashboard/dashboard.constant";
+import { awardEligibleBadges } from "../streaks/streaks.service";
 import type { PrismaClient } from "../../generated/prisma/client";
 import { MEAL_MESSAGES } from "./meals.constant";
 import type {
@@ -190,7 +191,7 @@ export class MealsService {
       }),
       this.prisma.user.findUnique({
         where: { id: userId },
-        select: { timezone: true },
+        select: { role: true, dailyCalorieGoal: true, timezone: true },
       }),
     ]);
 
@@ -251,6 +252,15 @@ export class MealsService {
       bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId)),
       this.cache.del(cacheKeys.userProfile(userId)),
     ]);
+
+    if (user) {
+      void awardEligibleBadges(this.prisma, {
+        id: userId,
+        role: user.role,
+        dailyCalorieGoal: user.dailyCalorieGoal,
+        timezone: user.timezone,
+      }).catch(() => undefined);
+    }
 
     return toMealLogDTO(meal);
   }

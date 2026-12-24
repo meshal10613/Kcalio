@@ -181,6 +181,7 @@ export class AuthService {
         String(revokedAtMs),
         accessTtl
       ),
+      this.cache.del(cacheKeys.authUser(userId)),
     ]);
   }
 
@@ -298,11 +299,14 @@ export class AuthService {
 
     if (revokedAtMs !== null) {
       const accessTtl = parseExpiryToSeconds(env.ACCESS_TOKEN_EXPIRES_IN, 3600);
-      await this.cache.setString(
-        cacheKeys.revokedBefore(user.id),
-        String(revokedAtMs),
-        accessTtl
-      );
+      await Promise.all([
+        this.cache.setString(
+          cacheKeys.revokedBefore(user.id),
+          String(revokedAtMs),
+          accessTtl
+        ),
+        this.cache.del(cacheKeys.authUser(user.id)),
+      ]);
     }
 
     return tokens;
@@ -753,11 +757,14 @@ export class AuthService {
     ]);
 
     const profile = toUserProfileDTO(updatedUser);
-    await this.cache.set(
-      cacheKeys.userProfile(profile.id),
-      profile,
-      CACHE_TTL.USER_PROFILE_SECONDS
-    );
+    await Promise.all([
+      this.cache.set(
+        cacheKeys.userProfile(profile.id),
+        profile,
+        CACHE_TTL.USER_PROFILE_SECONDS
+      ),
+      this.cache.del(cacheKeys.authUser(profile.id)),
+    ]);
 
     if (wasPending) {
       void sendWelcomeEmail({

@@ -16,6 +16,7 @@ import {
   type Gender,
 } from "../../lib/nutrition";
 import type { PrismaClient } from "../../generated/prisma/client";
+import { awardEligibleBadges } from "../streaks/streaks.service";
 import {
   METRIC_CACHE_TTL_SECONDS,
   METRIC_MESSAGES,
@@ -143,6 +144,8 @@ export class MetricsService {
         dateOfBirth: true,
         gender: true,
         timezone: true,
+        role: true,
+        dailyCalorieGoal: true,
       },
     });
 
@@ -208,6 +211,15 @@ export class MetricsService {
       this.cache.del(cacheKeys.userProfile(userId)),
       bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId)),
     ]);
+
+    if (user) {
+      void awardEligibleBadges(this.prisma, {
+        id: userId,
+        role: user.role,
+        dailyCalorieGoal: user.dailyCalorieGoal,
+        timezone: user.timezone,
+      }).catch(() => undefined);
+    }
 
     return toBodyMetricLogDTO(metric);
   }

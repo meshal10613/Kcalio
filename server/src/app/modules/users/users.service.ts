@@ -99,6 +99,26 @@ export class UsersService {
     private readonly settings?: SettingsService
   ) {}
 
+  async getSessionUser(userId: string): Promise<UserProfileDTO> {
+    const cached = await this.cache.get<UserProfileDTO>(
+      cacheKeys.userProfile(userId)
+    );
+    if (cached) {
+      return cached;
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: USER_PUBLIC_SELECT,
+    });
+
+    if (!user) {
+      throw new NotFoundError(USERS_MESSAGES.USER_NOT_FOUND);
+    }
+
+    return toUserProfileDTO(user);
+  }
+
   async getProfile(userId: string): Promise<UserProfileDTO> {
     const cacheKey = cacheKeys.userProfile(userId);
     const cached = await this.cache.get<UserProfileDTO>(cacheKey);
@@ -301,6 +321,12 @@ export class UsersService {
         dto,
         CACHE_TTL.USER_PROFILE_SECONDS
       ),
+      ...(existing.username
+        ? [this.cache.del(cacheKeys.publicProfile(existing.username))]
+        : []),
+      ...(updated.username
+        ? [this.cache.del(cacheKeys.publicProfile(updated.username))]
+        : []),
       bumpCacheVersion(this.cache, cacheKeys.dashboardStatsVersion(userId)),
       bumpCacheVersion(this.cache, cacheKeys.bodyMetricsVersion(userId)),
     ]);
@@ -364,6 +390,7 @@ export class UsersService {
         String(revokedAtMs),
         accessTtl
       ),
+      this.cache.del(cacheKeys.authUser(userId)),
       this.cache.set(
         cacheKeys.userProfile(userId),
         safeProfile,
@@ -552,6 +579,7 @@ export class UsersService {
         select: {
           id: true,
           name: true,
+          username: true,
           email: true,
           role: true,
           status: true,
@@ -576,7 +604,11 @@ export class UsersService {
         String(revokedAtMs),
         accessTtl
       ),
+      this.cache.del(cacheKeys.authUser(targetUserId)),
       this.cache.del(cacheKeys.userProfile(targetUserId)),
+      ...(updatedUser.username
+        ? [this.cache.del(cacheKeys.publicProfile(updatedUser.username))]
+        : []),
     ]);
 
     return {
@@ -592,6 +624,12 @@ export class UsersService {
       throw new NotFoundError("Public profiles are disabled.");
     }
     const trimmed = username.trim();
+    const publicCacheKey = cacheKeys.publicProfile(trimmed);
+    const cachedPublic = await this.cache.get<Record<string, unknown>>(publicCacheKey);
+    if (cachedPublic) {
+      return cachedPublic;
+    }
+
     const user = await this.prisma.user.findFirst({
       where: { username: { equals: trimmed, mode: "insensitive" } },
       select: {
@@ -640,7 +678,7 @@ export class UsersService {
         ? (user.avatar as AvatarId)
         : null;
 
-    return {
+    const result = {
       profile: {
         name: user.name,
         username: user.username,
@@ -656,6 +694,12 @@ export class UsersService {
         },
       },
     };
+    await this.cache.set(
+      publicCacheKey,
+      result,
+      CACHE_TTL.PUBLIC_PROFILE_SECONDS
+    );
+    return result;
   }
 
   async getAdminMonitorStats() {

@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { PrismaClient } from "../generated/prisma/client";
-import { cacheKeys, type CacheService } from "../lib/cache";
+import { CACHE_TTL, cacheKeys, type CacheService } from "../lib/cache";
 import {
   ForbiddenError,
   ServiceUnavailableError,
@@ -35,6 +35,13 @@ export function extractAccessToken(request: FastifyRequest): string | undefined 
   return undefined;
 }
 
+interface CachedAuthUser {
+  status: string;
+  role: string;
+  revokedBeforeMs: number | null;
+  mustChangePassword: boolean;
+}
+
 export function createAuthGuards(
   cache: CacheService,
   prisma: PrismaClient,
@@ -51,22 +58,10 @@ export function createAuthGuards(
       throw new UnauthorizedError("Unauthorized");
     }
 
-    const [revokedJti, revokedBeforeRaw, user] = await Promise.all([
+    const [revokedJti, revokedBeforeRaw, cachedAuthUser] = await Promise.all([
       cache.getString(cacheKeys.revokedAccessJti(payload.jti)),
       cache.getString(cacheKeys.revokedBefore(payload.sub)),
-      prisma.user.findUnique({
-        where: { id: payload.sub },
-        select: {
-          status: true,
-          role: true,
-          revokedBefore: true,
-          account: {
-            select: {
-              mustChangePassword: true,
-            },
-          },
-        },
-      }),
+      cache.get<CachedAuthUser>(cacheKeys.authUser(payload.sub)),
     ]);
 
     if (revokedJti) {
@@ -80,11 +75,40 @@ export function createAuthGuards(
       }
     }
 
+    let user = cachedAuthUser;
     if (!user) {
-      throw new UnauthorizedError("Unauthorized");
+      const dbUser = await prisma.user.findUnique({
+        where: { id: payload.sub },
+        select: {
+          status: true,
+          role: true,
+          revokedBefore: true,
+          account: {
+            select: {
+              mustChangePassword: true,
+            },
+          },
+        },
+      });
+      if (!dbUser) {
+        throw new UnauthorizedError("Unauthorized");
+      }
+      user = {
+        status: dbUser.status,
+        role: dbUser.role,
+        revokedBeforeMs: dbUser.revokedBefore ? dbUser.revokedBefore.getTime() : null,
+        mustChangePassword: Boolean(
+          dbUser.account?.mustChangePassword ?? payload.mustChangePassword
+        ),
+      };
+      await cache.set(
+        cacheKeys.authUser(payload.sub),
+        user,
+        CACHE_TTL.AUTH_USER_SECONDS
+      );
     }
 
-    if (user.revokedBefore && payload.iatMs <= user.revokedBefore.getTime()) {
+    if (user.revokedBeforeMs !== null && payload.iatMs <= user.revokedBeforeMs) {
       throw new UnauthorizedError("Session invalidated after credential or status change.");
     }
 
@@ -109,15 +133,14 @@ export function createAuthGuards(
       }
     }
 
-    const mustChangePassword = Boolean(
-      user.account?.mustChangePassword ?? payload.mustChangePassword
-    );
+    const mustChangePassword = user.mustChangePassword;
 
     if (mustChangePassword) {
-      const routeUrl = request.routeOptions?.url ?? request.url.split("?")[0];
+      const routeUrl = request.routeOptions?.url ?? request.url.split("?")[0] ?? "";
       const method = request.method.toUpperCase();
       const isAllowed =
         (method === "GET" && routeUrl === "/api/v1/users/profile") ||
+        (method === "GET" && routeUrl === "/api/v1/users/session") ||
         (method === "POST" && routeUrl === "/api/v1/users/change-password") ||
         (method === "POST" && routeUrl === "/api/v1/auth/logout");
 

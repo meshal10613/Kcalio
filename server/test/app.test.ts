@@ -2011,6 +2011,7 @@ describe("Fastify API integration", () => {
     });
     const activeToken = loginRes.cookies.find((c) => c.name === "access_token")!.value;
     users.get("11111111-1111-4111-8111-111111111111")!.status = "BLOCKED";
+    await cache.del("kcalio:auth:user:11111111-1111-4111-8111-111111111111");
 
     const blockedApiRes = await app.inject({
       method: "GET",
@@ -2031,6 +2032,7 @@ describe("Fastify API integration", () => {
 
     // Restore user and test malformed calendar date + UUID param + Cors denial
     users.get("11111111-1111-4111-8111-111111111111")!.status = "ACTIVE";
+    await cache.del("kcalio:auth:user:11111111-1111-4111-8111-111111111111");
     const badDate = await app.inject({
       method: "POST",
       url: "/api/v1/meals",

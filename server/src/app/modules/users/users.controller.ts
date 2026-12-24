@@ -12,6 +12,11 @@ import type { UsersService } from "./users.service";
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
+  getSessionUser = async (request: FastifyRequest, reply: FastifyReply) => {
+    const user = await this.usersService.getSessionUser(request.authUser!.sub);
+    return reply.code(200).send({ user });
+  };
+
   getProfile = async (request: FastifyRequest, reply: FastifyReply) => {
     const user = await this.usersService.getProfile(request.authUser!.sub);
     return reply.code(200).send({ user });
