@@ -4303,4 +4303,134 @@ describe("Fastify API integration", () => {
       fetchSpy.mockRestore();
     }
   });
+
+  it("updates food request imageUrl on approve with new image and deletes images on reject", async () => {
+    const { mockPrisma } = createMockPrisma();
+    const cache = new InMemoryCacheService();
+    const deletedUrls: Array<string | null | undefined> = [];
+    const savedPairs: Array<{ imageUrl: string; thumbUrl: string }> = [];
+    let pairSeq = 0;
+    const storage: StorageService = {
+      savePair: async () => {
+        pairSeq += 1;
+        const pair = {
+          imageUrl: `/uploads/req-${pairSeq}-full.webp`,
+          thumbUrl: `/uploads/req-${pairSeq}-thumb.webp`,
+        };
+        savedPairs.push(pair);
+        return pair;
+      },
+      deleteByUrls: async (...urls) => {
+        deletedUrls.push(...urls);
+      },
+    };
+
+    const { app } = await buildApp({
+      prisma: mockPrisma,
+      cache,
+      storage,
+      pingPostgres: async () => ({ ok: true, latencyMs: 1 }),
+      enableRateLimit: false,
+      enableSwagger: false,
+      logger: false,
+    });
+
+    const userLogin = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/login",
+      payload: { email: "user@kcalio.local", password: "SecretPass123!" },
+    });
+    const userCookie = userLogin.cookies.find((c) => c.name === "access_token")!.value;
+
+    const adminLogin = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/login",
+      payload: { email: "admin@kcalio.local", password: "SecretPass123!" },
+    });
+    const adminCookie = adminLogin.cookies.find((c) => c.name === "access_token")!.value;
+
+    const validPng = await sharp({
+      create: { width: 20, height: 20, channels: 3, background: { r: 200, g: 100, b: 50 } },
+    })
+      .png()
+      .toBuffer();
+
+    const makeMultipart = (fields: Record<string, string>, file?: Buffer) => {
+      const boundary = "----kcalioBoundary123";
+      const chunks: Buffer[] = [];
+      for (const [k, v] of Object.entries(fields)) {
+        chunks.push(
+          Buffer.from(
+            `--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`
+          )
+        );
+      }
+      if (file) {
+        chunks.push(
+          Buffer.from(
+            `--${boundary}\r\nContent-Disposition: form-data; name="image"; filename="food.png"\r\nContent-Type: image/png\r\n\r\n`
+          )
+        );
+        chunks.push(file);
+        chunks.push(Buffer.from("\r\n"));
+      }
+      chunks.push(Buffer.from(`--${boundary}--\r\n`));
+      return {
+        body: Buffer.concat(chunks),
+        contentType: `multipart/form-data; boundary=${boundary}`,
+      };
+    };
+
+    // 1. Submit request 1 with image, approve with a NEW image
+    const m1 = makeMultipart({ name: "Req One", kcalPer100g: "150" }, validPng);
+    const req1Res = await app.inject({
+      method: "POST",
+      url: "/api/v1/food-requests",
+      cookies: { access_token: userCookie },
+      headers: { "content-type": m1.contentType },
+      payload: m1.body,
+    });
+    expect(req1Res.statusCode).toBe(201);
+    const req1Id = req1Res.json().request.id;
+
+    const mApprove = makeMultipart(
+      { name: "Req One", category: "Meals", kcalPer100g: "150" },
+      validPng
+    );
+    const approveRes = await app.inject({
+      method: "POST",
+      url: `/api/v1/admin/food-requests/${req1Id}/approve`,
+      cookies: { access_token: adminCookie },
+      headers: { "content-type": mApprove.contentType },
+      payload: mApprove.body,
+    });
+    expect(approveRes.statusCode).toBe(200);
+    expect(approveRes.json().request.imageUrl).toBe("/uploads/req-2-full.webp");
+    expect(approveRes.json().request.thumbUrl).toBe("/uploads/req-2-thumb.webp");
+    expect(deletedUrls).toContain("/uploads/req-1-full.webp");
+
+    // 2. Submit request 2 with image, reject it -> image must be deleted
+    const m2 = makeMultipart({ name: "Req Two", kcalPer100g: "150" }, validPng);
+    const req2Res = await app.inject({
+      method: "POST",
+      url: "/api/v1/food-requests",
+      cookies: { access_token: userCookie },
+      headers: { "content-type": m2.contentType },
+      payload: m2.body,
+    });
+    expect(req2Res.statusCode).toBe(201);
+    const req2Id = req2Res.json().request.id;
+
+    const rejectRes = await app.inject({
+      method: "POST",
+      url: `/api/v1/admin/food-requests/${req2Id}/reject`,
+      cookies: { access_token: adminCookie },
+      payload: { rejectionReason: "Duplicate item" },
+    });
+    expect(rejectRes.statusCode).toBe(200);
+    expect(rejectRes.json().request.imageUrl).toBeNull();
+    expect(deletedUrls).toContain("/uploads/req-3-full.webp");
+
+    await app.close();
+  });
 });

@@ -585,6 +585,9 @@ export class FoodsService {
           where: { id: requestId },
           data: {
             foodItemId: food.id,
+            ...(uploaded
+              ? { imageUrl: uploaded.imageUrl, thumbUrl: uploaded.thumbUrl }
+              : {}),
           },
         });
 
@@ -629,10 +632,10 @@ export class FoodsService {
     adminId: string,
     rejectionReason: string
   ): Promise<FoodRequestDTO> {
-    const updated = await this.prisma.$transaction(async (tx) => {
+    const { updated, oldUrls } = await this.prisma.$transaction(async (tx) => {
       const existing = await tx.foodRequest.findUnique({
         where: { id: requestId },
-        select: { id: true },
+        select: { id: true, imageUrl: true, thumbUrl: true },
       });
       if (!existing) {
         throw new NotFoundError(FOOD_MESSAGES.REQUEST_NOT_FOUND);
@@ -645,6 +648,8 @@ export class FoodsService {
           reviewedById: adminId,
           reviewedAt: new Date(),
           rejectionReason: rejectionReason.trim(),
+          imageUrl: null,
+          thumbUrl: null,
         },
       });
 
@@ -655,8 +660,13 @@ export class FoodsService {
       const row = await tx.foodRequest.findUnique({
         where: { id: requestId },
       });
-      return toFoodRequestDTO(row!);
+      return {
+        updated: toFoodRequestDTO(row!),
+        oldUrls: [existing.imageUrl, existing.thumbUrl],
+      };
     });
+
+    await this.storage.deleteByUrls(...oldUrls);
 
     if (this.notifications) {
       void this.notifications
