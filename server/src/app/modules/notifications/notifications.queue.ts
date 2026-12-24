@@ -1,7 +1,8 @@
-import { Queue, UnrecoverableError, Worker, type ConnectionOptions } from "bullmq";
+import { Queue, UnrecoverableError, Worker } from "bullmq";
 import * as webPush from "web-push";
 import { env } from "../../config/env";
 import type { PrismaClient } from "../../generated/prisma/client";
+import { parseBullMqConnection } from "../../lib/redis";
 
 export interface PushJobPayload {
   subscriptionId: string;
@@ -69,14 +70,7 @@ export class BullMqPushDispatcher implements PushDispatcher {
       );
     }
 
-    const parsed = new URL(redisUrl);
-    const connection: ConnectionOptions = {
-      host: parsed.hostname,
-      port: Number(parsed.port || 6379),
-      ...(parsed.password ? { password: decodeURIComponent(parsed.password) } : {}),
-      maxRetriesPerRequest: null,
-      enableReadyCheck: false,
-    };
+    const connection = parseBullMqConnection(redisUrl);
 
     this.queue = new Queue<PushJobPayload>("kcalio-web-push", {
       connection,

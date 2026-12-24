@@ -4433,4 +4433,21 @@ describe("Fastify API integration", () => {
 
     await app.close();
   });
+
+  it("parses full REDIS_URL including username, password, db, and TLS for BullMQ", async () => {
+    const { parseBullMqConnection } = await import("../src/app/lib/redis");
+    const conn = parseBullMqConnection(
+      "rediss://alice:s%40cret@redis.example.com:6380/3"
+    );
+    expect(conn).toMatchObject({
+      host: "redis.example.com",
+      port: 6380,
+      username: "alice",
+      password: "s@cret",
+      db: 3,
+      tls: {},
+      maxRetriesPerRequest: null,
+      enableReadyCheck: false,
+    });
+  });
 });

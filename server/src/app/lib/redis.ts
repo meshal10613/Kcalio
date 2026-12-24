@@ -1,6 +1,26 @@
 import { Redis } from "ioredis";
+import type { ConnectionOptions } from "bullmq";
 import { env } from "../config/env";
 import type { CacheService } from "./cache";
+
+export function parseBullMqConnection(redisUrl = env.REDIS_URL): ConnectionOptions {
+  const parsed = new URL(redisUrl);
+  const rawDb = parsed.pathname.replace(/^\/+/, "");
+  const dbNum = rawDb ? Number(rawDb) : undefined;
+
+  return {
+    host: parsed.hostname,
+    port: Number(parsed.port || 6379),
+    ...(parsed.username ? { username: decodeURIComponent(parsed.username) } : {}),
+    ...(parsed.password ? { password: decodeURIComponent(parsed.password) } : {}),
+    ...(dbNum !== undefined && Number.isInteger(dbNum) && dbNum >= 0
+      ? { db: dbNum }
+      : {}),
+    ...(parsed.protocol === "rediss:" ? { tls: {} } : {}),
+    maxRetriesPerRequest: null,
+    enableReadyCheck: false,
+  };
+}
 
 export class RedisCacheService implements CacheService {
   public readonly client: Redis;

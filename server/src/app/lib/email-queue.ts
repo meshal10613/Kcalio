@@ -1,6 +1,7 @@
-import { Queue, Worker, type ConnectionOptions } from "bullmq";
+import { Queue, Worker } from "bullmq";
 import { env } from "../config/env";
 import { sendOtpEmail, sendPasswordResetEmail } from "./email";
+import { parseBullMqConnection } from "./redis";
 
 export type EmailJobPayload =
   | {
@@ -53,14 +54,7 @@ export class BullMqEmailDispatcher implements EmailDispatcher {
   private readonly worker: Worker<EmailJobPayload>;
 
   constructor(redisUrl = env.REDIS_URL) {
-    const parsed = new URL(redisUrl);
-    const connection: ConnectionOptions = {
-      host: parsed.hostname,
-      port: Number(parsed.port || 6379),
-      ...(parsed.password ? { password: decodeURIComponent(parsed.password) } : {}),
-      maxRetriesPerRequest: null,
-      enableReadyCheck: false,
-    };
+    const connection = parseBullMqConnection(redisUrl);
 
     this.queue = new Queue<EmailJobPayload>("kcalio-email", {
       connection,
