@@ -58,8 +58,6 @@ export interface UserDtoSource {
   targetWeight?: number | null;
   activityLevel?: string;
   dietaryPreference?: string;
-  preferredLanguage?: string;
-  themePreference?: string;
   timezone?: string;
   createdAt?: Date;
   updatedAt?: Date;

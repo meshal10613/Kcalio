@@ -8,6 +8,7 @@ export const foodRequestStatusSchema = z.nativeEnum(FoodRequestStatus);
 export const foodItemDtoSchema = z.object({
   id: z.string(),
   createdById: z.string().nullable(),
+  categoryId: z.string().nullable().optional(),
   name: z.string(),
   normalizedName: z.string(),
   category: z.string(),
@@ -72,6 +73,7 @@ export const createFoodItemBodySchema = z.object({
     .min(1, "Food name is required.")
     .max(FOOD_LIMITS.NAME_MAX, "Food name is too long."),
   category: z.string().trim().max(FOOD_LIMITS.CATEGORY_MAX).optional(),
+  categoryId: z.string().uuid().nullable().optional(),
   kcalPer100g: z.coerce
     .number()
     .min(0, "kcal/100g cannot be negative.")
@@ -90,6 +92,7 @@ export const updateFoodItemBodySchema = z.object({
     .max(FOOD_LIMITS.NAME_MAX, "Food name is too long.")
     .optional(),
   category: z.string().trim().max(FOOD_LIMITS.CATEGORY_MAX).optional(),
+  categoryId: z.string().uuid().nullable().optional(),
   kcalPer100g: z.coerce
     .number()
     .min(0, "kcal/100g cannot be negative.")
@@ -114,6 +117,7 @@ export const createFoodRequestBodySchema = z.object({
     .min(1, "Food name is required.")
     .max(FOOD_LIMITS.NAME_MAX, "Food name is too long."),
   category: z.string().trim().max(FOOD_LIMITS.CATEGORY_MAX).optional(),
+  categoryId: z.string().uuid().nullable().optional(),
   note: z.string().trim().max(FOOD_LIMITS.NOTE_MAX).optional(),
   suggestedKcalPer100g: z.coerce
     .number()

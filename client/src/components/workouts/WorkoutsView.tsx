@@ -128,7 +128,7 @@ function WorkoutsViewContent() {
   const urlDate = searchParams.get("date");
   const validUrlDate =
     urlDate && /^\d{4}-\d{2}-\d{2}$/.test(urlDate) ? urlDate : null;
-  const urlEnv = searchParams.get("env");
+  const urlEnv = searchParams.get("_tab") ?? searchParams.get("env");
   const validUrlEnv: WorkoutEnvironment =
     urlEnv === WorkoutEnvironment.GYM
       ? WorkoutEnvironment.GYM
@@ -158,7 +158,8 @@ function WorkoutsViewContent() {
   function updateEnvironmentTab(nextEnv: WorkoutEnvironment) {
     setEnvironmentTab(nextEnv);
     const params = new URLSearchParams(searchParams.toString());
-    params.set("env", nextEnv);
+    params.set("_tab", nextEnv);
+    params.delete("env");
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   }
   const [customSplitFilter, setCustomSplitFilter] = useState("");

@@ -3,6 +3,11 @@ import type { CacheService } from "../lib/cache";
 import type { Role } from "../lib/nutrition";
 import { createAuthRoutes } from "../modules/auth/auth.route";
 import type { AuthService } from "../modules/auth/auth.service";
+import {
+  createAdminCategoriesRoutes,
+  createCategoriesRoutes,
+} from "../modules/categories/categories.route";
+import type { CategoriesService } from "../modules/categories/categories.service";
 import { createDashboardRoutes } from "../modules/dashboard/dashboard.route";
 import type { DashboardService } from "../modules/dashboard/dashboard.service";
 import {
@@ -44,6 +49,7 @@ export interface RegisterRoutesDeps {
   ) => (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
   authService: AuthService;
   usersService: UsersService;
+  categoriesService: CategoriesService;
   foodsService: FoodsService;
   notificationsService: NotificationsService;
   mealsService: MealsService;
@@ -64,6 +70,7 @@ export async function registerRoutes(
     requireRole,
     authService,
     usersService,
+    categoriesService,
     foodsService,
     notificationsService,
     mealsService,
@@ -104,6 +111,14 @@ export async function registerRoutes(
       await api.register(createUsersRoutes(usersService, authenticate, requireRole), {
         prefix: "/users",
       });
+      await api.register(
+        createCategoriesRoutes(categoriesService, authenticate),
+        { prefix: "/categories" }
+      );
+      await api.register(
+        createAdminCategoriesRoutes(categoriesService, authenticate, requireRole),
+        { prefix: "/admin/categories" }
+      );
       await api.register(createFoodsRoutes(foodsService, authenticate), {
         prefix: "/foods",
       });

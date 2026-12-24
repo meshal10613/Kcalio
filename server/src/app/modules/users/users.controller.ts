@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { REFRESH_TOKEN_COOKIE } from "../../lib/tokens";
 import { applyDualAuthCookies } from "../../plugins/security";
 import type {
   AdminUpdateStatusBody,
@@ -15,6 +16,26 @@ export class UsersController {
   getSessionUser = async (request: FastifyRequest, reply: FastifyReply) => {
     const user = await this.usersService.getSessionUser(request.authUser!.sub);
     return reply.code(200).send({ user });
+  };
+
+  listMySessions = async (request: FastifyRequest, reply: FastifyReply) => {
+    const refreshToken = request.cookies?.[REFRESH_TOKEN_COOKIE];
+    const result = await this.usersService.listUserSessions(
+      request.authUser!.sub,
+      refreshToken
+    );
+    return reply.code(200).send(result);
+  };
+
+  revokeMySession = async (
+    request: FastifyRequest<{ Params: { id: string } }>,
+    reply: FastifyReply
+  ) => {
+    const result = await this.usersService.revokeUserSession(
+      request.authUser!.sub,
+      request.params.id
+    );
+    return reply.code(200).send(result);
   };
 
   getProfile = async (request: FastifyRequest, reply: FastifyReply) => {
@@ -98,6 +119,14 @@ export class UsersController {
     reply: FastifyReply
   ) => {
     const result = await this.usersService.getAdminMonitorStats();
+    return reply.code(200).send(result);
+  };
+
+  getAdminBadgesStats = async (
+    _request: FastifyRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.usersService.getAdminBadgesStats();
     return reply.code(200).send(result);
   };
 }

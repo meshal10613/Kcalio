@@ -17,8 +17,6 @@ export const USER_PUBLIC_SELECT = {
   targetWeight: true,
   activityLevel: true,
   dietaryPreference: true,
-  preferredLanguage: true,
-  themePreference: true,
   timezone: true,
   createdAt: true,
   updatedAt: true,

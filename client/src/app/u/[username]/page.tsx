@@ -38,11 +38,28 @@ export async function generateMetadata({
   if (!profile) {
     return {
       title: "Profile Not Found",
+      robots: { index: false, follow: false },
     };
   }
+  const title = `${profile.name} (@${profile.username})`;
+  const description = `${profile.name}'s public fitness profile on Kcalio — ${profile.stats.totalWorkoutsCompleted} workouts completed and ${profile.stats.totalMealsLogged} meals logged.`;
   return {
-    title: `${profile.name} (@${profile.username})`,
-    description: `${profile.name}'s public fitness profile on Kcalio — ${profile.stats.totalWorkoutsCompleted} workouts completed and ${profile.stats.totalMealsLogged} meals logged.`,
+    title,
+    description,
+    alternates: {
+      canonical: `/u/${encodeURIComponent(profile.username)}`,
+    },
+    openGraph: {
+      type: "profile",
+      title,
+      description,
+      url: `/u/${encodeURIComponent(profile.username)}`,
+    },
+    twitter: {
+      card: "summary",
+      title,
+      description,
+    },
   };
 }
 

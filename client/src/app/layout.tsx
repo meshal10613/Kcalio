@@ -23,11 +23,40 @@ const SITE_DESCRIPTION =
 export const metadata: Metadata = {
   metadataBase: new URL(APP_URL),
   manifest: "/manifest.webmanifest",
+  applicationName: APP_NAME,
   title: {
     default: `${APP_NAME} — Your Calories, Under Control`,
     template: `%s | ${APP_NAME}`,
   },
   description: SITE_DESCRIPTION,
+  keywords: [
+    "calorie tracker",
+    "Bangladeshi food calories",
+    "nutrition dashboard",
+    "macro tracker",
+    "diet planner",
+    "workout calorie burn",
+    "BMI calculator",
+    "BMR calculator",
+    "Kcalio",
+  ],
+  authors: [{ name: APP_NAME }],
+  creator: APP_NAME,
+  publisher: APP_NAME,
+  category: "Health & Fitness",
+  alternates: {
+    canonical: "/",
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
   icons: {
     icon: [
       { url: "/logo/favicon-32.png", sizes: "32x32", type: "image/png" },
@@ -38,6 +67,8 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
+    locale: "en_US",
+    url: APP_URL,
     siteName: APP_NAME,
     title: `${APP_NAME} — Your Calories, Under Control`,
     description: SITE_DESCRIPTION,
@@ -69,6 +100,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <meta name="color-scheme" content="light dark" />
       </head>
       <body className="min-h-full flex flex-col bg-background font-sans text-foreground selection:bg-primary/20">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "WebApplication",
+              name: APP_NAME,
+              url: APP_URL,
+              description: SITE_DESCRIPTION,
+              applicationCategory: "HealthApplication",
+              operatingSystem: "Web",
+            }),
+          }}
+        />
         <Suspense fallback={<AppShellSkeleton />}>
           <Providers>{children}</Providers>
         </Suspense>

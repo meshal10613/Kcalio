@@ -233,12 +233,7 @@ export async function seedAdminUser(
       status: UserStatus.ACTIVE,
       isProfilePublic: false,
       phoneNumber: "+8801700000000",
-      dateOfBirth: new Date(Date.UTC(1998, 4, 15, 12, 0, 0)),
-      height: 172,
-      weight: 68,
-      gender: Gender.MAN,
       avatar: null,
-      dailyCalorieGoal: 2200,
       account: {
         create: {
           password: adminHashedPassword,
@@ -261,24 +256,68 @@ export async function seedAdminUser(
   return admin;
 }
 
+const DEFAULT_FOOD_CATEGORIES = [
+  { name: "Grains & Rice", slug: "grains-rice", description: "Rice, roti, oats, and traditional staples", sortOrder: 1 },
+  { name: "Fish & Protein", slug: "fish-protein", description: "Freshwater fish, poultry, eggs, and lean meats", sortOrder: 2 },
+  { name: "Dal & Legumes", slug: "dal-legumes", description: "Lentils, chickpeas, and plant protein bowls", sortOrder: 3 },
+  { name: "Vegetables & Torkari", slug: "vegetables-torkari", description: "Leafy greens, bhorta, bhaji, and vegetable curries", sortOrder: 4 },
+  { name: "Beverages & Drinks", slug: "beverages-drinks", description: "Tea, milk, lassi, and hydrating drinks", sortOrder: 5 },
+  { name: "Fruits & Snacks", slug: "fruits-snacks", description: "Seasonal fruits and light everyday snacks", sortOrder: 6 },
+  { name: "Home-Cooked Meals", slug: "home-cooked-meals", description: "Balanced homemade dishes and mixed platters", sortOrder: 7 },
+];
+
 export async function seedFoodPresets(
   prisma: PrismaClient,
   adminId: string
 ): Promise<void> {
+  const categoryIdByNormalized = new Map<string, string>();
+  if (typeof prisma.foodCategory?.findUnique === "function") {
+    for (const cat of DEFAULT_FOOD_CATEGORIES) {
+      const normalizedName = cat.name.trim().toLowerCase();
+      const existingCat = await prisma.foodCategory.findUnique({
+        where: { normalizedName },
+        select: { id: true },
+      });
+      if (existingCat) {
+        categoryIdByNormalized.set(normalizedName, existingCat.id);
+      } else {
+        const createdCat = await prisma.foodCategory.create({
+          data: {
+            name: cat.name,
+            normalizedName,
+            slug: cat.slug,
+            description: cat.description,
+            sortOrder: cat.sortOrder,
+            isActive: true,
+          },
+          select: { id: true },
+        });
+        categoryIdByNormalized.set(normalizedName, createdCat.id);
+      }
+    }
+  }
+
   for (const item of BANGLADESHI_FOOD_PRESETS) {
     const normalizedName = item.name.trim().toLowerCase();
+    const categoryId = categoryIdByNormalized.get(item.category.trim().toLowerCase()) ?? null;
     const existing = await prisma.foodItem.findUnique({
       where: { normalizedName },
-      select: { id: true },
+      select: { id: true, categoryId: true },
     });
     if (!existing) {
       await prisma.foodItem.create({
         data: {
           createdById: adminId,
           normalizedName,
+          categoryId,
           isActive: true,
           ...item,
         },
+      });
+    } else if (!existing.categoryId && categoryId) {
+      await prisma.foodItem.update({
+        where: { id: existing.id },
+        data: { categoryId },
       });
     }
   }

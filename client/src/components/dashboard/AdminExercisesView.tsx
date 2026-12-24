@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Dumbbell, Loader2, RefreshCw } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Dumbbell, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,8 @@ import { Input } from "@/components/ui/input";
 import { QueryErrorState } from "@/components/ui/query-error-state";
 import { SkeletonCardGrid, SkeletonRegion } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { WORKOUT_SPLIT_META } from "@/lib/utils";
+import { WorkoutVideoPlayer } from "@/components/workouts/WorkoutVideoPlayer";
+import { WORKOUT_SPLIT_META, cn } from "@/lib/utils";
 import {
   useGetCatalogExercisesQuery,
   useSyncGithubExercisesMutation,
@@ -24,9 +26,21 @@ import {
 import { WorkoutEnvironment } from "@/types/enum";
 
 export function AdminExercisesView() {
-  const [envFilter, setEnvFilter] = useState<WorkoutEnvironment>(
-    WorkoutEnvironment.HOME
-  );
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const urlTab = searchParams.get("_tab");
+  const envFilter =
+    urlTab === WorkoutEnvironment.GYM
+      ? WorkoutEnvironment.GYM
+      : WorkoutEnvironment.HOME;
+
+  function handleTabChange(nextEnv: WorkoutEnvironment) {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("_tab", nextEnv);
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  }
+
   const [search, setSearch] = useState("");
 
   const { data, isLoading, isError, refetch } = useGetCatalogExercisesQuery({
@@ -65,17 +79,15 @@ export function AdminExercisesView() {
 
         <Button
           type="button"
-          size="sm"
           disabled={isSyncing}
           onClick={() => void handleSync()}
           className="gap-1.5 rounded-md"
         >
-          {isSyncing ? (
-            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <RefreshCw className="size-4" aria-hidden="true" />
-          )}
-          {isSyncing ? "Syncing..." : "Sync from GitHub"}
+          <RefreshCw
+            className={cn("size-4", isSyncing && "animate-spin")}
+            aria-hidden="true"
+          />
+          Sync from GitHub
         </Button>
       </div>
 
@@ -92,7 +104,7 @@ export function AdminExercisesView() {
           <div className="flex flex-wrap items-center gap-2">
             <Tabs
               value={envFilter}
-              onValueChange={(v) => setEnvFilter(v as WorkoutEnvironment)}
+              onValueChange={(v) => handleTabChange(v as WorkoutEnvironment)}
             >
               <TabsList>
                 <TabsTrigger value={WorkoutEnvironment.HOME}>Home</TabsTrigger>
@@ -103,7 +115,7 @@ export function AdminExercisesView() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search exercises..."
-              className="h-8 w-52 text-xs"
+              className="w-52 text-xs"
             />
           </div>
         </CardHeader>
@@ -129,25 +141,34 @@ export function AdminExercisesView() {
                 return (
                   <div
                     key={ex.id}
-                    className="rounded-2xl border border-border/70 bg-muted/20 p-3.5"
+                    className="flex flex-col gap-3 rounded-md border border-border/70 bg-muted/20 p-3.5"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <Badge
-                        variant="outline"
-                        className={splitMeta.badgeClass}
-                      >
-                        {splitMeta.shortLabel}
-                      </Badge>
-                      <Badge variant="secondary" className="text-[10px]">
-                        {ex.equipment}
-                      </Badge>
+                    <WorkoutVideoPlayer
+                      videoPath={ex.videoPath}
+                      posterPath={ex.posterPath}
+                      animationKey={ex.animationKey}
+                      name={ex.name}
+                      cues={ex.cues}
+                    />
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <Badge
+                          variant="outline"
+                          className={splitMeta.badgeClass}
+                        >
+                          {splitMeta.shortLabel}
+                        </Badge>
+                        <Badge variant="secondary" className="text-[10px]">
+                          {ex.equipment}
+                        </Badge>
+                      </div>
+                      <p className="mt-2 truncate text-sm font-semibold text-foreground">
+                        {ex.name}
+                      </p>
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {ex.muscles} · {ex.level}
+                      </p>
                     </div>
-                    <p className="mt-2 truncate text-sm font-semibold text-foreground">
-                      {ex.name}
-                    </p>
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {ex.muscles} · {ex.level}
-                    </p>
                   </div>
                 );
               })}

@@ -7,11 +7,9 @@ import {
   dietaryPreferenceSchema,
   fitnessGoalSchema,
   genderSchema,
-  languageSchema,
   milestoneBadgeSchema,
   roleSchema,
   strongPasswordSchema,
-  themePreferenceSchema,
   userProfileDtoSchema,
   userStatusSchema,
 } from "../auth/auth.validation";
@@ -42,7 +40,8 @@ export const updateProfileBodySchema = z.object({
     .max(
       USERS_LIMITS.CALORIE_GOAL_MAX,
       "Daily calorie goal cannot exceed 8,000 kcal."
-    ),
+    )
+    .optional(),
   phoneNumber: z
     .string()
     .trim()
@@ -93,8 +92,6 @@ export const updateProfileBodySchema = z.object({
     .optional(),
   activityLevel: activityLevelSchema.optional(),
   dietaryPreference: dietaryPreferenceSchema.optional(),
-  preferredLanguage: languageSchema.optional(),
-  themePreference: themePreferenceSchema.optional(),
   autoCalculateCalories: z.boolean().optional(),
   timezone: z
     .string()
@@ -234,4 +231,35 @@ export const adminMonitorStatsResponseSchema = z.object({
       count: z.number().int(),
     })
   ),
+});
+
+export const sessionIdParamsSchema = z.object({
+  id: z.string().uuid("Invalid session ID format."),
+});
+
+export const userSessionItemSchema = z.object({
+  id: z.string(),
+  userAgent: z.string().nullable(),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+  isCurrent: z.boolean(),
+});
+
+export const userSessionsListResponseSchema = z.object({
+  sessions: z.array(userSessionItemSchema),
+  maxSessions: z.number().int(),
+});
+
+export const adminBadgeStatItemSchema = z.object({
+  key: z.string(),
+  title: z.string(),
+  description: z.string(),
+  category: z.enum(["workout", "calorie", "perfect", "metrics"]),
+  tier: z.enum(["bronze", "silver", "gold"]),
+  userCount: z.number().int(),
+});
+
+export const adminBadgesResponseSchema = z.object({
+  badges: z.array(adminBadgeStatItemSchema),
+  totalUsers: z.number().int(),
 });

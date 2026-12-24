@@ -36,13 +36,16 @@ import {
   UserStatus,
   type Gender,
 } from "../../lib/nutrition";
-import { parseExpiryToSeconds } from "../../lib/tokens";
+import { hashToken, parseExpiryToSeconds } from "../../lib/tokens";
 import type { PrismaClient } from "../../../generated/prisma/client";
 import { AUTH_CONSTANTS } from "../auth/auth.constant";
 import type { UserProfileDTO } from "../auth/auth.interface";
 import { AuthService, toUserProfileDTO } from "../auth/auth.service";
 import type { SettingsService } from "../settings/settings.service";
-import { computeStreaksAndBadges } from "../streaks/streaks.service";
+import {
+  computeStreaksAndBadges,
+  MILESTONE_BADGE_CATALOG,
+} from "../streaks/streaks.service";
 import { USER_PUBLIC_SELECT, USERS_MESSAGES } from "./users.constant";
 import type {
   AdminUserSummaryDTO,
@@ -249,60 +252,76 @@ export class UsersService {
             name: input.name,
             username: nextUsername,
             isProfilePublic: nextIsProfilePublic,
-            dailyCalorieGoal: input.autoCalculateCalories
-              ? calculatePersonalizedRecommendations({
-                  weightKg:
-                    input.weight !== undefined ? input.weight : existing.weight,
-                  heightCm:
-                    input.height !== undefined ? input.height : existing.height,
-                  age: calculateAge(
-                    input.dateOfBirth !== undefined
-                      ? input.dateOfBirth
-                        ? parseCalendarDate(input.dateOfBirth)
-                        : null
-                      : existing.dateOfBirth
-                  ),
-                  gender:
-                    input.gender !== undefined
-                      ? input.gender
-                      : ((existing.gender as Gender | null) ?? null),
-                  fitnessGoal:
-                    input.fitnessGoal ??
-                    (existing.fitnessGoal as FitnessGoal | undefined) ??
-                    FitnessGoal.MAINTAIN_WEIGHT,
-                  activityLevel:
-                    input.activityLevel ??
-                    (existing.activityLevel as ActivityLevel | undefined) ??
-                    ActivityLevel.MODERATE,
-                  dietaryPreference:
-                    input.dietaryPreference ??
-                    (existing.dietaryPreference as DietaryPreference | undefined) ??
-                    DietaryPreference.BALANCED,
-                  targetWeightKg:
-                    input.targetWeight !== undefined
-                      ? input.targetWeight
-                      : existing.targetWeight,
-                }).recommendedCalories
-              : input.dailyCalorieGoal,
-            fitnessGoal: input.fitnessGoal,
-            targetWeight:
-              input.targetWeight !== undefined ? input.targetWeight : undefined,
-            activityLevel: input.activityLevel,
-            dietaryPreference: input.dietaryPreference,
-            preferredLanguage: input.preferredLanguage,
-            themePreference: input.themePreference,
+            dailyCalorieGoal: isAdmin
+              ? undefined
+              : input.autoCalculateCalories
+                ? calculatePersonalizedRecommendations({
+                    weightKg:
+                      input.weight !== undefined ? input.weight : existing.weight,
+                    heightCm:
+                      input.height !== undefined ? input.height : existing.height,
+                    age: calculateAge(
+                      input.dateOfBirth !== undefined
+                        ? input.dateOfBirth
+                          ? parseCalendarDate(input.dateOfBirth)
+                          : null
+                        : existing.dateOfBirth
+                    ),
+                    gender:
+                      input.gender !== undefined
+                        ? input.gender
+                        : ((existing.gender as Gender | null) ?? null),
+                    fitnessGoal:
+                      input.fitnessGoal ??
+                      (existing.fitnessGoal as FitnessGoal | undefined) ??
+                      FitnessGoal.MAINTAIN_WEIGHT,
+                    activityLevel:
+                      input.activityLevel ??
+                      (existing.activityLevel as ActivityLevel | undefined) ??
+                      ActivityLevel.MODERATE,
+                    dietaryPreference:
+                      input.dietaryPreference ??
+                      (existing.dietaryPreference as DietaryPreference | undefined) ??
+                      DietaryPreference.BALANCED,
+                    targetWeightKg:
+                      input.targetWeight !== undefined
+                        ? input.targetWeight
+                        : existing.targetWeight,
+                  }).recommendedCalories
+                : input.dailyCalorieGoal,
+            fitnessGoal: isAdmin ? undefined : input.fitnessGoal,
+            targetWeight: isAdmin
+              ? undefined
+              : input.targetWeight !== undefined
+                ? input.targetWeight
+                : undefined,
+            activityLevel: isAdmin ? undefined : input.activityLevel,
+            dietaryPreference: isAdmin ? undefined : input.dietaryPreference,
             timezone: input.timezone,
             phoneNumber:
               input.phoneNumber !== undefined ? input.phoneNumber || null : undefined,
-            dateOfBirth:
-              input.dateOfBirth !== undefined
+            dateOfBirth: isAdmin
+              ? undefined
+              : input.dateOfBirth !== undefined
                 ? input.dateOfBirth
                   ? parseCalendarDate(input.dateOfBirth)
                   : null
                 : undefined,
-            height: input.height !== undefined ? input.height : undefined,
-            weight: input.weight !== undefined ? input.weight : undefined,
-            gender: input.gender !== undefined ? input.gender : undefined,
+            height: isAdmin
+              ? undefined
+              : input.height !== undefined
+                ? input.height
+                : undefined,
+            weight: isAdmin
+              ? undefined
+              : input.weight !== undefined
+                ? input.weight
+                : undefined,
+            gender: isAdmin
+              ? undefined
+              : input.gender !== undefined
+                ? input.gender
+                : undefined,
             avatar: nextAvatar,
           },
           select: USER_PUBLIC_SELECT,
@@ -760,6 +779,57 @@ export class UsersService {
     return result;
   }
 
+  async listUserSessions(userId: string, currentRefreshToken?: string) {
+    const now = new Date();
+    const currentHash = currentRefreshToken
+      ? hashToken(currentRefreshToken)
+      : null;
+
+    const rows = await this.prisma.session.findMany({
+      where: {
+        userId,
+        revokedAt: null,
+        expiresAt: { gt: now },
+      },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        tokenHash: true,
+        userAgent: true,
+        createdAt: true,
+        expiresAt: true,
+      },
+    });
+
+    return {
+      sessions: rows.map((row) => ({
+        id: row.id,
+        userAgent: row.userAgent ?? null,
+        createdAt: row.createdAt.toISOString(),
+        expiresAt: row.expiresAt.toISOString(),
+        isCurrent: Boolean(currentHash && row.tokenHash === currentHash),
+      })),
+      maxSessions: AUTH_CONSTANTS.MAX_ACTIVE_SESSIONS,
+    };
+  }
+
+  async revokeUserSession(userId: string, sessionId: string) {
+    const existing = await this.prisma.session.findFirst({
+      where: { id: sessionId, userId, revokedAt: null },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new NotFoundError("Session not found or already revoked.");
+    }
+
+    await this.prisma.session.update({
+      where: { id: existing.id },
+      data: { revokedAt: new Date() },
+    });
+
+    return { message: "Session signed out." };
+  }
+
   async getAdminMonitorStats() {
     const todayKey = getTodayDateKey(DEFAULT_TIMEZONE);
     const todayDate = parseCalendarDate(todayKey);
@@ -874,6 +944,34 @@ export class UsersService {
         category: c.category,
         count: c._count._all,
       })),
+    };
+  }
+
+  async getAdminBadgesStats() {
+    const [badgeCounts, totalUsers] = await Promise.all([
+      this.prisma.userBadge.groupBy({
+        by: ["badgeKey"],
+        _count: { _all: true },
+      }),
+      this.prisma.user.count({
+        where: { role: Role.USER },
+      }),
+    ]);
+
+    const countMap = new Map(
+      badgeCounts.map((row) => [row.badgeKey, row._count._all])
+    );
+
+    return {
+      badges: MILESTONE_BADGE_CATALOG.map((badge) => ({
+        key: badge.key,
+        title: badge.title,
+        description: badge.description,
+        category: badge.category,
+        tier: badge.tier,
+        userCount: countMap.get(badge.key) ?? 0,
+      })),
+      totalUsers,
     };
   }
 }

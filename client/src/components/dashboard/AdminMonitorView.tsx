@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import {
   Activity,
   Dumbbell,
+  RefreshCw,
   ShieldCheck,
   Users,
   UtensilsCrossed,
@@ -34,6 +35,7 @@ import {
 } from "@/components/ui/card";
 import { AdminMonitorSkeleton } from "@/components/skeletons/PageSkeletons";
 import { QueryErrorState } from "@/components/ui/query-error-state";
+import { cn } from "@/lib/utils";
 import { useTranslation } from "@/i18n/I18nProvider";
 import { useGetAdminMonitorStatsQuery } from "@/store/api/authApi";
 
@@ -47,7 +49,8 @@ const STATUS_COLORS: Record<string, string> = {
 
 export function AdminMonitorView() {
   const { t } = useTranslation();
-  const { data, isLoading, isError, refetch } = useGetAdminMonitorStatsQuery();
+  const { data, isLoading, isFetching, isError, refetch } =
+    useGetAdminMonitorStatsQuery();
 
   if (isError) {
     return (
@@ -107,7 +110,17 @@ export function AdminMonitorView() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => refetch()}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isFetching}
+            onClick={() => refetch()}
+            className="gap-1.5"
+          >
+            <RefreshCw
+              className={cn("size-4", isFetching && "animate-spin")}
+              aria-hidden="true"
+            />
             {t("admin.monitor.refresh")}
           </Button>
           <Button asChild size="sm" className="gap-1.5">

@@ -23,26 +23,17 @@ const I18nContext = createContext<I18nContextValue>({
   t: (key, fallback) => fallback ?? TRANSLATIONS[AppLanguage.EN][key] ?? key,
 });
 
-const STORAGE_KEY = "kcalio-lang";
-
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState<AppLanguage>(() => {
-    if (typeof window === "undefined") return AppLanguage.EN;
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    return stored === AppLanguage.BN ? AppLanguage.BN : AppLanguage.EN;
-  });
+  const [language, setLanguageState] = useState<AppLanguage>(AppLanguage.EN);
 
   useEffect(() => {
     if (typeof document !== "undefined") {
-      document.documentElement.lang = language;
+      document.documentElement.lang = AppLanguage.EN;
     }
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(STORAGE_KEY, language);
-    }
-  }, [language]);
+  }, []);
 
-  const setLanguage = useCallback((next: AppLanguage) => {
-    setLanguageState(next);
+  const setLanguage = useCallback(() => {
+    setLanguageState(AppLanguage.EN);
   }, []);
 
   const t = useCallback(

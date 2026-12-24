@@ -4,6 +4,7 @@ import { VerifyOtpView } from "@/components/auth/VerifyOtpView";
 
 export const metadata: Metadata = {
   title: "Verify Account OTP",
+  robots: { index: false, follow: false },
 };
 
 export default function VerifyOtpPage() {

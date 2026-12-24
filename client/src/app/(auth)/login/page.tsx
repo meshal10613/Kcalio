@@ -4,6 +4,11 @@ import { LoginView } from "@/components/auth/LoginView";
 
 export const metadata: Metadata = {
   title: "Sign In",
+  description:
+    "Sign in to Kcalio to track your daily calories, macronutrients, body metrics, and workout burn.",
+  alternates: {
+    canonical: "/login",
+  },
 };
 
 export default function LoginPage() {

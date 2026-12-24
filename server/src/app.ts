@@ -46,6 +46,7 @@ import { NotificationsService } from "./app/modules/notifications/notifications.
 import { MetricsService } from "./app/modules/metrics/metrics.service";
 import { SettingsService } from "./app/modules/settings/settings.service";
 import { UsersService } from "./app/modules/users/users.service";
+import { CategoriesService } from "./app/modules/categories/categories.service";
 import { WorkoutsService } from "./app/modules/workouts/workouts.service";
 import { registerRoutes } from "./app/routes/routes";
 
@@ -272,6 +273,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
     settingsService
   );
   const mealsService = new MealsService(prisma, cache);
+  const categoriesService = new CategoriesService(prisma);
   const dashboardService = new DashboardService(prisma, cache);
   const metricsService = new MetricsService(prisma, cache);
   const workoutsService = new WorkoutsService(prisma, cache);
@@ -307,6 +309,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<{
     requireRole,
     authService,
     usersService,
+    categoriesService,
     foodsService,
     notificationsService,
     mealsService,

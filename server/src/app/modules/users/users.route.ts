@@ -8,6 +8,7 @@ import {
 import { UsersController } from "./users.controller";
 import type { UsersService } from "./users.service";
 import {
+  adminBadgesResponseSchema,
   adminMonitorStatsResponseSchema,
   adminUpdateStatusBodySchema,
   adminUpdateStatusResponseSchema,
@@ -18,8 +19,10 @@ import {
   changePasswordVoluntaryBodySchema,
   publicProfileParamsSchema,
   publicProfileResponseSchema,
+  sessionIdParamsSchema,
   updateProfileBodySchema,
   userProfileResponseSchema,
+  userSessionsListResponseSchema,
 } from "./users.validation";
 
 export function createUsersRoutes(
@@ -65,6 +68,24 @@ export function createUsersRoutes(
         },
       },
       controller.getAdminMonitorStats
+    );
+
+    app.get(
+      "/admin/badges",
+      {
+        preHandler: [authenticate, requireAdmin],
+        schema: {
+          tags: ["Users"],
+          summary: "Admin: list all milestone badges with earned user counts",
+          security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+          response: {
+            200: adminBadgesResponseSchema,
+            401: errorResponseSchema,
+            403: errorResponseSchema,
+          },
+        },
+      },
+      controller.getAdminBadgesStats
     );
 
     app.get(
@@ -124,6 +145,42 @@ export function createUsersRoutes(
         },
       },
       controller.getSessionUser
+    );
+
+    app.get(
+      "/sessions",
+      {
+        preHandler: authenticate,
+        schema: {
+          tags: ["Users"],
+          summary: "List active sessions for the authenticated user",
+          security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+          response: {
+            200: userSessionsListResponseSchema,
+            401: errorResponseSchema,
+          },
+        },
+      },
+      controller.listMySessions
+    );
+
+    app.delete(
+      "/sessions/:id",
+      {
+        preHandler: authenticate,
+        schema: {
+          tags: ["Users"],
+          summary: "Revoke one of the authenticated user's active sessions",
+          security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+          params: sessionIdParamsSchema,
+          response: {
+            200: messageResponseSchema,
+            401: errorResponseSchema,
+            404: errorResponseSchema,
+          },
+        },
+      },
+      controller.revokeMySession
     );
 
     app.get(

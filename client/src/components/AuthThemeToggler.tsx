@@ -4,8 +4,6 @@ import { useSyncExternalStore } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useTranslation } from "@/i18n/I18nProvider";
-import { useAppSelector } from "@/store";
-import { useUpdateProfileMutation } from "@/store/api/authApi";
 import { ThemePreference } from "@/types/enum";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,8 +18,6 @@ const emptySubscribe = () => () => {};
 export function AuthThemeToggler() {
   const { theme, resolvedTheme, setTheme } = useTheme();
   const { t } = useTranslation();
-  const user = useAppSelector((state) => state.user.user);
-  const [updateProfile] = useUpdateProfileMutation();
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
@@ -30,13 +26,6 @@ export function AuthThemeToggler() {
 
   function selectTheme(next: ThemePreference) {
     setTheme(next);
-    if (user) {
-      void updateProfile({
-        name: user.name,
-        dailyCalorieGoal: user.dailyCalorieGoal,
-        themePreference: next,
-      }).catch(() => undefined);
-    }
   }
 
   const isDark = mounted && resolvedTheme === ThemePreference.DARK;
@@ -49,7 +38,7 @@ export function AuthThemeToggler() {
           variant="outline"
           size="icon"
           aria-label="Toggle color theme"
-          className="size-9 rounded-lg border-border/70 bg-background/80 backdrop-blur-xs"
+          className="size-10 rounded-md border-border/70 bg-background/80 backdrop-blur-xs"
         >
           {mounted ? (
             isDark ? (

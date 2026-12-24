@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   AtSign,
   BookmarkPlus,
@@ -10,8 +11,11 @@ import {
   Copy,
   ExternalLink,
   KeyRound,
+  Laptop,
   Loader2,
+  LogOut,
   Phone,
+  RefreshCw,
   Ruler,
   Save,
   Scale,
@@ -55,6 +59,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   getDefaultAvatarIdForGender,
   isAvatarValidForGender,
@@ -72,6 +77,8 @@ import {
 import { useAppSelector } from "@/store";
 import {
   useChangePasswordVoluntaryMutation,
+  useGetMySessionsQuery,
+  useRevokeMySessionMutation,
   useUpdateProfileMutation,
 } from "@/store/api/authApi";
 import { useGetFoodsQuery } from "@/store/api/mealsApi";
@@ -80,7 +87,6 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { useTranslation } from "@/i18n/I18nProvider";
 import {
   ActivityLevel,
-  AppLanguage,
   DietaryPreference,
   FitnessGoal,
   Gender,
@@ -110,8 +116,8 @@ const TIMEZONE_OPTIONS = [
 
 function ProfileEditorForm({ user }: { user: UserProfile }) {
   const isAdmin = user.role === Role.ADMIN;
-  const { setTheme } = useTheme();
-  const { t, setLanguage } = useTranslation();
+  const { theme, setTheme } = useTheme();
+  const { t } = useTranslation();
   const [name, setName] = useState(user.name);
   const [username, setUsername] = useState(
     isAdmin ? (user.username ?? "Kcalio") : (user.username ?? "")
@@ -120,8 +126,8 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
     isAdmin ? false : Boolean(user.isProfilePublic ?? true)
   );
   const [timezone, setTimezone] = useState(user.timezone || "Asia/Dhaka");
-  const [dailyCalorieGoal, setDailyCalorieGoal] = useState(
-    user.dailyCalorieGoal,
+  const [dailyCalorieGoal, setDailyCalorieGoal] = useState<number>(
+    user.dailyCalorieGoal ?? 2000
   );
   const [fitnessGoal, setFitnessGoal] = useState<FitnessGoal>(
     user.fitnessGoal ?? FitnessGoal.MAINTAIN_WEIGHT
@@ -137,15 +143,10 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
       ? String(user.targetWeight)
       : ""
   );
-  const [preferredLanguage, setPreferredLanguage] = useState<AppLanguage>(
-    user.preferredLanguage === AppLanguage.BN ? AppLanguage.BN : AppLanguage.EN
-  );
-  const [themePreference, setThemePreference] = useState<ThemePreference>(
-    user.themePreference === ThemePreference.DARK ||
-      user.themePreference === ThemePreference.SYSTEM
-      ? user.themePreference
-      : ThemePreference.LIGHT
-  );
+  const themePreference =
+    theme === ThemePreference.DARK || theme === ThemePreference.SYSTEM
+      ? theme
+      : ThemePreference.LIGHT;
   const [autoCalculateCalories, setAutoCalculateCalories] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState(user.phoneNumber ?? "");
   const [dateOfBirth, setDateOfBirth] = useState(user.dateOfBirth ?? "");
@@ -206,16 +207,16 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
           : username.trim(),
       isProfilePublic: isAdmin ? false : isProfilePublic,
       timezone,
-      dailyCalorieGoal,
       phoneNumber,
-      dateOfBirth,
-      gender: normalizedGender,
-      avatar: isAdmin ? null : normalizedAvatar,
-      height: heightInput.trim() === "" ? null : heightInput.trim(),
-      weight: weightInput.trim() === "" ? null : weightInput.trim(),
       ...(isAdmin
         ? {}
         : {
+            dailyCalorieGoal,
+            dateOfBirth,
+            gender: normalizedGender,
+            avatar: normalizedAvatar,
+            height: heightInput.trim() === "" ? null : heightInput.trim(),
+            weight: weightInput.trim() === "" ? null : weightInput.trim(),
             fitnessGoal,
             activityLevel,
             dietaryPreference,
@@ -223,8 +224,6 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
               targetWeightInput.trim() === "" ? null : targetWeightInput.trim(),
             autoCalculateCalories,
           }),
-      preferredLanguage,
-      themePreference,
     });
 
     if (!parsed.success) {
@@ -235,10 +234,10 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
 
     try {
       const res = await updateProfile(parsed.data).unwrap();
-      setDailyCalorieGoal(res.user.dailyCalorieGoal);
-      setLanguage(preferredLanguage);
-      setTheme(themePreference);
-      toast.success("Profile and personal metrics updated!");
+      if (res.user.dailyCalorieGoal !== null) {
+        setDailyCalorieGoal(res.user.dailyCalorieGoal);
+      }
+      toast.success("Profile updated!");
     } catch (err: unknown) {
       const msg =
         (err as { data?: { error?: string } })?.data?.error ||
@@ -334,7 +333,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                 autoComplete="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="h-9"
+                className="h-10"
               />
             </div>
 
@@ -407,7 +406,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                 <div className="space-y-1.5">
                   <Label htmlFor="profile-timezone">Timezone</Label>
                   <Select value={timezone} onValueChange={setTimezone}>
-                    <SelectTrigger id="profile-timezone" className="h-9">
+                    <SelectTrigger id="profile-timezone" className="h-10">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -514,7 +513,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                   setAutoCalculateCalories(true);
                 }}
               >
-                <SelectTrigger id="profile-fitness-goal" className="h-9">
+                <SelectTrigger id="profile-fitness-goal" className="h-10">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -552,7 +551,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                   setAutoCalculateCalories(true);
                 }}
               >
-                <SelectTrigger id="profile-activity" className="h-9">
+                <SelectTrigger id="profile-activity" className="h-10">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -571,7 +570,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                 value={dietaryPreference}
                 onValueChange={(val) => setDietaryPreference(val as DietaryPreference)}
               >
-                <SelectTrigger id="profile-dietary" className="h-9">
+                <SelectTrigger id="profile-dietary" className="h-10">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -585,30 +584,12 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="profile-language">{t("nav.language")}</Label>
-              <Select
-                value={preferredLanguage}
-                onValueChange={(val) => setPreferredLanguage(val as AppLanguage)}
-              >
-                <SelectTrigger id="profile-language" className="h-9">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={AppLanguage.EN}>{t("lang.en")}</SelectItem>
-                  <SelectItem value={AppLanguage.BN}>{t("lang.bn")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="profile-theme">Theme</Label>
+              <Label htmlFor="profile-theme">Theme (Saved locally)</Label>
               <Select
                 value={themePreference}
-                onValueChange={(val) =>
-                  setThemePreference(val as ThemePreference)
-                }
+                onValueChange={(val) => setTheme(val)}
               >
-                <SelectTrigger id="profile-theme" className="h-9">
+                <SelectTrigger id="profile-theme" className="h-10 w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -723,6 +704,19 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
 
 export function UserProfileView() {
   const user = useAppSelector((state) => state.user.user);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const urlTab = searchParams.get("_tab");
+  const activeTab =
+    urlTab === "password" || urlTab === "sessions" ? urlTab : "info";
+
+  function handleTabChange(nextTab: string) {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("_tab", nextTab);
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  }
+
   const { data: foodsData } = useGetFoodsQuery();
   const [changePasswordVoluntary, { isLoading: isChangingPassword }] =
     useChangePasswordVoluntaryMutation();
@@ -770,174 +764,287 @@ export function UserProfileView() {
         </h1>
       </div>
 
-      {user && (
-        <ProfileEditorForm
-          key={`${user.id}-${user.updatedAt ?? ""}`}
-          user={user}
-        />
-      )}
+      <Tabs
+        value={activeTab}
+        onValueChange={handleTabChange}
+        className="space-y-6"
+      >
+        <TabsList>
+          <TabsTrigger value="info">User Info</TabsTrigger>
+          <TabsTrigger value="password">Password Change</TabsTrigger>
+          <TabsTrigger value="sessions">Sessions</TabsTrigger>
+        </TabsList>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Global Food Catalog Card */}
-        <Card className="border-border/70 bg-card shadow-xs">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <BookmarkPlus className="size-4 text-primary" aria-hidden="true" />
-              Verified Global Food Catalog
-            </CardTitle>
-            <CardDescription>
-              Browse admin-verified foods available in meal logging &amp; the
-              simulator. Need a new food? Request it from the Log Meal dialog.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="max-h-72 space-y-1.5 overflow-y-auto rounded-lg border border-border/60 p-2.5">
-              {(foodsData?.foods ?? []).map((food) => (
-                <div
-                  key={food.id}
-                  className="flex items-center justify-between rounded-md px-2 py-1.5 text-xs hover:bg-muted/50"
-                >
-                  <div>
-                    <p className="font-medium text-foreground">{food.name}</p>
-                    <p className="text-[11px] text-muted-foreground">
-                      {food.category}
+        <TabsContent value="info" className="mt-0 space-y-6">
+          {user && (
+            <ProfileEditorForm
+              key={`${user.id}-${user.updatedAt ?? ""}`}
+              user={user}
+            />
+          )}
+
+          {user && user.role !== Role.ADMIN && (
+            <>
+              <Card className="border-border/70 bg-card shadow-xs">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Share2 className="size-4 text-primary" aria-hidden="true" />
+                    Share Public Profile
+                  </CardTitle>
+                  <CardDescription>
+                    Anyone with your link can view your streaks, milestone badges, and fitness summary.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-wrap items-center justify-between gap-3">
+                  {user.username ? (
+                    <>
+                      <code className="rounded-md border border-border/70 bg-muted/40 px-3 py-1.5 font-mono text-xs text-foreground">
+                        /u/{user.username}
+                      </code>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="gap-1.5"
+                          onClick={() => {
+                            const url = `${window.location.origin}/u/${encodeURIComponent(user.username!)}`;
+                            void navigator.clipboard?.writeText(url);
+                            toast.success("Public profile link copied!");
+                          }}
+                        >
+                          <Copy className="size-3.5" aria-hidden="true" />
+                          Copy Link
+                        </Button>
+                        <Button asChild size="sm" className="gap-1.5">
+                          <Link href={`/u/${encodeURIComponent(user.username)}`}>
+                            <ExternalLink className="size-3.5" aria-hidden="true" />
+                            View Public Profile
+                          </Link>
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      Set a unique username above and save your profile to enable your shareable link.
                     </p>
+                  )}
+                </CardContent>
+              </Card>
+
+              <BadgesPanel badges={user.badges} />
+
+              <Card className="border-border/70 bg-card shadow-xs">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <BookmarkPlus className="size-4 text-primary" aria-hidden="true" />
+                    Verified Global Food Catalog
+                  </CardTitle>
+                  <CardDescription>
+                    Browse admin-verified foods available in meal logging &amp; the
+                    simulator. Need a new food? Request it from the Log Meal dialog.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="max-h-72 space-y-1.5 overflow-y-auto rounded-md border border-border/60 p-2.5">
+                    {(foodsData?.foods ?? []).map((food) => (
+                      <div
+                        key={food.id}
+                        className="flex items-center justify-between rounded-md px-2 py-1.5 text-xs hover:bg-muted/50"
+                      >
+                        <div>
+                          <p className="font-medium text-foreground">{food.name}</p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {food.category}
+                          </p>
+                        </div>
+                        <Badge variant="outline" className="font-mono text-[11px]">
+                          {food.kcalPer100g} kcal/100g
+                        </Badge>
+                      </div>
+                    ))}
                   </div>
-                  <Badge variant="outline" className="font-mono text-[11px]">
-                    {food.kcalPer100g} kcal/100g
-                  </Badge>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+                </CardContent>
+              </Card>
+            </>
+          )}
+        </TabsContent>
 
-        {/* Voluntary Change Password Card */}
-        <Card className="border-border/70 bg-card shadow-xs">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <KeyRound className="size-4 text-primary" aria-hidden="true" />
-              Change Account Password
-            </CardTitle>
-            <CardDescription>
-              Updating your password revokes older session tokens across devices.
-            </CardDescription>
-          </CardHeader>
-
-          <form onSubmit={handlePasswordSubmit}>
-            <CardContent className="space-y-3.5">
-              <div className="space-y-1.5">
-                <Label htmlFor="vol-current-pw">Current password</Label>
-                <Input
-                  id="vol-current-pw"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="h-9"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="vol-new-pw">New password</Label>
-                <Input
-                  id="vol-new-pw"
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={8}
-                  required
-                  placeholder="Min 8 chars, upper, lower, number, symbol"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  className="h-9"
-                />
-                <p className="text-[11px] text-muted-foreground">
-                  Minimum 8 characters with 1 uppercase, 1 lowercase, 1 number,
-                  and 1 special character.
-                </p>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="vol-confirm-pw">Confirm new password</Label>
-                <Input
-                  id="vol-confirm-pw"
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={8}
-                  required
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="h-9"
-                />
-              </div>
-            </CardContent>
-
-            <CardFooter className="border-t border-border/60 pt-4">
-              <Button
-                type="submit"
-                variant="secondary"
-                disabled={isChangingPassword}
-              >
-                {isChangingPassword ? "Updating..." : "Update Password"}
-              </Button>
-            </CardFooter>
-          </form>
-        </Card>
-      </div>
-
-      {user && user.role !== Role.ADMIN && (
-        <>
+        <TabsContent value="password" className="mt-0">
           <Card className="border-border/70 bg-card shadow-xs">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
-                <Share2 className="size-4 text-primary" aria-hidden="true" />
-                Share Public Profile
+                <KeyRound className="size-4 text-primary" aria-hidden="true" />
+                Change Account Password
               </CardTitle>
               <CardDescription>
-                Anyone with your link can view your streaks, milestone badges, and fitness summary.
+                Updating your password revokes older session tokens across devices.
               </CardDescription>
             </CardHeader>
-            <CardContent className="flex flex-wrap items-center justify-between gap-3">
-              {user.username ? (
-                <>
-                  <code className="rounded-lg border border-border/70 bg-muted/40 px-3 py-1.5 font-mono text-xs text-foreground">
-                    /u/{user.username}
-                  </code>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="gap-1.5"
-                      onClick={() => {
-                        const url = `${window.location.origin}/u/${encodeURIComponent(user.username!)}`;
-                        void navigator.clipboard?.writeText(url);
-                        toast.success("Public profile link copied!");
-                      }}
-                    >
-                      <Copy className="size-3.5" aria-hidden="true" />
-                      Copy Link
-                    </Button>
-                    <Button asChild size="sm" className="gap-1.5">
-                      <Link href={`/u/${encodeURIComponent(user.username)}`}>
-                        <ExternalLink className="size-3.5" aria-hidden="true" />
-                        View Public Profile
-                      </Link>
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  Set a unique username above and save your profile to enable your shareable link.
-                </p>
-              )}
-            </CardContent>
-          </Card>
 
-          <BadgesPanel badges={user.badges} />
-        </>
-      )}
+            <form onSubmit={handlePasswordSubmit}>
+              <CardContent className="space-y-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="vol-current-pw">Current password</Label>
+                  <Input
+                    id="vol-current-pw"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    className="h-10"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="vol-new-pw">New password</Label>
+                  <Input
+                    id="vol-new-pw"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    required
+                    placeholder="Min 8 chars, upper, lower, number, symbol"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="h-10"
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    Minimum 8 characters with 1 uppercase, 1 lowercase, 1 number,
+                    and 1 special character.
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="vol-confirm-pw">Confirm new password</Label>
+                  <Input
+                    id="vol-confirm-pw"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    required
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className="h-10"
+                  />
+                </div>
+              </CardContent>
+
+              <CardFooter className="border-t border-border/60 pt-4">
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  disabled={isChangingPassword}
+                >
+                  {isChangingPassword ? "Updating..." : "Update Password"}
+                </Button>
+              </CardFooter>
+            </form>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="sessions" className="mt-0">
+          <ActiveSessionsCard />
+        </TabsContent>
+      </Tabs>
     </div>
+  );
+}
+
+function ActiveSessionsCard() {
+  const { data, isLoading, isFetching, isError, refetch } =
+    useGetMySessionsQuery();
+  const [revokeSession, { isLoading: isRevoking }] =
+    useRevokeMySessionMutation();
+
+  const sessions = data?.sessions ?? [];
+  const maxSessions = data?.maxSessions ?? 3;
+
+  async function handleRevoke(id: string) {
+    try {
+      await revokeSession(id).unwrap();
+      toast.success("Session signed out.");
+    } catch {
+      toast.error("Could not sign out that session.");
+    }
+  }
+
+  return (
+    <Card className="border-border/70 bg-card shadow-xs">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+        <div>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Laptop className="size-4 text-primary" aria-hidden="true" />
+            Active Sessions ({sessions.length} / {maxSessions})
+          </CardTitle>
+          <CardDescription>
+            Devices currently signed in to your account (up to {maxSessions} concurrent sessions).
+          </CardDescription>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={isFetching}
+          onClick={() => void refetch()}
+          className="gap-1.5"
+        >
+          <RefreshCw
+            className={cn("size-4", isFetching && "animate-spin")}
+            aria-hidden="true"
+          />
+          Refresh
+        </Button>
+      </CardHeader>
+      <CardContent className="space-y-2.5">
+        {isLoading ? (
+          <Skeleton className="h-20 w-full rounded-md" />
+        ) : isError ? (
+          <p className="text-xs text-muted-foreground">
+            Could not load active sessions. Click Refresh to retry.
+          </p>
+        ) : sessions.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            No active sessions found.
+          </p>
+        ) : (
+          sessions.map((s) => (
+            <div
+              key={s.id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border/70 bg-muted/20 p-3"
+            >
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <p className="truncate text-sm font-medium text-foreground">
+                    {s.userAgent || "Browser / API Session"}
+                  </p>
+                  {s.isCurrent && (
+                    <Badge variant="secondary" className="text-[11px]">
+                      Current session
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Started {new Date(s.createdAt).toLocaleString()} · Expires{" "}
+                  {new Date(s.expiresAt).toLocaleDateString()}
+                </p>
+              </div>
+              {!s.isCurrent && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isRevoking}
+                  onClick={() => void handleRevoke(s.id)}
+                  className="gap-1.5 text-destructive hover:text-destructive"
+                >
+                  <LogOut className="size-4" aria-hidden="true" />
+                  Sign Out
+                </Button>
+              )}
+            </div>
+          ))
+        )}
+      </CardContent>
+    </Card>
   );
 }

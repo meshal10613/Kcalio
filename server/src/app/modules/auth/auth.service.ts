@@ -25,13 +25,11 @@ import {
 } from "../../lib/avatars";
 import {
   ActivityLevel,
-  AppLanguage,
   DEFAULT_TIMEZONE,
   DietaryPreference,
   FitnessGoal,
   Gender,
   Role,
-  ThemePreference,
   UserStatus,
   calculateAge,
   calculatePersonalizedRecommendations,
@@ -109,26 +107,21 @@ export function toUserProfileDTO(user: UserDtoSource): UserProfileDTO {
     status: (user.status as UserStatus) ?? UserStatus.PENDING,
     isProfilePublic: isAdmin ? false : Boolean(user.isProfilePublic ?? true),
     phoneNumber: user.phoneNumber ?? null,
-    dateOfBirth: user.dateOfBirth ? toDateKey(user.dateOfBirth) : null,
-    age,
-    height: user.height ?? null,
-    weight: user.weight ?? null,
-    gender: (user.gender as Gender | null) ?? null,
+    dateOfBirth: isAdmin
+      ? null
+      : user.dateOfBirth
+        ? toDateKey(user.dateOfBirth)
+        : null,
+    age: isAdmin ? null : age,
+    height: isAdmin ? null : (user.height ?? null),
+    weight: isAdmin ? null : (user.weight ?? null),
+    gender: isAdmin ? null : ((user.gender as Gender | null) ?? null),
     avatar: normalizedAvatar,
-    dailyCalorieGoal: user.dailyCalorieGoal,
-    fitnessGoal,
-    targetWeight: user.targetWeight ?? null,
-    activityLevel,
-    dietaryPreference,
-    preferredLanguage:
-      user.preferredLanguage === AppLanguage.BN
-        ? AppLanguage.BN
-        : AppLanguage.EN,
-    themePreference:
-      user.themePreference === ThemePreference.DARK ||
-      user.themePreference === ThemePreference.SYSTEM
-        ? user.themePreference
-        : ThemePreference.LIGHT,
+    dailyCalorieGoal: isAdmin ? null : user.dailyCalorieGoal,
+    fitnessGoal: isAdmin ? undefined : fitnessGoal,
+    targetWeight: isAdmin ? null : (user.targetWeight ?? null),
+    activityLevel: isAdmin ? undefined : activityLevel,
+    dietaryPreference: isAdmin ? undefined : dietaryPreference,
     ...(recommendations ? { recommendations } : {}),
     timezone: user.timezone || DEFAULT_TIMEZONE,
     mustChangePassword: Boolean(user.account?.mustChangePassword ?? false),
@@ -257,6 +250,7 @@ export class AuthService {
       data: {
         id: sessionId,
         tokenHash,
+        refreshToken: refresh.token,
         userId: user.id,
         expiresAt,
         userAgent: userAgent?.slice(0, AUTH_CONSTANTS.USER_AGENT_MAX_LENGTH) ?? null,
@@ -812,7 +806,7 @@ export class AuthService {
       void sendWelcomeEmail({
         to: profile.email,
         name: profile.name,
-        dailyCalorieGoal: profile.dailyCalorieGoal,
+        dailyCalorieGoal: profile.dailyCalorieGoal ?? 2000,
       }).catch(() => undefined);
     }
 

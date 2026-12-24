@@ -1,11 +1,9 @@
 import type {
   ActivityLevel,
-  AppLanguage,
   DietaryPreference,
   FitnessGoal,
   Gender,
   Role,
-  ThemePreference,
   UserStatus,
 } from "@/types/enum";
 
@@ -112,13 +110,11 @@ export interface UserProfile {
   weight: number | null;
   gender: Gender | null;
   avatar: string | null;
-  dailyCalorieGoal: number;
+  dailyCalorieGoal: number | null;
   fitnessGoal?: FitnessGoal;
   targetWeight?: number | null;
   activityLevel?: ActivityLevel;
   dietaryPreference?: DietaryPreference;
-  preferredLanguage?: AppLanguage;
-  themePreference?: ThemePreference;
   recommendations?: PersonalizedRecommendations;
   timezone?: string;
   mustChangePassword: boolean;

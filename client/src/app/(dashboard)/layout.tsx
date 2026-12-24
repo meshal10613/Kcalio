@@ -1,5 +1,14 @@
 import { Suspense, type ReactNode } from "react";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+
+export const metadata: Metadata = {
+  robots: {
+    index: false,
+    follow: false,
+    nocache: true,
+  },
+};
 import { AuthRetryState } from "@/components/auth/AuthRetryState";
 import { UserInitializer } from "@/components/UserInitializer";
 import { AppShellSkeleton } from "@/components/skeletons/PageSkeletons";

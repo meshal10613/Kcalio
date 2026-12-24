@@ -53,6 +53,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCursorPagination } from "@/hooks/useCursorPagination";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { cn } from "@/lib/utils";
+import { useGetCategoriesQuery } from "@/store/api/categoriesApi";
 import {
   useApproveFoodRequestMutation,
   useArchiveAdminFoodMutation,
@@ -77,6 +78,8 @@ export function AdminFoodsPanel() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingFood, setEditingFood] = useState<FoodItemDTO | null>(null);
 
+  const { data: categoriesData } = useGetCategoriesQuery();
+  const categoryOptions = categoriesData?.categories ?? [];
   const [name, setName] = useState("");
   const [category, setCategory] = useState("Home-Cooked Meals");
   const [kcal, setKcal] = useState("150");
@@ -457,12 +460,27 @@ export function AdminFoodsPanel() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="admin-food-category">Category</Label>
-                <Input
-                  id="admin-food-category"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  required
-                />
+                {categoryOptions.length > 0 ? (
+                  <Select value={category} onValueChange={setCategory}>
+                    <SelectTrigger id="admin-food-category" className="w-full">
+                      <SelectValue placeholder="Select category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {categoryOptions.map((cat) => (
+                        <SelectItem key={cat.id} value={cat.name}>
+                          {cat.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Input
+                    id="admin-food-category"
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    required
+                  />
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="admin-food-style">Default Style</Label>

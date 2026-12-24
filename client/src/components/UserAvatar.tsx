@@ -12,7 +12,7 @@ interface UserAvatarProps {
   gender?: Gender | null;
   avatar?: string | null;
   size?: "xs" | "sm" | "md" | "lg" | "xl";
-  rounded?: "lg" | "xl" | "2xl" | "full";
+  rounded?: "md" | "lg" | "xl" | "2xl" | "full";
   className?: string;
 }
 
@@ -25,6 +25,7 @@ const SIZE_CLASSES: Record<NonNullable<UserAvatarProps["size"]>, { box: string; 
 };
 
 const ROUNDED_CLASSES: Record<NonNullable<UserAvatarProps["rounded"]>, string> = {
+  md: "rounded-md",
   lg: "rounded-lg",
   xl: "rounded-xl",
   "2xl": "rounded-2xl",

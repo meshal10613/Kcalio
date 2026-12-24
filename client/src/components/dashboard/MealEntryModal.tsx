@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Check,
   Loader2,
@@ -107,7 +108,18 @@ function MealEntryModalForm({
   prefill?: MealModalPrefill | null;
 }) {
   const isEditing = Boolean(editingMeal);
-  const [activeTab, setActiveTab] = useState<"log" | "request" | "mine">("log");
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const urlTab = searchParams.get("_tab");
+  const activeTab: "log" | "request" | "mine" =
+    urlTab === "request" || urlTab === "mine" ? urlTab : "log";
+
+  function setActiveTab(nextTab: "log" | "request" | "mine") {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("_tab", nextTab);
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  }
 
   const initialMatchedFood =
     (editingMeal?.foodItemId

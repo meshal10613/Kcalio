@@ -1,25 +1,45 @@
+model FoodCategory {
+  id             String     @id @default(uuid())
+  name           String
+  normalizedName String     @unique
+  slug           String     @unique
+  description    String?
+  imageUrl       String?
+  sortOrder      Int        @default(0)
+  isActive       Boolean    @default(true)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  foods FoodItem[]
+
+  @@index([isActive, sortOrder])
+}
+
 model FoodItem {
-  id                  String       @id @default(uuid())
+  id                  String        @id @default(uuid())
   createdById         String?
-  createdBy           User?        @relation("CreatedFoodItems", fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy           User?         @relation("CreatedFoodItems", fields: [createdById], references: [id], onDelete: SetNull)
+  categoryId          String?
+  foodCategory        FoodCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   name                String
-  normalizedName      String       @unique
-  category            String       @default("Meals")
+  normalizedName      String        @unique
+  category            String        @default("Meals")
   kcalPer100g         Float
-  proteinPer100g      Float        @default(0)
-  carbsPer100g        Float        @default(0)
-  fatPer100g          Float        @default(0)
-  defaultCookingStyle CookingStyle @default(STANDARD)
+  proteinPer100g      Float         @default(0)
+  carbsPer100g        Float         @default(0)
+  fatPer100g          Float         @default(0)
+  defaultCookingStyle CookingStyle  @default(STANDARD)
   imageUrl            String?
   thumbUrl            String?
-  isActive            Boolean      @default(true)
-  createdAt           DateTime     @default(now())
-  updatedAt           DateTime     @updatedAt
+  isActive            Boolean       @default(true)
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
 
   mealLogs     MealLog[]
   foodRequests FoodRequest[]
 
   @@index([isActive, category])
+  @@index([categoryId])
   @@index([createdById])
 }
 

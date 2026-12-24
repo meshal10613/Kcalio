@@ -2,11 +2,9 @@ import { baseApi } from "@/store/api/baseApi";
 import { clearUser, setUser, updateUserFields } from "@/store/userSlice";
 import type {
   ActivityLevel,
-  AppLanguage,
   DietaryPreference,
   FitnessGoal,
   Gender,
-  ThemePreference,
   UserStatus,
 } from "@/types/enum";
 import type {
@@ -81,7 +79,7 @@ export interface UpdateProfileRequest {
   username?: string | null;
   isProfilePublic?: boolean;
   timezone?: string;
-  dailyCalorieGoal: number;
+  dailyCalorieGoal?: number | null;
   phoneNumber?: string | null;
   dateOfBirth?: string | null;
   height?: number | null;
@@ -92,8 +90,6 @@ export interface UpdateProfileRequest {
   targetWeight?: number | null;
   activityLevel?: ActivityLevel;
   dietaryPreference?: DietaryPreference;
-  preferredLanguage?: AppLanguage;
-  themePreference?: ThemePreference;
   autoCalculateCalories?: boolean;
 }
 
@@ -260,15 +256,7 @@ export const authApi = baseApi.injectEndpoints({
         body,
       }),
       invalidatesTags: ["UserProfile", "DashboardStats", "AdminUsers"],
-      async onQueryStarted(arg, { dispatch, queryFulfilled }) {
-        if (arg.preferredLanguage || arg.themePreference) {
-          dispatch(
-            updateUserFields({
-              ...(arg.preferredLanguage ? { preferredLanguage: arg.preferredLanguage } : {}),
-              ...(arg.themePreference ? { themePreference: arg.themePreference } : {}),
-            })
-          );
-        }
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
         try {
           const { data } = await queryFulfilled;
           dispatch(setUser(data.user));
@@ -295,6 +283,49 @@ export const authApi = baseApi.injectEndpoints({
     getAdminMonitorStats: builder.query<AdminMonitorStats, void>({
       query: () => "/users/admin/monitor",
       providesTags: ["AdminMonitor"],
+    }),
+
+    getAdminBadges: builder.query<
+      {
+        badges: Array<{
+          key: string;
+          title: string;
+          description: string;
+          category: "workout" | "calorie" | "perfect" | "metrics";
+          tier: "bronze" | "silver" | "gold";
+          userCount: number;
+        }>;
+        totalUsers: number;
+      },
+      void
+    >({
+      query: () => "/users/admin/badges",
+      providesTags: ["AdminMonitor"],
+    }),
+
+    getMySessions: builder.query<
+      {
+        sessions: Array<{
+          id: string;
+          userAgent: string | null;
+          createdAt: string;
+          expiresAt: string;
+          isCurrent: boolean;
+        }>;
+        maxSessions: number;
+      },
+      void
+    >({
+      query: () => "/users/sessions",
+      providesTags: ["UserProfile"],
+    }),
+
+    revokeMySession: builder.mutation<{ message: string }, string>({
+      query: (sessionId) => ({
+        url: `/users/sessions/${sessionId}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["UserProfile"],
     }),
 
     updateUserStatus: builder.mutation<
@@ -326,5 +357,8 @@ export const {
   useGetAdminUsersQuery,
   useLazyGetAdminUsersQuery,
   useGetAdminMonitorStatsQuery,
+  useGetAdminBadgesQuery,
+  useGetMySessionsQuery,
+  useRevokeMySessionMutation,
   useUpdateUserStatusMutation,
 } = authApi;

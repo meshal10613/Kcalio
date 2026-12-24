@@ -63,6 +63,62 @@ export const MILESTONE_BADGE_CATALOG: ReadonlyArray<{
     tier: "gold",
   },
   {
+    key: "WORKOUT_STREAK_10",
+    title: "10-Day Warrior",
+    description: "Completed all planned workouts for 10 consecutive days.",
+    category: "workout",
+    tier: "silver",
+  },
+  {
+    key: "WORKOUT_STREAK_15",
+    title: "Fortnight Force",
+    description: "Completed all planned workouts for 15 consecutive days.",
+    category: "workout",
+    tier: "silver",
+  },
+  {
+    key: "WORKOUT_STREAK_21",
+    title: "21-Day Habit",
+    description: "Completed all planned workouts for 21 consecutive days.",
+    category: "workout",
+    tier: "silver",
+  },
+  {
+    key: "WORKOUT_STREAK_30",
+    title: "Monthly Titan",
+    description: "Completed all planned workouts for 30 consecutive days.",
+    category: "workout",
+    tier: "gold",
+  },
+  {
+    key: "WORKOUT_STREAK_50",
+    title: "Fifty-Day Phoenix",
+    description: "Completed all planned workouts for 50 consecutive days.",
+    category: "workout",
+    tier: "gold",
+  },
+  {
+    key: "WORKOUT_STREAK_60",
+    title: "Two-Month Forge",
+    description: "Completed all planned workouts for 60 consecutive days.",
+    category: "workout",
+    tier: "gold",
+  },
+  {
+    key: "WORKOUT_STREAK_90",
+    title: "Quarter Champion",
+    description: "Completed all planned workouts for 90 consecutive days.",
+    category: "workout",
+    tier: "gold",
+  },
+  {
+    key: "WORKOUT_STREAK_100",
+    title: "Centurion Legend",
+    description: "Completed all planned workouts for 100 consecutive days.",
+    category: "workout",
+    tier: "gold",
+  },
+  {
     key: "CALORIE_STREAK_3",
     title: "Portion Pro",
     description: "Stayed within your calorie goal for 3 consecutive days.",
@@ -77,11 +133,74 @@ export const MILESTONE_BADGE_CATALOG: ReadonlyArray<{
     tier: "gold",
   },
   {
+    key: "CALORIE_STREAK_10",
+    title: "10-Day Precision",
+    description: "Stayed within your calorie goal for 10 consecutive days.",
+    category: "calorie",
+    tier: "silver",
+  },
+  {
+    key: "CALORIE_STREAK_15",
+    title: "Half-Month Harmony",
+    description: "Stayed within your calorie goal for 15 consecutive days.",
+    category: "calorie",
+    tier: "silver",
+  },
+  {
+    key: "CALORIE_STREAK_21",
+    title: "21-Day Routine",
+    description: "Stayed within your calorie goal for 21 consecutive days.",
+    category: "calorie",
+    tier: "silver",
+  },
+  {
+    key: "CALORIE_STREAK_30",
+    title: "30-Day Alchemist",
+    description: "Stayed within your calorie goal for 30 consecutive days.",
+    category: "calorie",
+    tier: "gold",
+  },
+  {
+    key: "CALORIE_STREAK_50",
+    title: "Golden Balance",
+    description: "Stayed within your calorie goal for 50 consecutive days.",
+    category: "calorie",
+    tier: "gold",
+  },
+  {
+    key: "CALORIE_STREAK_60",
+    title: "Two-Month Balance",
+    description: "Stayed within your calorie goal for 60 consecutive days.",
+    category: "calorie",
+    tier: "gold",
+  },
+  {
+    key: "CALORIE_STREAK_90",
+    title: "Quarter Mastery",
+    description: "Stayed within your calorie goal for 90 consecutive days.",
+    category: "calorie",
+    tier: "gold",
+  },
+  {
+    key: "CALORIE_STREAK_100",
+    title: "Eternal Fuel",
+    description: "Stayed within your calorie goal for 100 consecutive days.",
+    category: "calorie",
+    tier: "gold",
+  },
+  {
     key: "PERFECT_DAY_1",
     title: "Dual Victory",
     description: "Hit both your workout and calorie goal on the same day.",
     category: "perfect",
     tier: "bronze",
+  },
+  {
+    key: "PERFECT_STREAK_3",
+    title: "Triple Balance",
+    description: "Completed both workout and calorie goals for 3 straight days.",
+    category: "perfect",
+    tier: "silver",
   },
   {
     key: "PERFECT_STREAK_7",
@@ -91,11 +210,179 @@ export const MILESTONE_BADGE_CATALOG: ReadonlyArray<{
     tier: "gold",
   },
   {
+    key: "PERFECT_STREAK_10",
+    title: "10-Day Sovereign",
+    description: "Completed both workout and calorie goals for 10 straight days.",
+    category: "perfect",
+    tier: "silver",
+  },
+  {
+    key: "PERFECT_STREAK_15",
+    title: "15-Day Apex",
+    description: "Completed both workout and calorie goals for 15 straight days.",
+    category: "perfect",
+    tier: "silver",
+  },
+  {
+    key: "PERFECT_STREAK_21",
+    title: "21-Day Synergy",
+    description: "Completed both workout and calorie goals for 21 straight days.",
+    category: "perfect",
+    tier: "silver",
+  },
+  {
+    key: "PERFECT_STREAK_30",
+    title: "30-Day Paragon",
+    description: "Completed both workout and calorie goals for 30 straight days.",
+    category: "perfect",
+    tier: "gold",
+  },
+  {
+    key: "PERFECT_STREAK_50",
+    title: "50-Day Immortal",
+    description: "Completed both workout and calorie goals for 50 straight days.",
+    category: "perfect",
+    tier: "gold",
+  },
+  {
+    key: "PERFECT_STREAK_60",
+    title: "60-Day Apex",
+    description: "Completed both workout and calorie goals for 60 straight days.",
+    category: "perfect",
+    tier: "gold",
+  },
+  {
+    key: "PERFECT_STREAK_90",
+    title: "90-Day Legend",
+    description: "Completed both workout and calorie goals for 90 straight days.",
+    category: "perfect",
+    tier: "gold",
+  },
+  {
+    key: "PERFECT_STREAK_100",
+    title: "100-Day Ascendant",
+    description: "Completed both workout and calorie goals for 100 straight days.",
+    category: "perfect",
+    tier: "gold",
+  },
+  {
+    key: "MEAL_LOGGER_10",
+    title: "Meal Planner",
+    description: "Logged 10 or more meal entries.",
+    category: "calorie",
+    tier: "bronze",
+  },
+  {
+    key: "MEAL_LOGGER_25",
+    title: "Nutrition Tracker",
+    description: "Logged 25 or more meal entries.",
+    category: "calorie",
+    tier: "silver",
+  },
+  {
+    key: "MEAL_LOGGER_50",
+    title: "Macro Student",
+    description: "Logged 50 or more meal entries.",
+    category: "calorie",
+    tier: "silver",
+  },
+  {
+    key: "MEAL_LOGGER_100",
+    title: "Culinary Scholar",
+    description: "Logged 100 or more meal entries.",
+    category: "calorie",
+    tier: "gold",
+  },
+  {
+    key: "MEAL_LOGGER_250",
+    title: "Nutrition Sage",
+    description: "Logged 250 or more meal entries.",
+    category: "calorie",
+    tier: "gold",
+  },
+  {
+    key: "MEAL_LOGGER_500",
+    title: "Grand Dietitian",
+    description: "Logged 500 or more meal entries.",
+    category: "calorie",
+    tier: "gold",
+  },
+  {
+    key: "WORKOUT_FINISHER_10",
+    title: "Steady Starter",
+    description: "Completed 10 or more workout sessions.",
+    category: "workout",
+    tier: "bronze",
+  },
+  {
+    key: "WORKOUT_FINISHER_25",
+    title: "Gym Regular",
+    description: "Completed 25 or more workout sessions.",
+    category: "workout",
+    tier: "silver",
+  },
+  {
+    key: "WORKOUT_FINISHER_50",
+    title: "Iron Veteran",
+    description: "Completed 50 or more workout sessions.",
+    category: "workout",
+    tier: "gold",
+  },
+  {
+    key: "WORKOUT_FINISHER_100",
+    title: "Centurion Lifter",
+    description: "Completed 100 or more workout sessions.",
+    category: "workout",
+    tier: "gold",
+  },
+  {
+    key: "WORKOUT_FINISHER_250",
+    title: "Gym Mythic",
+    description: "Completed 250 or more workout sessions.",
+    category: "workout",
+    tier: "gold",
+  },
+  {
+    key: "FIRST_METRIC",
+    title: "Baseline Set",
+    description: "Recorded your first body weight & height measurement.",
+    category: "metrics",
+    tier: "bronze",
+  },
+  {
     key: "WEIGHT_LOGGER",
     title: "Body Architect",
     description: "Tracked 3 or more body weight & height measurements.",
     category: "metrics",
     tier: "silver",
+  },
+  {
+    key: "WEIGHT_LOGGER_7",
+    title: "Weekly Tracker",
+    description: "Tracked 7 or more body weight & height measurements.",
+    category: "metrics",
+    tier: "silver",
+  },
+  {
+    key: "WEIGHT_LOGGER_10",
+    title: "Precision Sculptor",
+    description: "Tracked 10 or more body weight & height measurements.",
+    category: "metrics",
+    tier: "gold",
+  },
+  {
+    key: "WEIGHT_LOGGER_30",
+    title: "Monthly Analyst",
+    description: "Tracked 30 or more body weight & height measurements.",
+    category: "metrics",
+    tier: "gold",
+  },
+  {
+    key: "WEIGHT_LOGGER_60",
+    title: "Body Master",
+    description: "Tracked 60 or more body weight & height measurements.",
+    category: "metrics",
+    tier: "gold",
   },
 ];
 
@@ -328,14 +615,31 @@ async function loadStreakInputs(
 
   const qualifiedKeys = new Set<string>();
   if (totalMealsCount >= 1) qualifiedKeys.add("FIRST_MEAL");
+  for (const n of [10, 25, 50, 100, 250, 500] as const) {
+    if (totalMealsCount >= n) qualifiedKeys.add(`MEAL_LOGGER_${n}`);
+  }
+
   if (totalCompletedWorkoutsCount >= 1) qualifiedKeys.add("FIRST_WORKOUT");
-  if (workoutStreak >= 3) qualifiedKeys.add("WORKOUT_STREAK_3");
-  if (workoutStreak >= 7) qualifiedKeys.add("WORKOUT_STREAK_7");
-  if (calorieStreak >= 3) qualifiedKeys.add("CALORIE_STREAK_3");
-  if (calorieStreak >= 7) qualifiedKeys.add("CALORIE_STREAK_7");
+  for (const n of [10, 25, 50, 100, 250] as const) {
+    if (totalCompletedWorkoutsCount >= n)
+      qualifiedKeys.add(`WORKOUT_FINISHER_${n}`);
+  }
+
+  for (const days of [3, 7, 10, 15, 21, 30, 50, 60, 90, 100] as const) {
+    if (workoutStreak >= days) qualifiedKeys.add(`WORKOUT_STREAK_${days}`);
+    if (calorieStreak >= days) qualifiedKeys.add(`CALORIE_STREAK_${days}`);
+  }
+
   if (perfectDayStreak >= 1) qualifiedKeys.add("PERFECT_DAY_1");
-  if (perfectDayStreak >= 7) qualifiedKeys.add("PERFECT_STREAK_7");
+  for (const days of [3, 7, 10, 15, 21, 30, 50, 60, 90, 100] as const) {
+    if (perfectDayStreak >= days) qualifiedKeys.add(`PERFECT_STREAK_${days}`);
+  }
+
+  if (totalMetricsCount >= 1) qualifiedKeys.add("FIRST_METRIC");
   if (totalMetricsCount >= 3) qualifiedKeys.add("WEIGHT_LOGGER");
+  for (const n of [7, 10, 30, 60] as const) {
+    if (totalMetricsCount >= n) qualifiedKeys.add(`WEIGHT_LOGGER_${n}`);
+  }
 
   return { streaks, existingBadges, qualifiedKeys };
 }

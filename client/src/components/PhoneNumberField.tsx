@@ -2,6 +2,7 @@
 
 import "react-phone-number-input/style.css";
 import PhoneInput from "react-phone-number-input";
+import flags from "react-phone-number-input/flags";
 import { cn } from "@/lib/utils";
 
 interface PhoneNumberFieldProps {
@@ -29,6 +30,7 @@ export function PhoneNumberField({
     <PhoneInput
       id={id}
       international
+      flags={flags}
       defaultCountry="BD"
       countryCallingCodeEditable={false}
       placeholder={placeholder}

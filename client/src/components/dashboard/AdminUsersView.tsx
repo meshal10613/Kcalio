@@ -1,22 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   CheckCircle2,
   Clock,
   Loader2,
+  RefreshCw,
   ShieldAlert,
   ShieldCheck,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
-import {
-  AdminFoodRequestsPanel,
-  AdminFoodsPanel,
-} from "@/components/dashboard/AdminFoodsManager";
 import { UserAvatar } from "@/components/UserAvatar";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { QueryErrorState } from "@/components/ui/query-error-state";
@@ -37,6 +32,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useCursorPagination } from "@/hooks/useCursorPagination";
+import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/store";
 import {
   useGetAdminUsersQuery,
@@ -68,19 +64,7 @@ const STATUS_BADGE_MAP: Record<
 
 export function AdminUsersView() {
   const currentUser = useAppSelector((state) => state.user.user);
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const urlTab = searchParams.get("tab");
-  const activeTab =
-    urlTab === "foods" || urlTab === "requests" ? urlTab : "users";
-
-  function handleTabChange(nextTab: string) {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("tab", nextTab);
-    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
-  }
-  const { data, isLoading, isError, refetch } = useGetAdminUsersQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useGetAdminUsersQuery({
     limit: 50,
   });
   const [fetchMoreUsers, { isFetching: isLoadingMore }] =
@@ -146,28 +130,21 @@ export function AdminUsersView() {
         <Button
           type="button"
           variant="outline"
-          size="sm"
+          disabled={isFetching}
           onClick={() => {
             resetPagination();
             refetch();
           }}
+          className="gap-1.5"
         >
+          <RefreshCw
+            className={cn("size-4", isFetching && "animate-spin")}
+            aria-hidden="true"
+          />
           Refresh List
         </Button>
       </div>
 
-      <Tabs
-        value={activeTab}
-        onValueChange={handleTabChange}
-        className="space-y-4"
-      >
-        <TabsList>
-          <TabsTrigger value="users">Users &amp; Sessions</TabsTrigger>
-          <TabsTrigger value="foods">Global Foods</TabsTrigger>
-          <TabsTrigger value="requests">Food Requests</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="users" className="mt-0">
       <Card className="border-border/70 bg-card shadow-xs">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
@@ -439,16 +416,6 @@ export function AdminUsersView() {
           )}
         </CardContent>
       </Card>
-        </TabsContent>
-
-        <TabsContent value="foods" className="mt-0">
-          <AdminFoodsPanel />
-        </TabsContent>
-
-        <TabsContent value="requests" className="mt-0">
-          <AdminFoodRequestsPanel />
-        </TabsContent>
-      </Tabs>
     </div>
   );
 }

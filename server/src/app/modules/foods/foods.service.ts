@@ -43,6 +43,7 @@ export function normalizeFoodName(name: string): string {
 function toFoodItemDTO(food: {
   id: string;
   createdById: string | null;
+  categoryId?: string | null;
   name: string;
   normalizedName: string;
   category: string;
@@ -60,6 +61,7 @@ function toFoodItemDTO(food: {
   return {
     id: food.id,
     createdById: food.createdById,
+    categoryId: food.categoryId ?? null,
     name: food.name,
     normalizedName: food.normalizedName,
     category: food.category,
@@ -260,13 +262,31 @@ export class FoodsService {
     );
 
     try {
-      const category = data.category?.trim() || inferFoodCategory(data.name);
+      const rawCategory = data.category?.trim() || inferFoodCategory(data.name);
+      let resolvedCategory = rawCategory;
+      let resolvedCategoryId: string | null = data.categoryId ?? null;
+      if (typeof this.prisma.foodCategory?.findFirst === "function") {
+        const matchedCat = resolvedCategoryId
+          ? await this.prisma.foodCategory.findUnique({
+              where: { id: resolvedCategoryId },
+              select: { id: true, name: true },
+            })
+          : await this.prisma.foodCategory.findUnique({
+              where: { normalizedName: rawCategory.toLowerCase() },
+              select: { id: true, name: true },
+            });
+        if (matchedCat) {
+          resolvedCategory = matchedCat.name;
+          resolvedCategoryId = matchedCat.id;
+        }
+      }
       const food = await this.prisma.foodItem.create({
         data: {
           createdById: adminId,
+          categoryId: resolvedCategoryId,
           name: data.name.trim(),
           normalizedName,
-          category,
+          category: resolvedCategory,
           kcalPer100g: data.kcalPer100g,
           proteinPer100g: data.proteinPer100g,
           carbsPer100g: data.carbsPer100g,
@@ -321,12 +341,37 @@ export class FoodsService {
     }
 
     try {
+      let nextCategory = data.category?.trim() ?? existing.category;
+      let nextCategoryId =
+        data.categoryId !== undefined ? data.categoryId : existing.categoryId;
+      if (
+        (data.categoryId !== undefined || data.category !== undefined) &&
+        typeof this.prisma.foodCategory?.findUnique === "function"
+      ) {
+        const matchedCat =
+          data.categoryId
+            ? await this.prisma.foodCategory.findUnique({
+                where: { id: data.categoryId },
+                select: { id: true, name: true },
+              })
+            : data.category?.trim()
+              ? await this.prisma.foodCategory.findUnique({
+                  where: { normalizedName: data.category.trim().toLowerCase() },
+                  select: { id: true, name: true },
+                })
+              : null;
+        if (matchedCat) {
+          nextCategory = matchedCat.name;
+          nextCategoryId = matchedCat.id;
+        }
+      }
       const updated = await this.prisma.foodItem.update({
         where: { id: existing.id },
         data: {
           name: nextName,
           normalizedName: nextNormalizedName,
-          category: data.category?.trim() ?? existing.category,
+          category: nextCategory,
+          categoryId: nextCategoryId,
           kcalPer100g: data.kcalPer100g ?? existing.kcalPer100g,
           proteinPer100g: data.proteinPer100g ?? existing.proteinPer100g,
           carbsPer100g: data.carbsPer100g ?? existing.carbsPer100g,

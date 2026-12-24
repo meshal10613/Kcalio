@@ -3,7 +3,6 @@ import { isValidPhoneNumber } from "react-phone-number-input";
 import { ALL_AVATAR_IDS } from "@/lib/avatars";
 import {
   ActivityLevel,
-  AppLanguage,
   CookingStyle,
   DietaryPreference,
   FitnessGoal,
@@ -11,7 +10,6 @@ import {
   MealPeriod,
   MetricRange,
   Role,
-  ThemePreference,
   UserStatus,
   WorkoutAnimationKey,
   WorkoutSplit,
@@ -216,8 +214,6 @@ export const updateProfileSchema = z.object({
     .optional(),
   activityLevel: z.nativeEnum(ActivityLevel).optional(),
   dietaryPreference: z.nativeEnum(DietaryPreference).optional(),
-  preferredLanguage: z.nativeEnum(AppLanguage).optional(),
-  themePreference: z.nativeEnum(ThemePreference).optional(),
   autoCalculateCalories: z.boolean().optional(),
 });
 

@@ -2,12 +2,10 @@ import { z } from "zod";
 import { ALL_AVATAR_IDS } from "../../lib/avatars";
 import {
   ActivityLevel,
-  AppLanguage,
   DietaryPreference,
   FitnessGoal,
   Gender,
   Role,
-  ThemePreference,
   UserStatus,
 } from "../../lib/nutrition";
 
@@ -18,8 +16,6 @@ export const avatarIdSchema = z.enum(ALL_AVATAR_IDS);
 export const fitnessGoalSchema = z.nativeEnum(FitnessGoal);
 export const activityLevelSchema = z.nativeEnum(ActivityLevel);
 export const dietaryPreferenceSchema = z.nativeEnum(DietaryPreference);
-export const languageSchema = z.nativeEnum(AppLanguage);
-export const themePreferenceSchema = z.nativeEnum(ThemePreference);
 
 export const personalizedRecommendationsSchema = z.object({
   recommendedCalories: z.number().int(),
@@ -105,13 +101,11 @@ export const userProfileDtoSchema = z.object({
   weight: z.number().nullable(),
   gender: genderSchema.nullable(),
   avatar: avatarIdSchema.nullable(),
-  dailyCalorieGoal: z.number().int(),
+  dailyCalorieGoal: z.number().int().nullable(),
   fitnessGoal: fitnessGoalSchema.optional(),
   targetWeight: z.number().nullable().optional(),
   activityLevel: activityLevelSchema.optional(),
   dietaryPreference: dietaryPreferenceSchema.optional(),
-  preferredLanguage: languageSchema.optional(),
-  themePreference: themePreferenceSchema.optional(),
   recommendations: personalizedRecommendationsSchema.optional(),
   timezone: z.string(),
   mustChangePassword: z.boolean(),

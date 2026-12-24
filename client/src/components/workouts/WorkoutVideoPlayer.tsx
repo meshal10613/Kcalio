@@ -28,19 +28,9 @@ export function WorkoutVideoPlayer({
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isVisible, setIsVisible] = useState(false);
   const [hasError, setHasError] = useState(false);
+  const [posterError, setPosterError] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return false;
-    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  });
-
-  useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const handler = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
-    mq.addEventListener("change", handler);
-    return () => mq.removeEventListener("change", handler);
-  }, []);
+  const [userInitiatedPlay, setUserInitiatedPlay] = useState(false);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -63,17 +53,16 @@ export function WorkoutVideoPlayer({
     const video = videoRef.current;
     if (!video || !videoPath) return;
 
-    if (isVisible && !reducedMotion) {
-      void video.play().catch(() => undefined);
-    } else {
+    if (!isVisible && !video.paused) {
       video.pause();
     }
-  }, [isVisible, reducedMotion, videoPath]);
+  }, [isVisible, videoPath]);
 
   function toggleManualPlay() {
     const video = videoRef.current;
     if (!video) return;
     if (video.paused) {
+      setUserInitiatedPlay(true);
       void video.play().then(() => setIsPlaying(true)).catch(() => undefined);
     } else {
       video.pause();
@@ -98,12 +87,14 @@ export function WorkoutVideoPlayer({
     );
   }
 
+  const showThumbnail = Boolean(posterPath && !posterError && !isPlaying);
+
   return (
     <div ref={containerRef} className={cn("space-y-2", className)}>
-      <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-border/60 bg-black/90">
+      <div className="relative aspect-video w-full overflow-hidden rounded-md border border-border/60 bg-black/90">
         <video
           ref={videoRef}
-          src={isVisible ? videoPath : undefined}
+          src={isVisible && userInitiatedPlay ? videoPath : undefined}
           muted
           loop
           playsInline
@@ -116,23 +107,31 @@ export function WorkoutVideoPlayer({
           className="size-full object-cover"
         />
 
-        {reducedMotion && (
-          <Button
-            type="button"
-            size="xs"
-            variant="secondary"
-            onClick={toggleManualPlay}
-            aria-label={isPlaying ? `Pause ${name}` : `Play ${name}`}
-            className="absolute right-2 bottom-2 gap-1 opacity-90"
-          >
-            {isPlaying ? (
-              <Pause className="size-3" aria-hidden="true" />
-            ) : (
-              <Play className="size-3" aria-hidden="true" />
-            )}
-            {isPlaying ? "Pause" : "Play"}
-          </Button>
+        {showThumbnail && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={posterPath!}
+            alt={`${name} thumbnail`}
+            loading="lazy"
+            onError={() => setPosterError(true)}
+            className="absolute inset-0 size-full object-cover"
+          />
         )}
+
+        <Button
+          type="button"
+          size="icon-sm"
+          variant="secondary"
+          onClick={toggleManualPlay}
+          aria-label={isPlaying ? `Pause ${name}` : `Play ${name}`}
+          className="absolute right-2 bottom-2 z-10 shadow-sm"
+        >
+          {isPlaying ? (
+            <Pause className="size-3.5" aria-hidden="true" />
+          ) : (
+            <Play className="size-3.5" aria-hidden="true" />
+          )}
+        </Button>
       </div>
 
       {cues.length > 0 && (

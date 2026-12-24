@@ -17,8 +17,6 @@ model User {
   targetWeight           Float?
   activityLevel          ActivityLevel     @default(MODERATE)
   dietaryPreference      DietaryPreference @default(BALANCED)
-  preferredLanguage      String            @default("en")
-  themePreference        String            @default("light")
   timezone               String            @default("Asia/Dhaka")
   starterExercisesSeeded Boolean    @default(false)
   revokedBefore          DateTime?
