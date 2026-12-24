@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="Quarter Mastery">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="45%" stop-color="#facc15"/><stop offset="100%" stop-color="#ea580c"/></linearGradient>
+    <linearGradient id="fire" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fde047"/><stop offset="50%" stop-color="#f97316"/><stop offset="100%" stop-color="#dc2626"/></linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#bae6fd"/><stop offset="50%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#0284c7"/></linearGradient>
+    <linearGradient id="crimson" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f87171"/><stop offset="50%" stop-color="#dc2626"/><stop offset="100%" stop-color="#991b1b"/></linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e2e8f0"/><stop offset="50%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#475569"/></linearGradient>
+    <linearGradient id="bloom" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fed7aa"/><stop offset="50%" stop-color="#fb923c"/><stop offset="100%" stop-color="#c2410c"/></linearGradient>
+    <linearGradient id="royal" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e9d5ff"/><stop offset="50%" stop-color="#a855f7"/><stop offset="100%" stop-color="#6b21a8"/></linearGradient>
+    <linearGradient id="emerald" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#a7f3d0"/><stop offset="50%" stop-color="#10b981"/><stop offset="100%" stop-color="#047857"/></linearGradient>
+  </defs>
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="0 0; 0 -3; 0 0" dur="2.4s" repeatCount="indefinite"/>
+    
+      <path d="M28 28 L34 10 L50 22 L66 10 L72 28 Z" fill="url(#gold)" stroke="#7c2d12" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M32 62 L8 34 L14 52 L10 64 L32 74 Z" fill="url(#emerald)" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M68 62 L92 34 L86 52 L90 64 L68 74 Z" fill="url(#emerald)" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+      <polygon points="50,22 75,44 68,78 32,78 25,44" fill="url(#gold)" stroke="#7c2d12" stroke-width="2.3" stroke-linejoin="round"/>
+      <polygon points="50,29 67,46 61,72 39,72 33,46" fill="url(#fire)"/>
+      <text x="50" y="56" text-anchor="middle" dominant-baseline="central" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-weight="900" font-size="25" fill="#fef08a" stroke="#7c2d12" stroke-width="3.5" paint-order="stroke" letter-spacing="-0.5">90</text>
+    
+    <path d="M16 18 L18 23 L23 25 L18 27 L16 32 L14 27 L9 25 L14 23 Z" fill="#fde047">
+      <animate attributeName="opacity" values="0.2;1;0.2" dur="1.6s" repeatCount="indefinite"/>
+    </path>
+    <path d="M84 16 L85.5 19.5 L89 21 L85.5 22.5 L84 26 L82.5 22.5 L79 21 L82.5 19.5 Z" fill="#38bdf8">
+      <animate attributeName="opacity" values="0.2;1;0.2" dur="1.9s" begin="0.5s" repeatCount="indefinite"/>
+    </path>
+  </g>
+</svg>
