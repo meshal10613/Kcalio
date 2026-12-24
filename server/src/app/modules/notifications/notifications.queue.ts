@@ -1,7 +1,7 @@
 import { Queue, UnrecoverableError, Worker } from "bullmq";
 import * as webPush from "web-push";
 import { env } from "../../config/env";
-import type { PrismaClient } from "../../generated/prisma/client";
+import type { PrismaClient } from "../../../generated/prisma/client";
 import { parseBullMqConnection } from "../../lib/redis";
 
 export interface PushJobPayload {

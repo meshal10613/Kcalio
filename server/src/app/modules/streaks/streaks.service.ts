@@ -1,4 +1,4 @@
-import type { PrismaClient } from "../../generated/prisma/client";
+import type { PrismaClient } from "../../../generated/prisma/client";
 import { DEFAULT_TIMEZONE, Role, getTodayDateKey, toDateKey } from "../../lib/nutrition";
 
 export interface DailyStreaksSummary {

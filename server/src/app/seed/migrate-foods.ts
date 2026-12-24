@@ -1,4 +1,4 @@
-import type { PrismaClient } from "../generated/prisma/client";
+import type { PrismaClient } from "../../generated/prisma/client";
 import { FoodRequestStatus, Role, type CookingStyle } from "../lib/nutrition";
 
 export interface LegacyFoodRow {

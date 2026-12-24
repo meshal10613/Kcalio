@@ -15,7 +15,7 @@ import {
   WorkoutEnvironment,
   WorkoutMeasureType,
   WorkoutSplit,
-} from "../generated/prisma/client";
+} from "../../generated/prisma/client";
 import {
   calculateAge,
   calculateBmi,

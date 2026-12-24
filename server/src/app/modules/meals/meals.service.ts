@@ -19,7 +19,7 @@ import {
 } from "../../lib/nutrition";
 import { MACRO_FALLBACK_RATIOS } from "../dashboard/dashboard.constant";
 import { awardEligibleBadges } from "../streaks/streaks.service";
-import type { PrismaClient } from "../../generated/prisma/client";
+import type { PrismaClient } from "../../../generated/prisma/client";
 import { MEAL_MESSAGES } from "./meals.constant";
 import type {
   CreateMealBody,

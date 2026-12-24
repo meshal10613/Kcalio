@@ -1,4 +1,4 @@
-import { WorkoutEnvironment, WorkoutMeasureType, WorkoutSplit } from "../generated/prisma/client";
+import { WorkoutEnvironment, WorkoutMeasureType, WorkoutSplit } from "../../generated/prisma/client";
 import { WorkoutAnimationKey } from "./nutrition";
 
 export interface GithubExerciseEntry {

@@ -47,7 +47,7 @@ import {
   verifyRefreshToken,
   type AccessTokenPayload,
 } from "../../lib/tokens";
-import type { PrismaClient } from "../../generated/prisma/client";
+import type { PrismaClient } from "../../../generated/prisma/client";
 import { AUTH_CODES, AUTH_CONSTANTS, AUTH_MESSAGES } from "./auth.constant";
 import type { SettingsService } from "../settings/settings.service";
 import type {

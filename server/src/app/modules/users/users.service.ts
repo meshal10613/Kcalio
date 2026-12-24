@@ -37,7 +37,7 @@ import {
   type Gender,
 } from "../../lib/nutrition";
 import { parseExpiryToSeconds } from "../../lib/tokens";
-import type { PrismaClient } from "../../generated/prisma/client";
+import type { PrismaClient } from "../../../generated/prisma/client";
 import { AUTH_CONSTANTS } from "../auth/auth.constant";
 import type { UserProfileDTO } from "../auth/auth.interface";
 import { AuthService, toUserProfileDTO } from "../auth/auth.service";

@@ -11,7 +11,7 @@ import {
   FitnessGoal,
   ActivityLevel,
   DietaryPreference,
-} from "../generated/prisma/enums.js";
+} from "../../generated/prisma/enums.js";
 
 export {
   Role,

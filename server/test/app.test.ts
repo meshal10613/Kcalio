@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { buildApp } from "../src/app";
 import { resolveJwtSecret, validateVapidConfig } from "../src/app/config/env";
 import type { CacheService } from "../src/app/lib/cache";
-import type { PrismaClient } from "../src/app/generated/prisma/client";
+import type { PrismaClient } from "../src/generated/prisma/client";
 import { InMemoryCacheService } from "../src/app/lib/redis";
 import type { StorageService } from "../src/app/lib/storage";
 import { signRefreshToken } from "../src/app/lib/tokens";

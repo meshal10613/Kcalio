@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import cron from "node-cron";
-import type { PrismaClient } from "../src/app/generated/prisma/client";
+import type { PrismaClient } from "../src/generated/prisma/client";
 import {
   DAILY_CRON_DEFAULT_SCHEDULE,
   runDailyMaintenanceJob,

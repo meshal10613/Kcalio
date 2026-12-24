@@ -27,7 +27,7 @@ FROM base AS builder
 WORKDIR /app
 
 COPY --from=deps /app/node_modules ./node_modules
-COPY --from=deps /app/src/app/generated ./src/app/generated
+COPY --from=deps /app/src/generated ./src/generated
 COPY . .
 
 RUN pnpm db:generate && pnpm build

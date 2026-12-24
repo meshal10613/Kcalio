@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Role } from "../src/app/lib/nutrition";
-import type { PrismaClient } from "../src/app/generated/prisma/client";
+import type { PrismaClient } from "../src/generated/prisma/client";
 import { getTodayDateKey, parseCalendarDate, toDateKey } from "../src/app/lib/nutrition";
 import { computeStreaksAndBadges } from "../src/app/modules/streaks/streaks.service";
 

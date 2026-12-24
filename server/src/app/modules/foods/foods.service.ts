@@ -21,7 +21,7 @@ import {
   type CookingStyle,
 } from "../../lib/nutrition";
 import type { SavedImagePair, StorageService } from "../../lib/storage";
-import type { PrismaClient } from "../../generated/prisma/client";
+import type { PrismaClient } from "../../../generated/prisma/client";
 import type { NotificationsService } from "../notifications/notifications.service";
 import { FOOD_LIMITS, FOOD_MESSAGES } from "./foods.constant";
 import type {

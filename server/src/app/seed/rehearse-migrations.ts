@@ -11,7 +11,7 @@ import {
   Role,
   UserStatus,
   WorkoutSplit,
-} from "../generated/prisma/client";
+} from "../../generated/prisma/client";
 import { migrateLegacyFoods, type LegacyFoodRow } from "./migrate-foods";
 import {
   migrateLegacyMealPeriods,

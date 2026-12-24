@@ -1,5 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import type { PrismaClient } from "../generated/prisma/client";
+import type { PrismaClient } from "../../generated/prisma/client";
 import { CACHE_TTL, cacheKeys, type CacheService } from "../lib/cache";
 import {
   ForbiddenError,

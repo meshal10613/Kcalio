@@ -11,7 +11,7 @@ import {
 } from "fastify-type-provider-zod";
 import type { Redis } from "ioredis";
 import { env } from "./app/config/env";
-import type { PrismaClient } from "./app/generated/prisma/client";
+import type { PrismaClient } from "./generated/prisma/client";
 import type { CacheService } from "./app/lib/cache";
 import { AppError, ServiceUnavailableError } from "./app/lib/errors";
 import { Role } from "./app/lib/nutrition";

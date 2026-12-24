@@ -1,5 +1,5 @@
 import { CACHE_TTL, cacheKeys, type CacheService } from "../../lib/cache";
-import type { PrismaClient } from "../../generated/prisma/client";
+import type { PrismaClient } from "../../../generated/prisma/client";
 import type {
   PublicSiteSettingsDTO,
   SiteSettingsDTO,

@@ -7,7 +7,7 @@ import {
   PrismaClient,
   Role,
   UserStatus,
-} from "../generated/prisma/client";
+} from "../../generated/prisma/client";
 
 const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL ?? "e2e-admin@kcalio.local";
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? "E2eAdminPass123!";

@@ -1,6 +1,6 @@
 import { env } from "../../config/env";
 import { ForbiddenError, NotFoundError } from "../../lib/errors";
-import type { PrismaClient } from "../../generated/prisma/client";
+import type { PrismaClient } from "../../../generated/prisma/client";
 import type { SettingsService } from "../settings/settings.service";
 import type { PushDispatcher, PushJobPayload } from "./notifications.queue";
 

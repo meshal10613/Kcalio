@@ -14,7 +14,7 @@ import {
   toDateKey,
   type MealSlotKey,
 } from "../../lib/nutrition";
-import type { PrismaClient } from "../../generated/prisma/client";
+import type { PrismaClient } from "../../../generated/prisma/client";
 import {
   DASHBOARD_TREND_LOOKBACK_DAYS,
   DEFAULT_DAILY_CALORIE_GOAL,

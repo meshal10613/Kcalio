@@ -1,5 +1,5 @@
 import cron, { type ScheduledTask } from "node-cron";
-import type { PrismaClient } from "../generated/prisma/client";
+import type { PrismaClient } from "../../generated/prisma/client";
 
 export const DAILY_CRON_DEFAULT_SCHEDULE = "0 0 * * *";
 const REVOKED_SESSION_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;

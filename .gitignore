@@ -14,7 +14,7 @@ build/
 coverage/
 
 # prisma generated
-src/app/generated/prisma/
+src/generated/prisma/
 
 # logs & misc
 *.tsbuildinfo

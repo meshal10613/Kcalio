@@ -15,7 +15,7 @@ import {
   toDateKey,
   type Gender,
 } from "../../lib/nutrition";
-import type { PrismaClient } from "../../generated/prisma/client";
+import type { PrismaClient } from "../../../generated/prisma/client";
 import { awardEligibleBadges } from "../streaks/streaks.service";
 import {
   METRIC_CACHE_TTL_SECONDS,
