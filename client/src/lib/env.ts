@@ -8,7 +8,7 @@ export function getClientApiBaseUrl(): string {
     return "/api/v1";
   }
 
-  const normalized = raw.replace(/\/+$/, "");
+  let normalized = raw.replace(/\/+$/, "");
 
   if (typeof window !== "undefined") {
     try {
@@ -20,7 +20,7 @@ export function getClientApiBaseUrl(): string {
         window.location.hostname === "127.0.0.1";
       if (isLoopbackEnv && isLoopbackBrowser && parsed.hostname !== window.location.hostname) {
         parsed.hostname = window.location.hostname;
-        return `${parsed.toString().replace(/\/+$/, "")}/api`;
+        normalized = parsed.toString().replace(/\/+$/, "");
       }
     } catch {
       // Keep raw normalized URL if not a full URL

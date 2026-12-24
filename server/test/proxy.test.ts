@@ -44,6 +44,30 @@ describe("Next.js proxy auth & rate-limit handling", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it("rewrites loopback NEXT_PUBLIC_API_URL hostname to match browser and preserves /api/v1", async () => {
+    const envPath = pathToFileURL(
+      path.resolve(import.meta.dirname, "../../client/src/lib/env.ts")
+    ).href;
+    const { getClientApiBaseUrl } = await import(/* @vite-ignore */ envPath);
+
+    const prevApiUrl = process.env.NEXT_PUBLIC_API_URL;
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    try {
+      (globalThis as { window?: unknown }).window = {
+        location: { hostname: "127.0.0.1" },
+      };
+
+      process.env.NEXT_PUBLIC_API_URL = "http://localhost:5000";
+      expect(getClientApiBaseUrl()).toBe("http://127.0.0.1:5000/api/v1");
+
+      process.env.NEXT_PUBLIC_API_URL = "http://localhost:5000/api/v1";
+      expect(getClientApiBaseUrl()).toBe("http://127.0.0.1:5000/api/v1");
+    } finally {
+      process.env.NEXT_PUBLIC_API_URL = prevApiUrl;
+      (globalThis as { window?: unknown }).window = prevWindow;
+    }
+  });
+
   it("keeps auth cookies and sets transient error header on 429 from refresh call", async () => {
     const { NextRequest } = await import(nextServerModule);
     const { AUTH_TRANSIENT_ERROR_HEADER, proxy } = await import(
