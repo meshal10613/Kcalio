@@ -242,7 +242,7 @@ export async function seedAdminUser(
       account: {
         create: {
           password: adminHashedPassword,
-          mustChangePassword: true,
+          mustChangePassword: false,
         },
       },
     },
@@ -254,7 +254,7 @@ export async function seedAdminUser(
     create: {
       userId: admin.id,
       password: adminHashedPassword,
-      mustChangePassword: true,
+      mustChangePassword: false,
     },
   });
 

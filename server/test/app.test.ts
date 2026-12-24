@@ -2393,7 +2393,7 @@ describe("Fastify API integration", () => {
       })
     ).rejects.toThrow();
 
-    // First creation sets mustChangePassword=true and hashes initial password
+    // First creation sets mustChangePassword=false and hashes initial password
     const admin = await seedAdminUser(mockPrisma, {
       email: "newadmin@kcalio.local",
       password: "InitialStrongAdminPass!99",
@@ -2403,7 +2403,7 @@ describe("Fastify API integration", () => {
       where: { id: admin.id },
       include: { account: true },
     });
-    expect(firstAccount?.account?.mustChangePassword).toBe(true);
+    expect(firstAccount?.account?.mustChangePassword).toBe(false);
     expect(
       bcrypt.compareSync(
         "InitialStrongAdminPass!99",
