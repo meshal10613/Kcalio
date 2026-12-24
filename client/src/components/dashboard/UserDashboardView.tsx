@@ -40,6 +40,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { QueryErrorState } from "@/components/ui/query-error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   calculateBmi,
@@ -129,10 +130,20 @@ function UserDashboardContent() {
     null
   );
 
-  const { data: stats, isLoading: isStatsLoading } = useGetDashboardStatsQuery({
+  const {
+    data: stats,
+    isLoading: isStatsLoading,
+    isError: isStatsError,
+    refetch: refetchStats,
+  } = useGetDashboardStatsQuery({
     date: selectedDate,
   });
-  const { data: mealsData, isLoading: isMealsLoading } = useGetMealsQuery({
+  const {
+    data: mealsData,
+    isLoading: isMealsLoading,
+    isError: isMealsError,
+    refetch: refetchMeals,
+  } = useGetMealsQuery({
     date: selectedDate,
   });
   const { data: foodsData } = useGetFoodsQuery();
@@ -270,7 +281,15 @@ function UserDashboardContent() {
       </div>
 
       {/* Top KPI Cards */}
-      <StatsGrid stats={stats} isLoading={isStatsLoading} />
+      {isStatsError ? (
+        <QueryErrorState
+          title="Unable to load daily summary"
+          onRetry={() => void refetchStats()}
+          compact
+        />
+      ) : (
+        <StatsGrid stats={stats} isLoading={isStatsLoading} />
+      )}
 
       {/* Daily Goal Progress Bar */}
       <DailyGoalProgressBar
@@ -387,7 +406,13 @@ function UserDashboardContent() {
         </CardHeader>
 
         <CardContent>
-          {isMealsLoading ? (
+          {isMealsError ? (
+            <QueryErrorState
+              title="Unable to load meals"
+              onRetry={() => void refetchMeals()}
+              compact
+            />
+          ) : isMealsLoading ? (
             <div className="space-y-2.5">
               <Skeleton className="h-12 w-full" />
               <Skeleton className="h-12 w-full" />

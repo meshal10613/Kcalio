@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { QueryErrorState } from "@/components/ui/query-error-state";
 import {
   Select,
   SelectContent,
@@ -134,17 +135,25 @@ function WorkoutsViewContent() {
 
   const { data: libraryData, isLoading: isLibraryLoading } =
     useGetWorkoutExercisesQuery();
-  const { data: catalogData, isLoading: isCatalogLoading } =
-    useGetCatalogExercisesQuery({
-      environment: environmentTab,
-      split:
-        selectedSplit !== "ALL" && selectedSplit !== "CUSTOM"
-          ? selectedSplit
-          : undefined,
-      search: catalogSearch.trim() || undefined,
-    });
-  const { data: dailyData, isFetching: isDailyLoading } =
-    useGetDailyWorkoutsQuery({ date: selectedDate });
+  const {
+    data: catalogData,
+    isLoading: isCatalogLoading,
+    isError: isCatalogError,
+    refetch: refetchCatalog,
+  } = useGetCatalogExercisesQuery({
+    environment: environmentTab,
+    split:
+      selectedSplit !== "ALL" && selectedSplit !== "CUSTOM"
+        ? selectedSplit
+        : undefined,
+    search: catalogSearch.trim() || undefined,
+  });
+  const {
+    data: dailyData,
+    isFetching: isDailyLoading,
+    isError: isDailyError,
+    refetch: refetchDaily,
+  } = useGetDailyWorkoutsQuery({ date: selectedDate });
   const { data: scheduleData } = useGetWeeklyScheduleQuery();
   const [updateWeeklySchedule, { isLoading: isSavingSchedule }] =
     useUpdateWeeklyScheduleMutation();
@@ -624,7 +633,13 @@ function WorkoutsViewContent() {
 
             {(["HOME", "GYM"] as const).map((envKey) => (
               <TabsContent key={envKey} value={envKey} className="mt-0 space-y-3">
-                {isCatalogLoading ? (
+                {isCatalogError ? (
+                  <QueryErrorState
+                    title="Unable to load exercise catalog"
+                    onRetry={() => void refetchCatalog()}
+                    compact
+                  />
+                ) : isCatalogLoading ? (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     <Skeleton className="h-48 rounded-xl" />
                     <Skeleton className="h-48 rounded-xl" />
@@ -806,7 +821,13 @@ function WorkoutsViewContent() {
           </div>
         </div>
 
-        {isDailyLoading && logs.length === 0 ? (
+        {isDailyError ? (
+          <QueryErrorState
+            title="Unable to load today's workouts"
+            onRetry={() => void refetchDaily()}
+            compact
+          />
+        ) : isDailyLoading && logs.length === 0 ? (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Skeleton className="h-36 rounded-2xl" />
             <Skeleton className="h-36 rounded-2xl" />

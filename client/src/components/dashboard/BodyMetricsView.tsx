@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { QueryErrorState } from "@/components/ui/query-error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -132,8 +133,12 @@ function BodyMetricsContent() {
   const [formError, setFormError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<BodyMetricLog | null>(null);
 
-  const { data: history, isFetching: isHistoryLoading } =
-    useGetBodyMetricsQuery({ range });
+  const {
+    data: history,
+    isFetching: isHistoryLoading,
+    isError: isHistoryError,
+    refetch: refetchHistory,
+  } = useGetBodyMetricsQuery({ range });
   const { data: todayStats } = useGetDashboardStatsQuery({ date: todayKey });
   const [upsertMetric, { isLoading: isSaving }] = useUpsertBodyMetricMutation();
   const [deleteMetric, { isLoading: isDeleting }] = useDeleteBodyMetricMutation();
@@ -487,7 +492,13 @@ function BodyMetricsContent() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {isHistoryLoading && entries.length === 0 ? (
+          {isHistoryError ? (
+            <QueryErrorState
+              title="Unable to load body metrics"
+              onRetry={() => void refetchHistory()}
+              compact
+            />
+          ) : isHistoryLoading && entries.length === 0 ? (
             <Skeleton className="h-[250px] w-full rounded-xl" />
           ) : entries.length === 0 ? (
             <div className="flex h-[220px] flex-col items-center justify-center rounded-xl border border-dashed border-border p-4 text-center">
@@ -521,7 +532,13 @@ function BodyMetricsContent() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {entries.length === 0 ? (
+          {isHistoryError ? (
+            <QueryErrorState
+              title="Unable to load measurement history"
+              onRetry={() => void refetchHistory()}
+              compact
+            />
+          ) : entries.length === 0 ? (
             <p className="text-xs text-muted-foreground">
               No measurement records found for the selected timeframe.
             </p>

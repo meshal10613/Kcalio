@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { QueryErrorState } from "@/components/ui/query-error-state";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WORKOUT_SPLIT_META } from "@/lib/utils";
 import {
@@ -25,7 +26,7 @@ export function AdminExercisesView() {
   const [envFilter, setEnvFilter] = useState<WorkoutEnvironment>("HOME");
   const [search, setSearch] = useState("");
 
-  const { data, isLoading } = useGetCatalogExercisesQuery({
+  const { data, isLoading, isError, refetch } = useGetCatalogExercisesQuery({
     environment: envFilter,
     search: search.trim() || undefined,
   });
@@ -108,6 +109,12 @@ export function AdminExercisesView() {
             <div className="py-10 text-center text-sm text-muted-foreground">
               Loading catalog...
             </div>
+          ) : isError ? (
+            <QueryErrorState
+              title="Unable to load exercise catalog"
+              onRetry={() => void refetch()}
+              compact
+            />
           ) : exercises.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
               No exercises found. Click &ldquo;Sync from GitHub&rdquo; to populate.

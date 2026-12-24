@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { QueryErrorState } from "@/components/ui/query-error-state";
 import {
   Select,
   SelectContent,
@@ -156,7 +157,12 @@ function MealEntryModalForm({
   const [reqError, setReqError] = useState<string | null>(null);
 
   const trimmedSearch = searchTerm.trim();
-  const { data: searchedFoodsData, isFetching: isSearching } = useGetFoodsQuery(
+  const {
+    data: searchedFoodsData,
+    isFetching: isSearching,
+    isError: isFoodsError,
+    refetch: refetchFoods,
+  } = useGetFoodsQuery(
     trimmedSearch ? { search: trimmedSearch, limit: 30 } : { limit: 30 }
   );
   const [fetchMoreFoods, { isFetching: isLoadingMoreFoods }] =
@@ -170,8 +176,12 @@ function MealEntryModalForm({
     searchedFoodsData?.nextCursor,
     trimmedSearch
   );
-  const { data: myRequestsData, isLoading: isLoadingMyRequests } =
-    useGetMyFoodRequestsQuery();
+  const {
+    data: myRequestsData,
+    isLoading: isLoadingMyRequests,
+    isError: isMyRequestsError,
+    refetch: refetchMyRequests,
+  } = useGetMyFoodRequestsQuery();
 
   const [addMeal, { isLoading: isAdding }] = useAddMealMutation();
   const [updateMeal, { isLoading: isUpdating }] = useUpdateMealMutation();
@@ -369,7 +379,13 @@ function MealEntryModalForm({
             </div>
 
             <div className="max-h-44 space-y-1.5 overflow-y-auto rounded-lg border border-border/70 bg-muted/20 p-2">
-              {isSearching && catalogFoods.length === 0 ? (
+              {isFoodsError ? (
+                <QueryErrorState
+                  title="Unable to search foods"
+                  onRetry={() => void refetchFoods()}
+                  compact
+                />
+              ) : isSearching && catalogFoods.length === 0 ? (
                 <div className="flex items-center justify-center py-6 text-xs text-muted-foreground">
                   <Loader2 className="mr-2 size-4 animate-spin" />
                   Searching catalog...
@@ -687,6 +703,12 @@ function MealEntryModalForm({
             <Loader2 className="mr-2 size-4 animate-spin" />
             Loading your requests...
           </div>
+        ) : isMyRequestsError ? (
+          <QueryErrorState
+            title="Unable to load your requests"
+            onRetry={() => void refetchMyRequests()}
+            compact
+          />
         ) : myRequests.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
             You haven&apos;t requested any foods yet.

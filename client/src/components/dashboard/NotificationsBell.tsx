@@ -6,6 +6,7 @@ import { Bell, BellOff, BellRing, CheckCheck, Info } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { QueryErrorState } from "@/components/ui/query-error-state";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -78,7 +79,7 @@ export function NotificationsBell() {
   const router = useRouter();
   const dispatch = useAppDispatch();
 
-  const { data, refetch } = useGetNotificationsQuery({ limit: 20 });
+  const { data, isError, refetch } = useGetNotificationsQuery({ limit: 20 });
   const { data: keyData } = useGetPushPublicKeyQuery();
   const [markRead] = useMarkNotificationReadMutation();
   const [markAllRead, { isLoading: isMarkingAll }] =
@@ -293,7 +294,15 @@ export function NotificationsBell() {
 
         <DropdownMenuSeparator />
 
-        {notifications.length === 0 ? (
+        {isError ? (
+          <div className="p-2">
+            <QueryErrorState
+              title="Unable to load notifications"
+              onRetry={() => void refetch()}
+              compact
+            />
+          </div>
+        ) : notifications.length === 0 ? (
           <div className="py-6 text-center text-xs text-muted-foreground">
             No notifications yet.
           </div>

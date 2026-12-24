@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { QueryErrorState } from "@/components/ui/query-error-state";
 import {
   Select,
   SelectContent,
@@ -85,7 +86,12 @@ export function AdminFoodsPanel() {
   const [imageFile, setImageFile] = useState<File | null>(null);
 
   const foodFilterKey = `${search.trim()}|${needsImage}|${includeArchived}`;
-  const { data, isLoading } = useGetAdminFoodsQuery({
+  const {
+    data,
+    isLoading,
+    isError: isFoodsError,
+    refetch: refetchFoods,
+  } = useGetAdminFoodsQuery({
     search: search.trim() || undefined,
     needsImage,
     includeArchived,
@@ -249,6 +255,12 @@ export function AdminFoodsPanel() {
             <Loader2 className="mr-2 size-4 animate-spin" />
             Loading catalog...
           </div>
+        ) : isFoodsError ? (
+          <QueryErrorState
+            title="Unable to load food catalog"
+            onRetry={() => void refetchFoods()}
+            compact
+          />
         ) : (
           <div className="overflow-x-auto">
             <Table>
@@ -501,7 +513,12 @@ export function AdminFoodRequestsPanel() {
   const [finalImage, setFinalImage] = useState<File | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
 
-  const { data, isLoading } = useGetAdminFoodRequestsQuery({
+  const {
+    data,
+    isLoading,
+    isError: isRequestsError,
+    refetch: refetchRequests,
+  } = useGetAdminFoodRequestsQuery({
     status: statusFilter,
     limit: 50,
   });
@@ -632,6 +649,12 @@ export function AdminFoodRequestsPanel() {
             <Loader2 className="mr-2 size-4 animate-spin" />
             Loading requests...
           </div>
+        ) : isRequestsError ? (
+          <QueryErrorState
+            title="Unable to load food requests"
+            onRetry={() => void refetchRequests()}
+            compact
+          />
         ) : requests.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
             No {statusFilter.toLowerCase()} food requests.

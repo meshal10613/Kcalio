@@ -18,6 +18,7 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { QueryErrorState } from "@/components/ui/query-error-state";
 import {
   Card,
   CardContent,
@@ -167,10 +168,12 @@ export function AdminUsersView() {
               Loading users...
             </div>
           ) : isError ? (
-            <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
-              Failed to load users. Make sure you are signed in as an
-              administrator.
-            </div>
+            <QueryErrorState
+              title="Unable to load users"
+              message="Failed to load users. Make sure you are signed in as an administrator."
+              onRetry={() => void refetch()}
+              compact
+            />
           ) : (
             <div className="overflow-x-auto">
               <Table>

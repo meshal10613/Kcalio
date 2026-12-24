@@ -32,6 +32,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { QueryErrorState } from "@/components/ui/query-error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useGetAdminMonitorStatsQuery } from "@/store/api/authApi";
 
@@ -44,7 +45,17 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 export function AdminMonitorView() {
-  const { data, isLoading, refetch } = useGetAdminMonitorStatsQuery();
+  const { data, isLoading, isError, refetch } = useGetAdminMonitorStatsQuery();
+
+  if (isError) {
+    return (
+      <QueryErrorState
+        title="Unable to load monitor metrics"
+        message="Could not fetch platform statistics. Please retry."
+        onRetry={() => void refetch()}
+      />
+    );
+  }
 
   if (isLoading || !data) {
     return (
