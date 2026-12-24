@@ -574,6 +574,21 @@ export class AuthService {
       );
     }
 
+    if (user.status !== "PENDING") {
+      throw new BadRequestError(
+        AUTH_MESSAGES.INVALID_OTP,
+        AUTH_CODES.INVALID_OTP
+      );
+    }
+
+    const siteSettings = await this.settings?.getSettings();
+    if (siteSettings && !siteSettings.loginEnabled && user.role !== "ADMIN") {
+      throw new ForbiddenError(
+        "Sign-in is temporarily disabled by the administrator.",
+        "LOGIN_DISABLED"
+      );
+    }
+
     await this.verifyAccountOtpWithLockout(
       user.id,
       user.account.id,
@@ -863,7 +878,7 @@ export class AuthService {
       },
     });
 
-    if (!user || !user.account || user.status === "BLOCKED") {
+    if (!user || !user.account || user.status !== "PENDING") {
       return { message: AUTH_MESSAGES.OTP_SENT };
     }
 

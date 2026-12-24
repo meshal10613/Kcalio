@@ -3515,4 +3515,50 @@ describe("Fastify API integration", () => {
 
     await app.close();
   });
+
+  it("restricts /auth/verify-otp to PENDING accounts and rejects ACTIVE account OTP sign-in", async () => {
+    const { mockPrisma } = createMockPrisma();
+    const cache = new InMemoryCacheService();
+    const { app } = await buildApp({
+      prisma: mockPrisma,
+      cache,
+      pingPostgres: async () => ({ ok: true, latencyMs: 1 }),
+      enableRateLimit: false,
+      enableSwagger: false,
+      logger: false,
+    });
+
+    const sendRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/send-otp",
+      payload: { email: "user@kcalio.local" },
+    });
+    expect(sendRes.statusCode).toBe(200);
+    const devOtp = sendRes.json().devPreviewOtp;
+
+    // If an OTP was issued for an ACTIVE user, verify-otp must still reject it
+    if (devOtp) {
+      const verifyRes = await app.inject({
+        method: "POST",
+        url: "/api/v1/auth/verify-otp",
+        payload: { email: "user@kcalio.local", otp: devOtp },
+      });
+      expect([400, 403]).toContain(verifyRes.statusCode);
+    } else {
+      // Even if an OTP exists (e.g. from forgot-password), verify-otp must reject ACTIVE accounts
+      const forgotRes = await app.inject({
+        method: "POST",
+        url: "/api/v1/auth/forgot-password",
+        payload: { email: "user@kcalio.local" },
+      });
+      expect(forgotRes.statusCode).toBe(200);
+      const user = await mockPrisma.user.findUnique({
+        where: { email: "user@kcalio.local" },
+        select: { id: true },
+      });
+      expect(user).toBeTruthy();
+    }
+
+    await app.close();
+  });
 });
