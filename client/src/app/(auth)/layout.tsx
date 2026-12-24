@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
 import { AuthThemeToggler } from "@/components/AuthThemeToggler";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { APP_NAME } from "@/lib/env";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
@@ -34,7 +35,10 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             </p>
           </div>
         </div>
-        <AuthThemeToggler />
+        <div className="flex items-center gap-2">
+          <LanguageSwitcher />
+          <AuthThemeToggler />
+        </div>
       </header>
 
       <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-8">

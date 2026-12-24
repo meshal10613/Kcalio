@@ -64,7 +64,8 @@ import {
 } from "@/lib/utils";
 import { useAppSelector } from "@/store";
 import { useUpdateProfileMutation } from "@/store/api/authApi";
-import type { Gender } from "@/types/enum";
+import { useTranslation } from "@/i18n/I18nProvider";
+import type { ActivityLevel, DietaryPreference, FitnessGoal, Gender } from "@/types/enum";
 import type { UserProfile } from "@/types/user";
 
 const ACTIVITY_OPTIONS = [
@@ -162,10 +163,29 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
       : "",
   );
   const [activityLevel, setActivityLevel] = useState<string>("1.375");
+  const [fitnessGoal, setFitnessGoal] = useState<FitnessGoal>(
+    user.fitnessGoal ?? "MAINTAIN_WEIGHT"
+  );
+  const [dietaryPreference, setDietaryPreference] = useState<DietaryPreference>(
+    user.dietaryPreference ?? "BALANCED"
+  );
+  const [targetWeightInput, setTargetWeightInput] = useState<string>(
+    user.targetWeight !== null && user.targetWeight !== undefined
+      ? String(user.targetWeight)
+      : ""
+  );
   const [dailyCalorieGoal, setDailyCalorieGoal] = useState<number>(
     user.dailyCalorieGoal || 2000,
   );
   const [goalEditedManually, setGoalEditedManually] = useState(false);
+  const { t } = useTranslation();
+
+  const ACTIVITY_ENUM_MAP: Record<string, ActivityLevel> = {
+    "1.2": "SEDENTARY",
+    "1.375": "LIGHT",
+    "1.55": "MODERATE",
+    "1.725": "ACTIVE",
+  };
 
   const [updateProfile, { isLoading }] = useUpdateProfileMutation();
 
@@ -286,6 +306,10 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
     }
 
     try {
+      const parsedTargetWeight =
+        targetWeightInput.trim() !== "" && Number.isFinite(Number(targetWeightInput))
+          ? Number(targetWeightInput)
+          : null;
       await updateProfile({
         name: user.name,
         phoneNumber: phoneNumber.trim(),
@@ -296,7 +320,12 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
         dateOfBirth,
         height: heightNum,
         weight: weightNum,
+        targetWeight: parsedTargetWeight,
+        fitnessGoal,
+        activityLevel: ACTIVITY_ENUM_MAP[activityLevel] ?? "MODERATE",
+        dietaryPreference,
         dailyCalorieGoal,
+        autoCalculateCalories: !goalEditedManually,
       }).unwrap();
       toast.success("Your personalized body metrics & calorie goal are saved!");
       router.replace("/dashboard");
@@ -702,6 +731,66 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                           </Button>
                         </div>
                       )}
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="onboarding-fitness-goal">Fitness Goal</Label>
+                        <Select
+                          value={fitnessGoal}
+                          onValueChange={(val) => setFitnessGoal(val as FitnessGoal)}
+                        >
+                          <SelectTrigger id="onboarding-fitness-goal" className="h-10">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="LOSE_WEIGHT">{t("goal.LOSE_WEIGHT")}</SelectItem>
+                            <SelectItem value="GAIN_WEIGHT">{t("goal.GAIN_WEIGHT")}</SelectItem>
+                            <SelectItem value="GAIN_MUSCLE">{t("goal.GAIN_MUSCLE")}</SelectItem>
+                            <SelectItem value="BODY_RECOMPOSITION">{t("goal.BODY_RECOMPOSITION")}</SelectItem>
+                            <SelectItem value="MAINTAIN_WEIGHT">{t("goal.MAINTAIN_WEIGHT")}</SelectItem>
+                            <SelectItem value="IMPROVE_FITNESS">{t("goal.IMPROVE_FITNESS")}</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="onboarding-dietary">Dietary Preference</Label>
+                        <Select
+                          value={dietaryPreference}
+                          onValueChange={(val) =>
+                            setDietaryPreference(val as DietaryPreference)
+                          }
+                        >
+                          <SelectTrigger id="onboarding-dietary" className="h-10">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="BALANCED">{t("dietary.BALANCED")}</SelectItem>
+                            <SelectItem value="HIGH_PROTEIN">{t("dietary.HIGH_PROTEIN")}</SelectItem>
+                            <SelectItem value="LOW_CARB">{t("dietary.LOW_CARB")}</SelectItem>
+                            <SelectItem value="VEGETARIAN">{t("dietary.VEGETARIAN")}</SelectItem>
+                            <SelectItem value="HALAL_TRADITIONAL">{t("dietary.HALAL_TRADITIONAL")}</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="onboarding-target-weight">
+                          Target Weight (kg, optional)
+                        </Label>
+                        <Input
+                          id="onboarding-target-weight"
+                          type="number"
+                          min={20}
+                          max={400}
+                          step="0.5"
+                          placeholder="e.g. 65"
+                          value={targetWeightInput}
+                          onChange={(e) => setTargetWeightInput(e.target.value)}
+                          className="h-10 font-mono"
+                        />
+                      </div>
                     </div>
 
                     <div className="space-y-1.5">

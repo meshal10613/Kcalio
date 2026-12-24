@@ -1,12 +1,17 @@
 import { z } from "zod";
 import { isValidBirthDate, isValidTimeZone } from "../../lib/nutrition";
 import {
+  activityLevelSchema,
   avatarIdSchema,
   dailyStreaksSchema,
+  dietaryPreferenceSchema,
+  fitnessGoalSchema,
   genderSchema,
+  languageSchema,
   milestoneBadgeSchema,
   roleSchema,
   strongPasswordSchema,
+  themePreferenceSchema,
   userProfileDtoSchema,
   userStatusSchema,
 } from "../auth/auth.validation";
@@ -76,6 +81,21 @@ export const updateProfileBodySchema = z.object({
     .optional(),
   gender: genderSchema.nullable().optional(),
   avatar: avatarIdSchema.nullable().optional(),
+  fitnessGoal: fitnessGoalSchema.optional(),
+  targetWeight: z
+    .union([
+      z.coerce
+        .number()
+        .min(USERS_LIMITS.WEIGHT_MIN, "Target weight must be at least 20 kg.")
+        .max(USERS_LIMITS.WEIGHT_MAX, "Target weight cannot exceed 400 kg."),
+      z.null(),
+    ])
+    .optional(),
+  activityLevel: activityLevelSchema.optional(),
+  dietaryPreference: dietaryPreferenceSchema.optional(),
+  preferredLanguage: languageSchema.optional(),
+  themePreference: themePreferenceSchema.optional(),
+  autoCalculateCalories: z.boolean().optional(),
   timezone: z
     .string()
     .trim()

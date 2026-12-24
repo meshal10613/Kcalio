@@ -54,6 +54,12 @@ export interface UserDtoSource {
   gender: string | null;
   avatar?: string | null;
   dailyCalorieGoal: number;
+  fitnessGoal?: string;
+  targetWeight?: number | null;
+  activityLevel?: string;
+  dietaryPreference?: string;
+  preferredLanguage?: string;
+  themePreference?: string;
   timezone?: string;
   createdAt?: Date;
   updatedAt?: Date;

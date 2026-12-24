@@ -19,6 +19,7 @@ import {
   Utensils,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PersonalizedPlanCard } from "@/components/dashboard/PersonalizedPlanCard";
 import { DailyGoalProgressBar } from "@/components/dashboard/DailyGoalProgressBar";
 import { FoodImage } from "@/components/dashboard/FoodImage";
 import type { MealModalPrefill } from "@/components/dashboard/MealEntryModal";
@@ -417,6 +418,12 @@ function UserDashboardContent({
 
       {/* 3 Daily Consistency Streaks (Animated Fire) */}
       <StreaksPanel streaks={user?.streaks} />
+
+      {/* Personalized Nutrition & Fitness Plan */}
+      <PersonalizedPlanCard
+        fitnessGoal={user?.fitnessGoal}
+        recommendations={user?.recommendations}
+      />
 
       {/* Quick Workout Burn & Body Architecture Links */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

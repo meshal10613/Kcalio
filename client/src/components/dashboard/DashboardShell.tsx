@@ -19,11 +19,13 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AuthThemeToggler } from "@/components/AuthThemeToggler";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import {
   NotificationsBell,
   unsubscribeCurrentPushDevice,
 } from "@/components/dashboard/NotificationsBell";
 import { UserAvatar } from "@/components/UserAvatar";
+import { useTranslation } from "@/i18n/I18nProvider";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -40,32 +42,10 @@ import { useLogoutMutation } from "@/store/api/authApi";
 import { useDeletePushSubscriptionMutation } from "@/store/api/notificationsApi";
 import { useGetPublicSiteSettingsQuery } from "@/store/api/settingsApi";
 
-const NAV_ITEMS = [
-  {
-    href: "/dashboard",
-    label: "Nutrition Overview",
-    icon: LayoutDashboard,
-  },
-  {
-    href: "/dashboard/body",
-    label: "Body & Architecture",
-    icon: Activity,
-  },
-  {
-    href: "/dashboard/workouts",
-    label: "Workouts & Burn",
-    icon: Dumbbell,
-  },
-  {
-    href: "/profile",
-    label: "Profile & Goal",
-    icon: UserCircle,
-  },
-];
-
 export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { t } = useTranslation();
   const user = useAppSelector((state) => state.user.user);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -79,41 +59,62 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       ? [
           {
             href: "/admin",
-            label: "System Monitor",
+            label: t("nav.admin.monitor"),
             icon: LayoutDashboard,
           },
           {
             href: "/admin/users",
-            label: "Users",
+            label: t("nav.admin.users"),
             icon: Users,
           },
           {
             href: "/admin/foods",
-            label: "Foods",
+            label: t("nav.admin.foods"),
             icon: UtensilsCrossed,
           },
           {
             href: "/admin/requests",
-            label: "Requests",
+            label: t("nav.admin.requests"),
             icon: ClipboardList,
           },
           {
             href: "/admin/exercises",
-            label: "Workouts",
+            label: t("nav.admin.exercises"),
             icon: Dumbbell,
           },
           {
             href: "/admin/settings",
-            label: "Settings",
+            label: t("nav.admin.settings"),
             icon: Settings,
           },
           {
             href: "/profile",
-            label: "Profile",
+            label: t("nav.admin.profile"),
             icon: UserCircle,
           },
         ]
-      : NAV_ITEMS;
+      : [
+          {
+            href: "/dashboard",
+            label: t("nav.dashboard"),
+            icon: LayoutDashboard,
+          },
+          {
+            href: "/dashboard/body",
+            label: t("nav.body"),
+            icon: Activity,
+          },
+          {
+            href: "/dashboard/workouts",
+            label: t("nav.workouts"),
+            icon: Dumbbell,
+          },
+          {
+            href: "/profile",
+            label: t("nav.profile"),
+            icon: UserCircle,
+          },
+        ];
 
   async function handleLogout() {
     try {
@@ -280,6 +281,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
           <div className="flex items-center gap-2">
             <NotificationsBell />
+            <LanguageSwitcher />
             <AuthThemeToggler />
 
             <DropdownMenu>

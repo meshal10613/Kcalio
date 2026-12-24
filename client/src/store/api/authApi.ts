@@ -1,6 +1,11 @@
 import { baseApi } from "@/store/api/baseApi";
 import { clearUser, setUser, updateUserFields } from "@/store/userSlice";
-import type { UserStatus } from "@/types/enum";
+import type {
+  ActivityLevel,
+  DietaryPreference,
+  FitnessGoal,
+  UserStatus,
+} from "@/types/enum";
 import type {
   AdminMonitorStats,
   AdminUserSummary,
@@ -80,6 +85,13 @@ export interface UpdateProfileRequest {
   weight?: number | null;
   gender?: "MAN" | "WOMAN" | null;
   avatar?: string | null;
+  fitnessGoal?: FitnessGoal;
+  targetWeight?: number | null;
+  activityLevel?: ActivityLevel;
+  dietaryPreference?: DietaryPreference;
+  preferredLanguage?: "en" | "bn";
+  themePreference?: "light" | "dark" | "system";
+  autoCalculateCalories?: boolean;
 }
 
 export interface AdminUpdateStatusRequest {

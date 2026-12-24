@@ -3,6 +3,9 @@
 import { useSyncExternalStore } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
+import { useTranslation } from "@/i18n/I18nProvider";
+import { useAppSelector } from "@/store";
+import { useUpdateProfileMutation } from "@/store/api/authApi";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -15,11 +18,25 @@ const emptySubscribe = () => () => {};
 
 export function AuthThemeToggler() {
   const { theme, resolvedTheme, setTheme } = useTheme();
+  const { t } = useTranslation();
+  const user = useAppSelector((state) => state.user.user);
+  const [updateProfile] = useUpdateProfileMutation();
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false
   );
+
+  function selectTheme(next: "light" | "dark" | "system") {
+    setTheme(next);
+    if (user) {
+      void updateProfile({
+        name: user.name,
+        dailyCalorieGoal: user.dailyCalorieGoal,
+        themePreference: next,
+      }).catch(() => undefined);
+    }
+  }
 
   const isDark = mounted && resolvedTheme === "dark";
 
@@ -46,39 +63,39 @@ export function AuthThemeToggler() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
         <DropdownMenuItem
-          onClick={() => setTheme("light")}
+          onClick={() => selectTheme("light")}
           className="flex items-center justify-between"
         >
           <span className="flex items-center gap-2">
             <Sun className="size-4 text-amber-500" aria-hidden="true" />
-            Light
+            {t("theme.light")}
           </span>
           {mounted && theme === "light" && (
-            <span className="text-xs text-primary font-medium">Active</span>
+            <span className="text-xs text-primary font-medium">{t("theme.active")}</span>
           )}
         </DropdownMenuItem>
         <DropdownMenuItem
-          onClick={() => setTheme("dark")}
+          onClick={() => selectTheme("dark")}
           className="flex items-center justify-between"
         >
           <span className="flex items-center gap-2">
             <Moon className="size-4 text-sky-400" aria-hidden="true" />
-            Dark
+            {t("theme.dark")}
           </span>
           {mounted && theme === "dark" && (
-            <span className="text-xs text-primary font-medium">Active</span>
+            <span className="text-xs text-primary font-medium">{t("theme.active")}</span>
           )}
         </DropdownMenuItem>
         <DropdownMenuItem
-          onClick={() => setTheme("system")}
+          onClick={() => selectTheme("system")}
           className="flex items-center justify-between"
         >
           <span className="flex items-center gap-2">
             <Monitor className="size-4 text-muted-foreground" aria-hidden="true" />
-            System
+            {t("theme.system")}
           </span>
           {mounted && theme === "system" && (
-            <span className="text-xs text-primary font-medium">Active</span>
+            <span className="text-xs text-primary font-medium">{t("theme.active")}</span>
           )}
         </DropdownMenuItem>
       </DropdownMenuContent>

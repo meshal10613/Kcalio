@@ -412,3 +412,241 @@ export function inferFoodCategory(foodName: string): string {
   }
   return "Home-Cooked Meals";
 }
+
+
+export type FitnessGoal =
+  | "LOSE_WEIGHT"
+  | "GAIN_WEIGHT"
+  | "GAIN_MUSCLE"
+  | "BODY_RECOMPOSITION"
+  | "MAINTAIN_WEIGHT"
+  | "IMPROVE_FITNESS";
+
+export type ActivityLevel =
+  | "SEDENTARY"
+  | "LIGHT"
+  | "MODERATE"
+  | "ACTIVE"
+  | "VERY_ACTIVE";
+
+export type DietaryPreference =
+  | "BALANCED"
+  | "HIGH_PROTEIN"
+  | "LOW_CARB"
+  | "VEGETARIAN"
+  | "HALAL_TRADITIONAL";
+
+export const FITNESS_GOAL_VALUES = [
+  "LOSE_WEIGHT",
+  "GAIN_WEIGHT",
+  "GAIN_MUSCLE",
+  "BODY_RECOMPOSITION",
+  "MAINTAIN_WEIGHT",
+  "IMPROVE_FITNESS",
+] as const;
+
+export const ACTIVITY_LEVEL_VALUES = [
+  "SEDENTARY",
+  "LIGHT",
+  "MODERATE",
+  "ACTIVE",
+  "VERY_ACTIVE",
+] as const;
+
+export const DIETARY_PREFERENCE_VALUES = [
+  "BALANCED",
+  "HIGH_PROTEIN",
+  "LOW_CARB",
+  "VEGETARIAN",
+  "HALAL_TRADITIONAL",
+] as const;
+
+export const ACTIVITY_MULTIPLIER: Record<ActivityLevel, number> = {
+  SEDENTARY: 1.2,
+  LIGHT: 1.375,
+  MODERATE: 1.55,
+  ACTIVE: 1.725,
+  VERY_ACTIVE: 1.9,
+};
+
+export const GOAL_CALORIE_DELTA: Record<FitnessGoal, number> = {
+  LOSE_WEIGHT: -450,
+  GAIN_WEIGHT: 400,
+  GAIN_MUSCLE: 250,
+  BODY_RECOMPOSITION: -150,
+  MAINTAIN_WEIGHT: 0,
+  IMPROVE_FITNESS: 0,
+};
+
+export interface PersonalizedRecommendations {
+  recommendedCalories: number;
+  bmr: number | null;
+  tdee: number | null;
+  proteinGrams: number;
+  carbsGrams: number;
+  fatGrams: number;
+  dailyWaterGoalMl: number;
+  remainingWeightKg: number | null;
+  weightDirection: "lose" | "gain" | "maintain";
+  suggestedMealPlan: Array<{
+    slot: MealPeriod;
+    label: string;
+    targetKcal: number;
+    portionGrams: number;
+  }>;
+  foodAlternatives: Array<{
+    category: string;
+    primary: string;
+    alternative: string;
+  }>;
+  guidanceKeys: string[];
+}
+
+export function calculatePersonalizedRecommendations(input: {
+  weightKg: number | null | undefined;
+  heightCm: number | null | undefined;
+  age: number | null | undefined;
+  gender: Gender | null | undefined;
+  fitnessGoal?: FitnessGoal | null;
+  activityLevel?: ActivityLevel | null;
+  dietaryPreference?: DietaryPreference | null;
+  targetWeightKg?: number | null;
+  dailyCalorieGoalOverride?: number | null;
+}): PersonalizedRecommendations {
+  const goal: FitnessGoal = input.fitnessGoal ?? "MAINTAIN_WEIGHT";
+  const activity: ActivityLevel = input.activityLevel ?? "MODERATE";
+  const dietary: DietaryPreference = input.dietaryPreference ?? "BALANCED";
+
+  const bmr = calculateBmr({
+    weightKg: input.weightKg,
+    heightCm: input.heightCm,
+    age: input.age,
+    gender: input.gender,
+  });
+
+  const tdee =
+    bmr !== null ? Math.round(bmr * ACTIVITY_MULTIPLIER[activity]) : null;
+
+  const computedCalories =
+    tdee !== null
+      ? Math.max(800, Math.min(8000, tdee + GOAL_CALORIE_DELTA[goal]))
+      : (input.dailyCalorieGoalOverride ?? 2000);
+
+  const recommendedCalories =
+    input.dailyCalorieGoalOverride && input.dailyCalorieGoalOverride >= 800
+      ? input.dailyCalorieGoalOverride
+      : computedCalories;
+
+  let proteinPct = 0.25;
+  let carbsPct = 0.45;
+  let fatPct = 0.3;
+
+  if (goal === "GAIN_MUSCLE" || goal === "BODY_RECOMPOSITION") {
+    proteinPct = 0.32;
+    carbsPct = 0.43;
+    fatPct = 0.25;
+  } else if (goal === "LOSE_WEIGHT") {
+    proteinPct = 0.3;
+    carbsPct = 0.4;
+    fatPct = 0.3;
+  } else if (goal === "GAIN_WEIGHT") {
+    proteinPct = 0.24;
+    carbsPct = 0.5;
+    fatPct = 0.26;
+  }
+
+  if (dietary === "HIGH_PROTEIN") {
+    proteinPct = Math.max(proteinPct, 0.35);
+    carbsPct = Math.max(0.3, 1 - proteinPct - fatPct);
+  } else if (dietary === "LOW_CARB") {
+    carbsPct = 0.25;
+    proteinPct = 0.32;
+    fatPct = 0.43;
+  } else if (dietary === "VEGETARIAN") {
+    proteinPct = Math.max(0.22, proteinPct - 0.03);
+    carbsPct = 1 - proteinPct - fatPct;
+  }
+
+  const proteinGrams = Math.round((recommendedCalories * proteinPct) / 4);
+  const carbsGrams = Math.round((recommendedCalories * carbsPct) / 4);
+  const fatGrams = Math.round((recommendedCalories * fatPct) / 9);
+
+  const safeWeight = input.weightKg && input.weightKg > 0 ? input.weightKg : 65;
+  const activityWaterBonus =
+    activity === "ACTIVE" || activity === "VERY_ACTIVE"
+      ? 500
+      : activity === "MODERATE"
+        ? 250
+        : 0;
+  const dailyWaterGoalMl = Math.round(safeWeight * 35 + activityWaterBonus);
+
+  const remainingWeightKg =
+    input.weightKg && input.targetWeightKg
+      ? Number(Math.abs(input.weightKg - input.targetWeightKg).toFixed(1))
+      : null;
+
+  const weightDirection: "lose" | "gain" | "maintain" =
+    input.weightKg && input.targetWeightKg
+      ? input.weightKg > input.targetWeightKg + 0.2
+        ? "lose"
+        : input.weightKg < input.targetWeightKg - 0.2
+          ? "gain"
+          : "maintain"
+      : goal === "LOSE_WEIGHT"
+        ? "lose"
+        : goal === "GAIN_WEIGHT" || goal === "GAIN_MUSCLE"
+          ? "gain"
+          : "maintain";
+
+  const mealDistribution: Array<{ slot: MealPeriod; label: string; share: number }> = [
+    { slot: "BREAKFAST", label: "Breakfast", share: 0.25 },
+    { slot: "LUNCH", label: "Lunch", share: 0.35 },
+    { slot: "AFTERNOON_SNACK", label: "Afternoon snack", share: 0.12 },
+    { slot: "DINNER", label: "Dinner", share: 0.28 },
+  ];
+
+  const suggestedMealPlan = mealDistribution.map((item) => {
+    const targetKcal = Math.round(recommendedCalories * item.share);
+    const portionGrams = Math.round((targetKcal / 160) * 100);
+    return {
+      slot: item.slot,
+      label: item.label,
+      targetKcal,
+      portionGrams,
+    };
+  });
+
+  const foodAlternatives =
+    dietary === "VEGETARIAN"
+      ? [
+          { category: "Protein", primary: "Masoor Dal (Lentils)", alternative: "Paneer / Chickpeas" },
+          { category: "Grains", primary: "White Rice", alternative: "Brown Rice / Lal Ruti" },
+          { category: "Snacks", primary: "Fried Snacks", alternative: "Roasted Chana & Fruit" },
+        ]
+      : [
+          { category: "Protein", primary: "Beef Bhuna", alternative: "Grilled Chicken / Rui Fish" },
+          { category: "Grains", primary: "White Rice", alternative: "Lal Ruti (Whole Wheat)" },
+          { category: "Cooking Style", primary: "Rich Bhuna", alternative: "Light Jhol (-28% oil)" },
+        ];
+
+  const guidanceKeys = [
+    `guidance.goal.${goal}`,
+    `guidance.activity.${activity}`,
+    `guidance.dietary.${dietary}`,
+  ];
+
+  return {
+    recommendedCalories: computedCalories,
+    bmr,
+    tdee,
+    proteinGrams,
+    carbsGrams,
+    fatGrams,
+    dailyWaterGoalMl,
+    remainingWeightKg,
+    weightDirection,
+    suggestedMealPlan,
+    foodAlternatives,
+    guidanceKeys,
+  };
+}

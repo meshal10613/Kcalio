@@ -1,10 +1,48 @@
 import { z } from "zod";
 import { ALL_AVATAR_IDS } from "../../lib/avatars";
+import {
+  ACTIVITY_LEVEL_VALUES,
+  DIETARY_PREFERENCE_VALUES,
+  FITNESS_GOAL_VALUES,
+} from "../../lib/nutrition";
 
 export const roleSchema = z.enum(["USER", "ADMIN"]);
 export const userStatusSchema = z.enum(["PENDING", "ACTIVE", "BLOCKED"]);
 export const genderSchema = z.enum(["MAN", "WOMAN"]);
 export const avatarIdSchema = z.enum(ALL_AVATAR_IDS);
+export const fitnessGoalSchema = z.enum(FITNESS_GOAL_VALUES);
+export const activityLevelSchema = z.enum(ACTIVITY_LEVEL_VALUES);
+export const dietaryPreferenceSchema = z.enum(DIETARY_PREFERENCE_VALUES);
+export const languageSchema = z.enum(["en", "bn"]);
+export const themePreferenceSchema = z.enum(["light", "dark", "system"]);
+
+export const personalizedRecommendationsSchema = z.object({
+  recommendedCalories: z.number().int(),
+  bmr: z.number().int().nullable(),
+  tdee: z.number().int().nullable(),
+  proteinGrams: z.number().int(),
+  carbsGrams: z.number().int(),
+  fatGrams: z.number().int(),
+  dailyWaterGoalMl: z.number().int(),
+  remainingWeightKg: z.number().nullable(),
+  weightDirection: z.enum(["lose", "gain", "maintain"]),
+  suggestedMealPlan: z.array(
+    z.object({
+      slot: z.string(),
+      label: z.string(),
+      targetKcal: z.number().int(),
+      portionGrams: z.number().int(),
+    })
+  ),
+  foodAlternatives: z.array(
+    z.object({
+      category: z.string(),
+      primary: z.string(),
+      alternative: z.string(),
+    })
+  ),
+  guidanceKeys: z.array(z.string()),
+});
 
 export const errorResponseSchema = z.object({
   error: z.string(),
@@ -63,6 +101,13 @@ export const userProfileDtoSchema = z.object({
   gender: genderSchema.nullable(),
   avatar: avatarIdSchema.nullable(),
   dailyCalorieGoal: z.number().int(),
+  fitnessGoal: fitnessGoalSchema.optional(),
+  targetWeight: z.number().nullable().optional(),
+  activityLevel: activityLevelSchema.optional(),
+  dietaryPreference: dietaryPreferenceSchema.optional(),
+  preferredLanguage: languageSchema.optional(),
+  themePreference: themePreferenceSchema.optional(),
+  recommendations: personalizedRecommendationsSchema.optional(),
   timezone: z.string(),
   mustChangePassword: z.boolean(),
   needsOnboarding: z.boolean(),

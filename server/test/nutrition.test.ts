@@ -4,6 +4,7 @@ import {
   calculateBmi,
   calculateBmr,
   calculateMealCalories,
+  calculatePersonalizedRecommendations,
   calculateWorkoutCalories,
   dayRangeFromKey,
   getTodayDateKey,
@@ -96,5 +97,41 @@ describe("nutrition utilities", () => {
     expect(mapLegacyMealPeriod("AFTERNOON")).toBe("AFTERNOON_SNACK");
     expect(mapLegacyMealPeriod("EVENING")).toBe("DINNER");
     expect(mapLegacyMealPeriod("SNACK")).toBe("SUPPER");
+  });
+
+  it("computes personalized calorie, macro, water, and meal plan recommendations by goal", () => {
+    const lose = calculatePersonalizedRecommendations({
+      weightKg: 80,
+      heightCm: 175,
+      age: 30,
+      gender: "MAN",
+      fitnessGoal: "LOSE_WEIGHT",
+      activityLevel: "MODERATE",
+      dietaryPreference: "HIGH_PROTEIN",
+      targetWeightKg: 72,
+    });
+    expect(lose.bmr).toBe(1749);
+    expect(lose.tdee).toBe(2711);
+    expect(lose.recommendedCalories).toBe(2261);
+    expect(lose.proteinGrams).toBeGreaterThan(180);
+    expect(lose.dailyWaterGoalMl).toBe(3050);
+    expect(lose.remainingWeightKg).toBe(8);
+    expect(lose.weightDirection).toBe("lose");
+    expect(lose.suggestedMealPlan).toHaveLength(4);
+    expect(lose.foodAlternatives).toHaveLength(3);
+
+    const gain = calculatePersonalizedRecommendations({
+      weightKg: 58,
+      heightCm: 168,
+      age: 24,
+      gender: "WOMAN",
+      fitnessGoal: "GAIN_MUSCLE",
+      activityLevel: "ACTIVE",
+      dietaryPreference: "VEGETARIAN",
+      targetWeightKg: 63,
+    });
+    expect(gain.recommendedCalories).toBeGreaterThan(gain.tdee!);
+    expect(gain.weightDirection).toBe("gain");
+    expect(gain.remainingWeightKg).toBe(5);
   });
 });

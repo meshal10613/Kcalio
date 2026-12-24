@@ -1,4 +1,35 @@
-import type { Gender, Role, UserStatus } from "@/types/enum";
+import type {
+  ActivityLevel,
+  DietaryPreference,
+  FitnessGoal,
+  Gender,
+  Role,
+  UserStatus,
+} from "@/types/enum";
+
+export interface PersonalizedRecommendations {
+  recommendedCalories: number;
+  bmr: number | null;
+  tdee: number | null;
+  proteinGrams: number;
+  carbsGrams: number;
+  fatGrams: number;
+  dailyWaterGoalMl: number;
+  remainingWeightKg: number | null;
+  weightDirection: "lose" | "gain" | "maintain";
+  suggestedMealPlan: Array<{
+    slot: string;
+    label: string;
+    targetKcal: number;
+    portionGrams: number;
+  }>;
+  foodAlternatives: Array<{
+    category: string;
+    primary: string;
+    alternative: string;
+  }>;
+  guidanceKeys: string[];
+}
 
 export interface DailyStreaksSummary {
   workoutStreak: number;
@@ -80,6 +111,13 @@ export interface UserProfile {
   gender: Gender | null;
   avatar: string | null;
   dailyCalorieGoal: number;
+  fitnessGoal?: FitnessGoal;
+  targetWeight?: number | null;
+  activityLevel?: ActivityLevel;
+  dietaryPreference?: DietaryPreference;
+  preferredLanguage?: "en" | "bn";
+  themePreference?: "light" | "dark" | "system";
+  recommendations?: PersonalizedRecommendations;
   timezone?: string;
   mustChangePassword: boolean;
   needsOnboarding?: boolean;

@@ -75,7 +75,15 @@ import {
   useUpdateProfileMutation,
 } from "@/store/api/authApi";
 import { useGetFoodsQuery } from "@/store/api/mealsApi";
-import type { Gender } from "@/types/enum";
+import { useTheme } from "next-themes";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { useTranslation } from "@/i18n/I18nProvider";
+import type {
+  ActivityLevel,
+  DietaryPreference,
+  FitnessGoal,
+  Gender,
+} from "@/types/enum";
 import type { UserProfile } from "@/types/user";
 
 const CALORIE_GOAL_PRESETS = [
@@ -98,6 +106,8 @@ const TIMEZONE_OPTIONS = [
 
 function ProfileEditorForm({ user }: { user: UserProfile }) {
   const isAdmin = user.role === "ADMIN";
+  const { setTheme } = useTheme();
+  const { t, setLanguage } = useTranslation();
   const [name, setName] = useState(user.name);
   const [username, setUsername] = useState(
     isAdmin ? (user.username ?? "Kcalio") : (user.username ?? "")
@@ -109,6 +119,29 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
   const [dailyCalorieGoal, setDailyCalorieGoal] = useState(
     user.dailyCalorieGoal,
   );
+  const [fitnessGoal, setFitnessGoal] = useState<FitnessGoal>(
+    user.fitnessGoal ?? "MAINTAIN_WEIGHT"
+  );
+  const [activityLevel, setActivityLevel] = useState<ActivityLevel>(
+    user.activityLevel ?? "MODERATE"
+  );
+  const [dietaryPreference, setDietaryPreference] = useState<DietaryPreference>(
+    user.dietaryPreference ?? "BALANCED"
+  );
+  const [targetWeightInput, setTargetWeightInput] = useState(
+    user.targetWeight !== null && user.targetWeight !== undefined
+      ? String(user.targetWeight)
+      : ""
+  );
+  const [preferredLanguage, setPreferredLanguage] = useState<"en" | "bn">(
+    user.preferredLanguage === "bn" ? "bn" : "en"
+  );
+  const [themePreference, setThemePreference] = useState<"light" | "dark" | "system">(
+    user.themePreference === "dark" || user.themePreference === "system"
+      ? user.themePreference
+      : "light"
+  );
+  const [autoCalculateCalories, setAutoCalculateCalories] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState(user.phoneNumber ?? "");
   const [dateOfBirth, setDateOfBirth] = useState(user.dateOfBirth ?? "");
   const [gender, setGender] = useState<Gender | "">(user.gender ?? "");
@@ -178,6 +211,18 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
       avatar: isAdmin ? null : normalizedAvatar,
       height: heightInput.trim() === "" ? null : heightInput.trim(),
       weight: weightInput.trim() === "" ? null : weightInput.trim(),
+      ...(isAdmin
+        ? {}
+        : {
+            fitnessGoal,
+            activityLevel,
+            dietaryPreference,
+            targetWeight:
+              targetWeightInput.trim() === "" ? null : targetWeightInput.trim(),
+            autoCalculateCalories,
+          }),
+      preferredLanguage,
+      themePreference,
     });
 
     if (!parsed.success) {
@@ -188,7 +233,10 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
     }
 
     try {
-      await updateProfile(parsed.data).unwrap();
+      const res = await updateProfile(parsed.data).unwrap();
+      setDailyCalorieGoal(res.user.dailyCalorieGoal);
+      setLanguage(preferredLanguage);
+      setTheme(themePreference);
       toast.success("Profile and personal metrics updated!");
     } catch (err: unknown) {
       const msg =
@@ -216,12 +264,22 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
             <div>
               <CardTitle className="flex flex-wrap items-center gap-2 text-lg">
                 Profile &amp; Daily Calorie Target
-                <Badge variant="secondary" className="text-[10px]">
-                  {user.role}
-                </Badge>
-                <Badge variant="outline" className="text-[10px]">
-                  {user.status}
-                </Badge>
+                <StatusBadge
+                  tone={user.role === "ADMIN" ? "special" : "info"}
+                  label={user.role}
+                  className="text-[10px]"
+                />
+                <StatusBadge
+                  tone={
+                    user.status === "ACTIVE"
+                      ? "success"
+                      : user.status === "PENDING"
+                        ? "warning"
+                        : "danger"
+                  }
+                  label={t(`status.${user.status}`)}
+                  className="text-[10px]"
+                />
                 {computedAge !== null && (
                   <Badge variant="outline" className="text-[11px] font-mono">
                     {computedAge} yrs
@@ -454,6 +512,120 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                 onChange={(e) => setWeightInput(e.target.value)}
                 className="h-9 font-mono"
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-fitness-goal">Fitness Goal</Label>
+              <Select
+                value={fitnessGoal}
+                onValueChange={(val) => {
+                  setFitnessGoal(val as FitnessGoal);
+                  setAutoCalculateCalories(true);
+                }}
+              >
+                <SelectTrigger id="profile-fitness-goal" className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="LOSE_WEIGHT">{t("goal.LOSE_WEIGHT")}</SelectItem>
+                  <SelectItem value="GAIN_WEIGHT">{t("goal.GAIN_WEIGHT")}</SelectItem>
+                  <SelectItem value="GAIN_MUSCLE">{t("goal.GAIN_MUSCLE")}</SelectItem>
+                  <SelectItem value="BODY_RECOMPOSITION">{t("goal.BODY_RECOMPOSITION")}</SelectItem>
+                  <SelectItem value="MAINTAIN_WEIGHT">{t("goal.MAINTAIN_WEIGHT")}</SelectItem>
+                  <SelectItem value="IMPROVE_FITNESS">{t("goal.IMPROVE_FITNESS")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-target-weight">Target Weight (kg)</Label>
+              <Input
+                id="profile-target-weight"
+                type="number"
+                min={20}
+                max={400}
+                step="0.5"
+                placeholder="e.g. 65"
+                value={targetWeightInput}
+                onChange={(e) => setTargetWeightInput(e.target.value)}
+                className="h-9 font-mono"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-activity">Activity Level</Label>
+              <Select
+                value={activityLevel}
+                onValueChange={(val) => {
+                  setActivityLevel(val as ActivityLevel);
+                  setAutoCalculateCalories(true);
+                }}
+              >
+                <SelectTrigger id="profile-activity" className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="SEDENTARY">{t("activity.SEDENTARY")}</SelectItem>
+                  <SelectItem value="LIGHT">{t("activity.LIGHT")}</SelectItem>
+                  <SelectItem value="MODERATE">{t("activity.MODERATE")}</SelectItem>
+                  <SelectItem value="ACTIVE">{t("activity.ACTIVE")}</SelectItem>
+                  <SelectItem value="VERY_ACTIVE">{t("activity.VERY_ACTIVE")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-dietary">Dietary Preference</Label>
+              <Select
+                value={dietaryPreference}
+                onValueChange={(val) => setDietaryPreference(val as DietaryPreference)}
+              >
+                <SelectTrigger id="profile-dietary" className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="BALANCED">{t("dietary.BALANCED")}</SelectItem>
+                  <SelectItem value="HIGH_PROTEIN">{t("dietary.HIGH_PROTEIN")}</SelectItem>
+                  <SelectItem value="LOW_CARB">{t("dietary.LOW_CARB")}</SelectItem>
+                  <SelectItem value="VEGETARIAN">{t("dietary.VEGETARIAN")}</SelectItem>
+                  <SelectItem value="HALAL_TRADITIONAL">{t("dietary.HALAL_TRADITIONAL")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-language">{t("nav.language")}</Label>
+              <Select
+                value={preferredLanguage}
+                onValueChange={(val) => setPreferredLanguage(val as "en" | "bn")}
+              >
+                <SelectTrigger id="profile-language" className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="en">{t("lang.en")}</SelectItem>
+                  <SelectItem value="bn">{t("lang.bn")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-theme">Theme</Label>
+              <Select
+                value={themePreference}
+                onValueChange={(val) =>
+                  setThemePreference(val as "light" | "dark" | "system")
+                }
+              >
+                <SelectTrigger id="profile-theme" className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="light">{t("theme.light")}</SelectItem>
+                  <SelectItem value="dark">{t("theme.dark")}</SelectItem>
+                  <SelectItem value="system">{t("theme.system")}</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
               </>
             )}

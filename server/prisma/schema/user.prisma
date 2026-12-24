@@ -12,8 +12,14 @@ model User {
   weight                 Float?
   gender                 Gender?
   avatar                 String?
-  dailyCalorieGoal       Int        @default(2000)
-  timezone               String     @default("Asia/Dhaka")
+  dailyCalorieGoal       Int               @default(2000)
+  fitnessGoal            FitnessGoal       @default(MAINTAIN_WEIGHT)
+  targetWeight           Float?
+  activityLevel          ActivityLevel     @default(MODERATE)
+  dietaryPreference      DietaryPreference @default(BALANCED)
+  preferredLanguage      String            @default("en")
+  themePreference        String            @default("light")
+  timezone               String            @default("Asia/Dhaka")
   starterExercisesSeeded Boolean    @default(false)
   revokedBefore          DateTime?
   createdAt              DateTime   @default(now())

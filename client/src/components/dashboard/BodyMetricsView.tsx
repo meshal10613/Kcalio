@@ -37,6 +37,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { QueryErrorState } from "@/components/ui/query-error-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { useTranslation } from "@/i18n/I18nProvider";
 import {
   Table,
   TableBody,
@@ -104,6 +106,7 @@ export function BodyMetricsView() {
 
 function BodyMetricsContent() {
   const user = useAppSelector((state) => state.user.user);
+  const { t } = useTranslation();
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
@@ -357,16 +360,56 @@ function BodyMetricsContent() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <p className="text-xs font-medium text-muted-foreground">
-                Metabolic Baseline (BMR)
+                {t("body.goalWeight")}
               </p>
               <CalendarDays className="size-4 text-amber-500" aria-hidden="true" />
             </div>
-            <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums">
-              {liveBmr ? <AnimatedCounter value={liveBmr} suffix=" kcal" /> : "—"}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {summary?.totalEntries ?? 0} logged check-in(s) in window
-            </p>
+            {user?.targetWeight ? (
+              (() => {
+                const currentW = summary?.latestWeight ?? user.weight;
+                const diff =
+                  currentW !== null && currentW !== undefined
+                    ? Number((currentW - user.targetWeight).toFixed(1))
+                    : null;
+                const absDiff = diff !== null ? Math.abs(diff) : null;
+                const isAtGoal = absDiff !== null && absDiff <= 0.3;
+                return (
+                  <>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <span className="text-2xl font-bold tracking-tight tabular-nums">
+                        {user.targetWeight.toFixed(1)} kg
+                      </span>
+                      <StatusBadge
+                        tone={isAtGoal ? "success" : "info"}
+                        label={
+                          isAtGoal
+                            ? t("body.atGoal")
+                            : absDiff !== null
+                              ? `${absDiff} kg ${
+                                  diff! > 0
+                                    ? t("body.remainingToLose")
+                                    : t("body.remainingToGain")
+                                }`
+                              : t("body.goalWeight")
+                        }
+                      />
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      BMR: {liveBmr ? `${liveBmr} kcal` : "—"} · {summary?.totalEntries ?? 0} log(s)
+                    </p>
+                  </>
+                );
+              })()
+            ) : (
+              <>
+                <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums">
+                  {liveBmr ? <AnimatedCounter value={liveBmr} suffix=" kcal" /> : "—"}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t("body.setTarget")} · {summary?.totalEntries ?? 0} log(s)
+                </p>
+              </>
+            )}
           </CardContent>
         </Card>
       </div>

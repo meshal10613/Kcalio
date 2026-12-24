@@ -43,3 +43,25 @@ export type WorkoutAnimationKey =
   | "full_body";
 
 export type MetricRange = "7d" | "30d" | "90d" | "all";
+
+export type FitnessGoal =
+  | "LOSE_WEIGHT"
+  | "GAIN_WEIGHT"
+  | "GAIN_MUSCLE"
+  | "BODY_RECOMPOSITION"
+  | "MAINTAIN_WEIGHT"
+  | "IMPROVE_FITNESS";
+
+export type ActivityLevel =
+  | "SEDENTARY"
+  | "LIGHT"
+  | "MODERATE"
+  | "ACTIVE"
+  | "VERY_ACTIVE";
+
+export type DietaryPreference =
+  | "BALANCED"
+  | "HIGH_PROTEIN"
+  | "LOW_CARB"
+  | "VEGETARIAN"
+  | "HALAL_TRADITIONAL";

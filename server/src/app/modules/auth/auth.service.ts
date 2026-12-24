@@ -26,7 +26,11 @@ import {
 import {
   DEFAULT_TIMEZONE,
   calculateAge,
+  calculatePersonalizedRecommendations,
   toDateKey,
+  type ActivityLevel,
+  type DietaryPreference,
+  type FitnessGoal,
   type Gender,
   type Role,
   type UserStatus,
@@ -72,6 +76,25 @@ export function toUserProfileDTO(user: UserDtoSource): UserProfileDTO {
       ? (user.avatar as AvatarId)
       : null;
 
+  const age = calculateAge(user.dateOfBirth);
+  const fitnessGoal = (user.fitnessGoal as FitnessGoal | undefined) ?? "MAINTAIN_WEIGHT";
+  const activityLevel = (user.activityLevel as ActivityLevel | undefined) ?? "MODERATE";
+  const dietaryPreference =
+    (user.dietaryPreference as DietaryPreference | undefined) ?? "BALANCED";
+  const recommendations = isAdmin
+    ? undefined
+    : calculatePersonalizedRecommendations({
+        weightKg: user.weight,
+        heightCm: user.height,
+        age,
+        gender: (user.gender as Gender | null) ?? null,
+        fitnessGoal,
+        activityLevel,
+        dietaryPreference,
+        targetWeightKg: user.targetWeight ?? null,
+        dailyCalorieGoalOverride: user.dailyCalorieGoal,
+      });
+
   return {
     id: user.id,
     name: user.name,
@@ -82,12 +105,22 @@ export function toUserProfileDTO(user: UserDtoSource): UserProfileDTO {
     isProfilePublic: isAdmin ? false : Boolean(user.isProfilePublic ?? true),
     phoneNumber: user.phoneNumber ?? null,
     dateOfBirth: user.dateOfBirth ? toDateKey(user.dateOfBirth) : null,
-    age: calculateAge(user.dateOfBirth),
+    age,
     height: user.height ?? null,
     weight: user.weight ?? null,
     gender: (user.gender as Gender | null) ?? null,
     avatar: normalizedAvatar,
     dailyCalorieGoal: user.dailyCalorieGoal,
+    fitnessGoal,
+    targetWeight: user.targetWeight ?? null,
+    activityLevel,
+    dietaryPreference,
+    preferredLanguage: user.preferredLanguage === "bn" ? "bn" : "en",
+    themePreference:
+      user.themePreference === "dark" || user.themePreference === "system"
+        ? user.themePreference
+        : "light",
+    ...(recommendations ? { recommendations } : {}),
     timezone: user.timezone || DEFAULT_TIMEZONE,
     mustChangePassword: Boolean(user.account?.mustChangePassword ?? false),
     needsOnboarding,

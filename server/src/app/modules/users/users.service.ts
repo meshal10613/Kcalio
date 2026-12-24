@@ -23,10 +23,14 @@ import {
   calculateAge,
   calculateBmi,
   calculateBmr,
+  calculatePersonalizedRecommendations,
   DEFAULT_TIMEZONE,
   getTodayDateKey,
   parseCalendarDate,
   toDateKey,
+  type ActivityLevel,
+  type DietaryPreference,
+  type FitnessGoal,
   type Gender,
   type Role,
   type UserStatus,
@@ -153,7 +157,19 @@ export class UsersService {
   ): Promise<UserProfileDTO> {
     const existing = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { role: true, gender: true, avatar: true, weight: true, height: true, username: true },
+      select: {
+        role: true,
+        gender: true,
+        avatar: true,
+        weight: true,
+        height: true,
+        dateOfBirth: true,
+        fitnessGoal: true,
+        activityLevel: true,
+        dietaryPreference: true,
+        targetWeight: true,
+        username: true,
+      },
     });
     if (!existing) {
       throw new NotFoundError(USERS_MESSAGES.USER_NOT_FOUND);
@@ -232,7 +248,48 @@ export class UsersService {
             name: input.name,
             username: nextUsername,
             isProfilePublic: nextIsProfilePublic,
-            dailyCalorieGoal: input.dailyCalorieGoal,
+            dailyCalorieGoal: input.autoCalculateCalories
+              ? calculatePersonalizedRecommendations({
+                  weightKg:
+                    input.weight !== undefined ? input.weight : existing.weight,
+                  heightCm:
+                    input.height !== undefined ? input.height : existing.height,
+                  age: calculateAge(
+                    input.dateOfBirth !== undefined
+                      ? input.dateOfBirth
+                        ? parseCalendarDate(input.dateOfBirth)
+                        : null
+                      : existing.dateOfBirth
+                  ),
+                  gender:
+                    input.gender !== undefined
+                      ? input.gender
+                      : ((existing.gender as Gender | null) ?? null),
+                  fitnessGoal:
+                    input.fitnessGoal ??
+                    (existing.fitnessGoal as FitnessGoal | undefined) ??
+                    "MAINTAIN_WEIGHT",
+                  activityLevel:
+                    input.activityLevel ??
+                    (existing.activityLevel as ActivityLevel | undefined) ??
+                    "MODERATE",
+                  dietaryPreference:
+                    input.dietaryPreference ??
+                    (existing.dietaryPreference as DietaryPreference | undefined) ??
+                    "BALANCED",
+                  targetWeightKg:
+                    input.targetWeight !== undefined
+                      ? input.targetWeight
+                      : existing.targetWeight,
+                }).recommendedCalories
+              : input.dailyCalorieGoal,
+            fitnessGoal: input.fitnessGoal,
+            targetWeight:
+              input.targetWeight !== undefined ? input.targetWeight : undefined,
+            activityLevel: input.activityLevel,
+            dietaryPreference: input.dietaryPreference,
+            preferredLanguage: input.preferredLanguage,
+            themePreference: input.themePreference,
             timezone: input.timezone,
             phoneNumber:
               input.phoneNumber !== undefined ? input.phoneNumber || null : undefined,

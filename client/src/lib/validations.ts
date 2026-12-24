@@ -224,6 +224,40 @@ export const updateProfileSchema = z.object({
     .optional(),
   gender: GenderSchema.nullable().optional(),
   avatar: AvatarIdSchema.nullable().optional(),
+  fitnessGoal: z
+    .enum([
+      "LOSE_WEIGHT",
+      "GAIN_WEIGHT",
+      "GAIN_MUSCLE",
+      "BODY_RECOMPOSITION",
+      "MAINTAIN_WEIGHT",
+      "IMPROVE_FITNESS",
+    ])
+    .optional(),
+  targetWeight: z
+    .union([
+      z.coerce
+        .number()
+        .min(20, "Target weight must be at least 20 kg.")
+        .max(400, "Target weight cannot exceed 400 kg."),
+      z.null(),
+    ])
+    .optional(),
+  activityLevel: z
+    .enum(["SEDENTARY", "LIGHT", "MODERATE", "ACTIVE", "VERY_ACTIVE"])
+    .optional(),
+  dietaryPreference: z
+    .enum([
+      "BALANCED",
+      "HIGH_PROTEIN",
+      "LOW_CARB",
+      "VEGETARIAN",
+      "HALAL_TRADITIONAL",
+    ])
+    .optional(),
+  preferredLanguage: z.enum(["en", "bn"]).optional(),
+  themePreference: z.enum(["light", "dark", "system"]).optional(),
+  autoCalculateCalories: z.boolean().optional(),
 });
 
 export const createMealSchema = z.object({
