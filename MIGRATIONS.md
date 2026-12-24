@@ -97,3 +97,19 @@ If only slot labels or food links need to be reverted without dropping new rows:
    SELECT COUNT(*) AS meal_rows, COALESCE(SUM("totalKcal"), 0) AS total_kcal FROM "MealLog";
    ```
 3. **Clear cached dashboard stats** in Redis (`FLUSHDB` or bump `kcalio:v:dash:<userId>`).
+
+---
+
+## 4. Production `prisma migrate deploy` & Split-Subdomain Cookies
+
+- **Baselining an existing database** (created earlier via `db push`):
+  ```bash
+  pnpm --dir server exec prisma migrate resolve --applied 0001_baseline
+  pnpm --dir server db:migrate
+  ```
+- **Seeding separately** (never run automatically on every container boot):
+  ```bash
+  pnpm --dir server db:seed
+  ```
+- **Split client/API subdomains** (e.g. `https://app.example.com` and `https://api.example.com`):
+  Set `COOKIE_DOMAIN=.example.com`, `COOKIE_SECURE=true`, and `COOKIE_SAME_SITE=lax` (or `none` if cross-site) on the server so the Next.js proxy on `app.example.com` can read `access_token` and `refresh_token` cookies. `IMAGE_PUBLIC_BASE_URL` is required in production when `STORAGE_DRIVER=local`.

@@ -4526,4 +4526,31 @@ describe("Fastify API integration", () => {
 
     await app.close();
   });
+
+  it("validates production IMAGE_PUBLIC_BASE_URL and split-subdomain COOKIE_DOMAIN", async () => {
+    const { resolveImagePublicBaseUrl, validateCookieDomainConfig } = await import(
+      "../src/app/config/env"
+    );
+
+    expect(() =>
+      resolveImagePublicBaseUrl("", "local", 5000, "production")
+    ).toThrow(/IMAGE_PUBLIC_BASE_URL/);
+    expect(
+      resolveImagePublicBaseUrl("https://cdn.example.com/uploads/", "local", 5000, "production")
+    ).toBe("https://cdn.example.com/uploads");
+
+    expect(() =>
+      validateCookieDomainConfig({
+        cookieDomain: ".other.com",
+        clientUrl: "https://app.example.com",
+      })
+    ).toThrow(/COOKIE_DOMAIN/);
+
+    expect(
+      validateCookieDomainConfig({
+        cookieDomain: ".example.com",
+        clientUrl: "https://app.example.com",
+      })
+    ).toBe(".example.com");
+  });
 });

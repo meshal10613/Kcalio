@@ -151,7 +151,62 @@ export function validateVapidConfig(
   return { publicKey: pub, privateKey: priv, subject: subj };
 }
 
+export function resolveImagePublicBaseUrl(
+  rawValue: string,
+  storageDriver: "local" | "s3" = raw.STORAGE_DRIVER,
+  port: number = raw.PORT,
+  nodeEnv: string = raw.NODE_ENV
+): string {
+  const trimmed = rawValue.trim();
+  if (trimmed) {
+    return trimmed.replace(/\/+$/, "");
+  }
+  if (nodeEnv === "production" && storageDriver === "local") {
+    throw new Error(
+      "IMAGE_PUBLIC_BASE_URL is required in production when STORAGE_DRIVER=local."
+    );
+  }
+  return `http://127.0.0.1:${port}/uploads`;
+}
+
+export function validateCookieDomainConfig(config: {
+  cookieDomain: string;
+  clientUrl: string;
+}): string | undefined {
+  const domain = config.cookieDomain.trim();
+  if (!domain) {
+    return undefined;
+  }
+  if (domain.includes("://") || domain.includes("/") || domain.includes(":")) {
+    throw new Error(
+      "COOKIE_DOMAIN must be a bare domain (e.g. .example.com) without scheme, port, or path."
+    );
+  }
+
+  const normalizedDomain = domain.replace(/^\.+/, "").toLowerCase();
+  const clientHost = new URL(config.clientUrl).hostname.toLowerCase();
+  const isLoopback = clientHost === "localhost" || clientHost === "127.0.0.1";
+  if (
+    !isLoopback &&
+    clientHost !== normalizedDomain &&
+    !clientHost.endsWith(`.${normalizedDomain}`)
+  ) {
+    throw new Error(
+      `COOKIE_DOMAIN (${domain}) does not cover CLIENT_URL host (${clientHost}); Next.js proxy will not receive auth cookies.`
+    );
+  }
+
+  return domain;
+}
+
 const vapidResolved = validateVapidConfig(raw);
+const cookieDomainNormalized = validateCookieDomainConfig({
+  cookieDomain: raw.COOKIE_DOMAIN,
+  clientUrl: raw.CLIENT_URL,
+});
+const imagePublicBaseUrlResolved = resolveImagePublicBaseUrl(
+  raw.IMAGE_PUBLIC_BASE_URL
+);
 
 const cookieSecureResolved =
   raw.COOKIE_SAME_SITE === "none"
@@ -171,7 +226,7 @@ export const env = {
   TRUSTED_PROXIES_LIST: raw.TRUSTED_PROXIES.split(",")
     .map((ip) => ip.trim())
     .filter(Boolean),
-  COOKIE_DOMAIN_NORMALIZED: raw.COOKIE_DOMAIN ? raw.COOKIE_DOMAIN : undefined,
+  COOKIE_DOMAIN_NORMALIZED: cookieDomainNormalized,
   COOKIE_SECURE_RESOLVED: cookieSecureResolved,
   SWAGGER_ENABLED_RESOLVED:
     raw.SWAGGER_ENABLED === "true"
@@ -183,9 +238,7 @@ export const env = {
     raw.CRON_ENABLED === "false"
       ? false
       : raw.NODE_ENV !== "test",
-  IMAGE_PUBLIC_BASE_URL_RESOLVED:
-    raw.IMAGE_PUBLIC_BASE_URL ||
-    `http://127.0.0.1:${raw.PORT}/uploads`,
+  IMAGE_PUBLIC_BASE_URL_RESOLVED: imagePublicBaseUrlResolved,
   VAPID_PUBLIC_KEY: vapidResolved.publicKey,
   VAPID_PRIVATE_KEY: vapidResolved.privateKey,
   VAPID_SUBJECT: vapidResolved.subject,

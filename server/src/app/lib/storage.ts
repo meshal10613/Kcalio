@@ -158,7 +158,12 @@ export class S3StorageService implements StorageService {
 }
 
 export function createStorageService(): StorageService {
-  if (env.STORAGE_DRIVER === "s3" && env.S3_BUCKET) {
+  if (env.STORAGE_DRIVER === "s3") {
+    if (!env.S3_BUCKET.trim() || !env.S3_REGION.trim()) {
+      throw new Error(
+        "STORAGE_DRIVER=s3 requires S3_BUCKET and S3_REGION to be configured."
+      );
+    }
     return new S3StorageService();
   }
   return new LocalStorageService();

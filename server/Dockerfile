@@ -33,11 +33,11 @@ COPY . .
 RUN pnpm db:generate && pnpm build
 
 # -----------------------------------------------------------------------------
-# 3. Database schema push & seed runner
+# 3. Database migration runner (seed separately via pnpm db:seed)
 # -----------------------------------------------------------------------------
 FROM builder AS migrator
 WORKDIR /app
-CMD ["sh", "-c", "pnpm db:push && pnpm db:seed"]
+CMD ["pnpm", "db:migrate"]
 
 # -----------------------------------------------------------------------------
 # 4. Production dependencies only
