@@ -378,7 +378,11 @@ export function inferFoodCategory(foodName: string): string {
     lower.includes("paratha") ||
     lower.includes("bread") ||
     lower.includes("oats") ||
-    lower.includes("khichuri")
+    lower.includes("khichuri") ||
+    lower.includes("ভাত") ||
+    lower.includes("রুটি") ||
+    lower.includes("পরোটা") ||
+    lower.includes("খিচুড়ি")
   ) {
     return "Grains & Rice";
   }
@@ -392,7 +396,13 @@ export function inferFoodCategory(foodName: string): string {
     lower.includes("beef") ||
     lower.includes("mutton") ||
     lower.includes("egg") ||
-    lower.includes("dim")
+    lower.includes("dim") ||
+    lower.includes("মাছ") ||
+    lower.includes("ইলিশ") ||
+    lower.includes("রুই") ||
+    lower.includes("মুরগি") ||
+    lower.includes("মাংস") ||
+    lower.includes("ডিম")
   ) {
     return "Fish & Protein";
   }
@@ -400,7 +410,9 @@ export function inferFoodCategory(foodName: string): string {
     lower.includes("dal") ||
     lower.includes("lentil") ||
     lower.includes("chola") ||
-    lower.includes("boot")
+    lower.includes("boot") ||
+    lower.includes("ডাল") ||
+    lower.includes("ছোলা")
   ) {
     return "Dal & Legumes";
   }
@@ -412,7 +424,14 @@ export function inferFoodCategory(foodName: string): string {
     lower.includes("veg") ||
     lower.includes("kola") ||
     lower.includes("begun") ||
-    lower.includes("aloo")
+    lower.includes("aloo") ||
+    lower.includes("তরকারি") ||
+    lower.includes("ভাজি") ||
+    lower.includes("ভর্তা") ||
+    lower.includes("শাক") ||
+    lower.includes("আলু") ||
+    lower.includes("বেগুন") ||
+    lower.includes("সবজি")
   ) {
     return "Vegetables & Torkari";
   }
@@ -422,7 +441,11 @@ export function inferFoodCategory(foodName: string): string {
     lower.includes("coffee") ||
     lower.includes("juice") ||
     lower.includes("milk") ||
-    lower.includes("lassi")
+    lower.includes("lassi") ||
+    lower.includes("চা") ||
+    lower.includes("কফি") ||
+    lower.includes("দুধ") ||
+    lower.includes("লাচ্ছি")
   ) {
     return "Beverages & Drinks";
   }
@@ -434,7 +457,11 @@ export function inferFoodCategory(foodName: string): string {
     lower.includes("mango") ||
     lower.includes("muri") ||
     lower.includes("chanachur") ||
-    lower.includes("snack")
+    lower.includes("snack") ||
+    lower.includes("পেয়ারা") ||
+    lower.includes("মুড়ি") ||
+    lower.includes("চানাচুর") ||
+    lower.includes("ফল")
   ) {
     return "Fruits & Snacks";
   }

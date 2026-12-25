@@ -718,6 +718,8 @@ export class UsersService {
       ),
       this.cache.del(cacheKeys.authUser(targetUserId)),
       this.cache.del(cacheKeys.userProfile(targetUserId)),
+      this.cache.del(cacheKeys.sessionUser(targetUserId)),
+      this.cache.del(cacheKeys.adminMonitorStats()),
       ...(updatedUser.username
         ? [this.cache.del(cacheKeys.publicProfile(updatedUser.username))]
         : []),

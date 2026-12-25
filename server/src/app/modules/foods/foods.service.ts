@@ -298,7 +298,10 @@ export class FoodsService {
         },
       });
 
-      await bumpCacheVersion(this.cache, cacheKeys.foodsCatalogVersion());
+      await Promise.all([
+        bumpCacheVersion(this.cache, cacheKeys.foodsCatalogVersion()),
+        this.cache.del(cacheKeys.adminMonitorStats()),
+      ]);
       return toFoodItemDTO(food);
     } catch (err) {
       await this.storage.deleteByUrls(saved.imageUrl, saved.thumbUrl);
@@ -392,7 +395,10 @@ export class FoodsService {
         await this.storage.deleteByUrls(existing.imageUrl, existing.thumbUrl);
       }
 
-      await bumpCacheVersion(this.cache, cacheKeys.foodsCatalogVersion());
+      await Promise.all([
+        bumpCacheVersion(this.cache, cacheKeys.foodsCatalogVersion()),
+        this.cache.del(cacheKeys.adminMonitorStats()),
+      ]);
       return toFoodItemDTO(updated);
     } catch (err) {
       if (uploaded) {
@@ -687,7 +693,10 @@ export class FoodsService {
         await this.storage.deleteByUrls(...result.replacedRequestUrls);
       }
 
-      await bumpCacheVersion(this.cache, cacheKeys.foodsCatalogVersion());
+      await Promise.all([
+        bumpCacheVersion(this.cache, cacheKeys.foodsCatalogVersion()),
+        this.cache.del(cacheKeys.adminMonitorStats()),
+      ]);
 
       if (this.notifications) {
         void this.notifications
@@ -748,7 +757,10 @@ export class FoodsService {
       };
     });
 
-    await this.storage.deleteByUrls(...oldUrls);
+    await Promise.all([
+      this.storage.deleteByUrls(...oldUrls),
+      this.cache.del(cacheKeys.adminMonitorStats()),
+    ]);
 
     if (this.notifications) {
       void this.notifications

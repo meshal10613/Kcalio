@@ -1,8 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Award, Lock } from "lucide-react";
+import { Award, CheckCircle2, Lock } from "lucide-react";
+import {
+  BadgeDetailsPopover,
+  computeBadgePopoverAnchor,
+  type BadgePopoverAnchor,
+} from "@/components/dashboard/BadgeDetailsPopover";
 import { MilestoneBadgeEmblem } from "@/components/dashboard/MilestoneBadgeEmblem";
+import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
@@ -23,8 +29,12 @@ export function BadgesPanel({
   onlyEarned?: boolean;
 }) {
   const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [popoverAnchor, setPopoverAnchor] = useState<BadgePopoverAnchor | null>(
+    null
+  );
 
   const allBadges = (badges ?? []).filter((b) => (onlyEarned ? b.earned : true));
+  const activeBadge = allBadges.find((b) => b.key === activeKey) ?? null;
 
   const isStreakBadge = (key: string) =>
     key.includes("STREAK") || key === "PERFECT_DAY_1";
@@ -56,14 +66,22 @@ export function BadgesPanel({
                 key={badge.key}
                 tabIndex={0}
                 aria-label={`${badge.title} (${badge.earned ? "Earned" : "Locked"})`}
-                onMouseEnter={() => setActiveKey(badge.key)}
-                onMouseLeave={() =>
-                  setActiveKey((prev) => (prev === badge.key ? null : prev))
-                }
-                onFocus={() => setActiveKey(badge.key)}
-                onBlur={() =>
-                  setActiveKey((prev) => (prev === badge.key ? null : prev))
-                }
+                onMouseEnter={(e) => {
+                  setActiveKey(badge.key);
+                  setPopoverAnchor(computeBadgePopoverAnchor(e.currentTarget));
+                }}
+                onMouseLeave={() => {
+                  setActiveKey((prev) => (prev === badge.key ? null : prev));
+                  setPopoverAnchor(null);
+                }}
+                onFocus={(e) => {
+                  setActiveKey(badge.key);
+                  setPopoverAnchor(computeBadgePopoverAnchor(e.currentTarget));
+                }}
+                onBlur={() => {
+                  setActiveKey((prev) => (prev === badge.key ? null : prev));
+                  setPopoverAnchor(null);
+                }}
                 className={cn(
                   "relative flex aspect-square cursor-pointer items-center justify-center rounded-md border border-border/60 bg-card p-2 transition-colors outline-none hover:border-primary/45 hover:bg-muted/20 focus-visible:ring-2 focus-visible:ring-primary/50",
                   isHovered && "border-primary/50 shadow-md"
@@ -99,7 +117,7 @@ export function BadgesPanel({
           {title}
         </CardTitle>
         <CardDescription>
-          Hover any badge to animate its crest.
+          Hover or focus any badge to inspect its requirement and animate its crest.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -114,6 +132,40 @@ export function BadgesPanel({
           </>
         )}
       </CardContent>
+
+      <BadgeDetailsPopover anchor={activeBadge ? popoverAnchor : null}>
+        {activeBadge && (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-foreground">
+                {activeBadge.title}
+              </p>
+              <Badge
+                variant="outline"
+                className="px-1.5 py-0 text-[10px] capitalize"
+              >
+                {activeBadge.tier}
+              </Badge>
+            </div>
+            <p className="text-[11px] leading-snug text-muted-foreground">
+              {activeBadge.description}
+            </p>
+            <div className="flex items-center gap-1 pt-0.5 text-[10px] font-medium">
+              {activeBadge.earned ? (
+                <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                  <CheckCircle2 className="size-3" aria-hidden="true" />
+                  Earned
+                </span>
+              ) : (
+                <span className="flex items-center gap-1 text-muted-foreground">
+                  <Lock className="size-3" aria-hidden="true" />
+                  Locked
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+      </BadgeDetailsPopover>
     </Card>
   );
 }

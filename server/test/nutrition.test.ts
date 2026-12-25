@@ -66,6 +66,14 @@ describe("nutrition utilities", () => {
     expect(inferFoodCategory("Dudh Cha")).toBe("Beverages & Drinks");
     expect(inferFoodCategory("Guava (Peyara)")).toBe("Fruits & Snacks");
     expect(inferFoodCategory("Special Khashir Korma")).toBe("Home-Cooked Meals");
+
+    // Bengali-only food names
+    expect(inferFoodCategory("সাদা ভাত")).toBe("Grains & Rice");
+    expect(inferFoodCategory("রুই মাছের ঝোল")).toBe("Fish & Protein");
+    expect(inferFoodCategory("মসুর ডাল")).toBe("Dal & Legumes");
+    expect(inferFoodCategory("আলু ভর্তা")).toBe("Vegetables & Torkari");
+    expect(inferFoodCategory("দুধ চা")).toBe("Beverages & Drinks");
+    expect(inferFoodCategory("পেয়ারা")).toBe("Fruits & Snacks");
   });
 
   it("resolves today's date key in the user's IANA timezone and omits defaults in updateMealBodySchema", () => {

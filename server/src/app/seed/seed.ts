@@ -297,6 +297,24 @@ export async function seedFoodPresets(
     }
   }
 
+  const LEGACY_FOOD_NORMALIZED_BY_NEW: Record<string, string> = {
+    "সাদা ভাত (cooked white rice)": "cooked white rice",
+    "লাল রুটি (whole wheat roti)": "lal ruti (whole wheat roti)",
+    "ঘরের পরোটা (home-cooked paratha)": "home-cooked paratha",
+    "কাঁচকলা তরকারি (kola torkari)": "kola torkari",
+    "রুই মাছের ঝোল (rui fish curry)": "mach curry (rui)",
+    "ইলিশ ভুনা (ilish bhuna)": "ilish bhuna",
+    "মুরগির মাংস (chicken curry)": "murgir mangsho (chicken curry)",
+    "মসুর ডাল (masoor dal)": "masoor dal",
+    "শাক ভাজি (spinach stir-fry)": "shak bhaji (spinach stir-fry)",
+    "ডিম ভাজি (omelette)": "dim bhaji / omelette",
+    "আলু ভর্তা (aloo bhorta)": "aloo bhorta",
+    "বেগুন ভর্তা (begun bhorta)": "begun bhorta",
+    "পেয়ারা (guava)": "guava (peyara)",
+    "মুড়ি ও চানাচুর (muri & chanachur)": "muri & chanachur",
+    "দুধ চা (milk tea)": "dudh cha (milk tea)",
+  };
+
   for (const item of BANGLADESHI_FOOD_PRESETS) {
     const normalizedName = item.name.trim().toLowerCase();
     const categoryId = categoryIdByNormalized.get(item.category.trim().toLowerCase()) ?? null;
@@ -304,7 +322,35 @@ export async function seedFoodPresets(
       where: { normalizedName },
       select: { id: true, categoryId: true },
     });
-    if (!existing) {
+    if (existing) {
+      if (!existing.categoryId && categoryId) {
+        await prisma.foodItem.update({
+          where: { id: existing.id },
+          data: { categoryId },
+        });
+      }
+      continue;
+    }
+
+    const legacyNormalized = LEGACY_FOOD_NORMALIZED_BY_NEW[normalizedName];
+    const legacyExisting = legacyNormalized
+      ? await prisma.foodItem.findUnique({
+          where: { normalizedName: legacyNormalized },
+          select: { id: true, categoryId: true },
+        })
+      : null;
+
+    if (legacyExisting) {
+      await prisma.foodItem.update({
+        where: { id: legacyExisting.id },
+        data: {
+          name: item.name,
+          normalizedName,
+          category: item.category,
+          ...(categoryId ? { categoryId } : {}),
+        },
+      });
+    } else {
       await prisma.foodItem.create({
         data: {
           createdById: adminId,
@@ -313,11 +359,6 @@ export async function seedFoodPresets(
           isActive: true,
           ...item,
         },
-      });
-    } else if (!existing.categoryId && categoryId) {
-      await prisma.foodItem.update({
-        where: { id: existing.id },
-        data: { categoryId },
       });
     }
   }
