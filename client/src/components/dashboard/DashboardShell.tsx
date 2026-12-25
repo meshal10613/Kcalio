@@ -156,31 +156,20 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-background">
       {/* Desktop Fixed Sidebar */}
       <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-sidebar-border lg:bg-sidebar">
-        <div className="flex h-16 items-center gap-2.5 border-b border-sidebar-border px-4">
+        <div className="flex h-16 items-center border-b border-sidebar-border px-4">
           <Link
             href={user?.role === Role.ADMIN ? "/admin" : "/dashboard"}
-            className="flex items-center gap-2.5"
+            aria-label={appName}
+            className="flex h-11 w-full items-center justify-center overflow-hidden rounded-md"
           >
-            <div className="flex size-10 items-center justify-center overflow-hidden rounded-md border border-border/60 bg-white shadow-2xs">
-              <Image
-                src="/logo/logo.webp"
-                alt={`${appName} logo`}
-                width={40}
-                height={40}
-                className="size-full object-contain p-0.5"
-                priority
-              />
-            </div>
-            <div>
-              <p className="text-sm font-bold tracking-tight text-sidebar-foreground">
-                {appName}
-              </p>
-              <p className="text-[11px] leading-none text-muted-foreground">
-                {user?.role === Role.ADMIN
-                  ? t("shell.adminSubtitle")
-                  : t("shell.userSubtitle")}
-              </p>
-            </div>
+            <Image
+              src="/logo/logo.webp"
+              alt={`${appName} logo`}
+              width={220}
+              height={44}
+              className="h-10 w-full object-contain"
+              priority
+            />
           </Link>
         </div>
 
@@ -280,19 +269,21 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               onClick={() => setMobileMenuOpen(false)}
             />
             <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col border-r border-border bg-sidebar p-4 shadow-xl">
-              <div className="flex items-center justify-between pb-4">
-                <div className="flex items-center gap-2">
-                  <div className="flex size-10 items-center justify-center overflow-hidden rounded-md border border-border/60 bg-white">
-                    <Image
-                      src="/logo/logo.webp"
-                      alt={`${appName} logo`}
-                      width={40}
-                      height={40}
-                      className="size-full object-contain p-0.5"
-                    />
-                  </div>
-                  <span className="font-bold text-foreground">{appName}</span>
-                </div>
+              <div className="flex items-center justify-between gap-2 pb-4">
+                <Link
+                  href={user?.role === Role.ADMIN ? "/admin" : "/dashboard"}
+                  aria-label={appName}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex h-10 flex-1 items-center overflow-hidden rounded-md"
+                >
+                  <Image
+                    src="/logo/logo.webp"
+                    alt={`${appName} logo`}
+                    width={200}
+                    height={40}
+                    className="h-9 w-full object-contain object-left"
+                  />
+                </Link>
                 <Button
                   type="button"
                   variant="ghost"

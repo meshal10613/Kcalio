@@ -34,7 +34,6 @@ export function RegisterView() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
   const [registerUser, { isLoading }] = useRegisterMutation();
@@ -72,7 +71,6 @@ export function RegisterView() {
       name,
       email,
       password,
-      confirmPassword,
     });
 
     if (!parsed.success) {
@@ -208,29 +206,6 @@ export function RegisterView() {
               Minimum 8 characters with 1 uppercase, 1 lowercase, 1 number, and
               1 special character.
             </p>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="register-confirm-password">Confirm Password</Label>
-            <div className="relative">
-              <Lock
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <Input
-                id="register-confirm-password"
-                name="confirmPassword"
-                type={showPassword ? "text" : "password"}
-                autoComplete="new-password"
-                required
-                placeholder="Repeat password"
-                value={confirmPassword}
-                onChange={(e) => {
-                  setConfirmPassword(e.target.value);
-                }}
-                className="h-10 pl-9"
-              />
-            </div>
           </div>
         </CardContent>
 

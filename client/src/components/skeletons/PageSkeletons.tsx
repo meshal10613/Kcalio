@@ -450,7 +450,6 @@ export function RegisterSkeleton() {
           <SkeletonFormField />
           <SkeletonFormField />
           <SkeletonFormField />
-          <SkeletonFormField />
           <Skeleton className="h-10 w-full rounded-md" />
         </div>
         <Skeleton className="mx-auto h-3.5 w-44" />
