@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 export default function NotFound() {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-background px-4 text-center">
-      <div className="mb-5 flex size-14 items-center justify-center rounded-2xl border border-border/80 bg-card shadow-xs">
+      <div className="mb-5 flex size-14 items-center justify-center rounded-2xl border border-border/80 bg-card shadow-sm">
         <Compass className="size-7 text-primary" aria-hidden="true" />
       </div>
       <p className="text-xs font-semibold uppercase tracking-widest text-primary">

@@ -35,7 +35,7 @@ export function StatsCard({
 }: StatsCardProps) {
   if (isLoading) {
     return (
-      <Card className={cn("border-border/70 bg-card shadow-xs", className)}>
+      <Card className={cn("border-border/60 bg-card kcalio-hover-lift", className)}>
         <CardContent className="p-5">
           <div className="flex items-start justify-between">
             <Skeleton className="h-4 w-28" />
@@ -51,7 +51,7 @@ export function StatsCard({
   return (
     <Card
       className={cn(
-        "border-border/70 bg-card shadow-xs transition-colors hover:border-border",
+        "border-border/60 bg-card kcalio-hover-lift transition-colors hover:border-border",
         className
       )}
     >

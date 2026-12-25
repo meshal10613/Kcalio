@@ -20,7 +20,7 @@ export function PersonalizedPlanCard({
   const goalLabel = fitnessGoal ? t(`goal.${fitnessGoal}`) : t("goal.MAINTAIN_WEIGHT");
 
   return (
-    <Card className="border-border/70 bg-card shadow-xs">
+    <Card className="border-border/60 bg-card kcalio-hover-lift">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>

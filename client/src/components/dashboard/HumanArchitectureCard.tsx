@@ -113,15 +113,15 @@ export function HumanArchitectureCard({
   return (
     <Card
       className={cn(
-        "kcalio-card-enter overflow-hidden border-border/70 bg-card shadow-xs",
+        "kcalio-card-enter min-w-0 overflow-hidden rounded-3xl border border-border bg-card shadow-sm",
         className
       )}
     >
       <CardHeader className="pb-3">
-        <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <CardTitle className="flex items-center gap-2 text-base font-semibold">
-              <Sparkles className="size-4 text-primary" aria-hidden="true" />
+            <CardTitle className="flex items-center gap-2 text-lg font-bold text-foreground sm:text-xl">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-lime-400/25 text-emerald-700 dark:bg-lime-400/15 dark:text-lime-300"><Sparkles className="size-4.5" aria-hidden="true" /></span>
               Human Architecture &amp; Metabolic Model
             </CardTitle>
             <CardDescription>
@@ -137,7 +137,7 @@ export function HumanArchitectureCard({
           </Badge>
         </div>
 
-        <div className="mt-2 flex flex-wrap gap-1.5" role="tablist" aria-label="Architecture focus zones">
+        <div className="kcalio-no-scrollbar -mx-1 mt-3 flex max-w-full gap-1.5 overflow-x-auto rounded-2xl border border-border bg-accent/70 p-1 dark:bg-card sm:mx-0 sm:inline-flex sm:flex-wrap" role="tablist" aria-label="Architecture focus zones">
           {focusTabs.map((tab) => (
             <button
               key={tab.id}
@@ -146,10 +146,10 @@ export function HumanArchitectureCard({
               aria-selected={focusZone === tab.id}
               onClick={() => setFocusZone(tab.id)}
               className={cn(
-                "rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
+                "min-h-10 shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-all focus-visible:ring-2 focus-visible:ring-lime-400 focus-visible:outline-none",
                 focusZone === tab.id
-                  ? "border-primary/40 bg-primary/15 text-primary"
-                  : "border-border/70 bg-muted/40 text-muted-foreground hover:text-foreground"
+                  ? "kcalio-lime-glow bg-lime-400 text-emerald-950 shadow-sm"
+                  : "text-muted-foreground hover:bg-card hover:text-foreground"
               )}
             >
               {tab.label}
@@ -158,12 +158,12 @@ export function HumanArchitectureCard({
         </div>
       </CardHeader>
 
-      <CardContent className="grid grid-cols-1 items-center gap-5 md:grid-cols-12">
+      <CardContent className="grid grid-cols-1 items-center gap-4 sm:gap-6 lg:grid-cols-12">
         {/* Interactive Biomechanical SVG Silhouette */}
-        <div className="relative flex flex-col items-center justify-center rounded-2xl border border-border/60 bg-gradient-to-b from-muted/40 via-background to-muted/30 p-3 md:col-span-5">
+        <div className="relative flex min-w-0 flex-col items-center justify-center overflow-hidden rounded-3xl border border-border bg-gradient-to-b from-accent/70 via-card to-accent/40 p-3 dark:from-lime-400/10 dark:via-card dark:to-card sm:p-4 lg:col-span-5 xl:col-span-4">
           <svg
             viewBox="0 0 260 280"
-            className="h-64 w-full max-w-[240px] select-none sm:h-72"
+            className="h-64 w-full max-w-[260px] select-none sm:h-80"
             role="img"
             aria-label={`Human architecture blueprint for ${resolvedHeight} cm, ${resolvedWeight} kg, BMI ${bmi}, BMR ${bmr} kcal`}
           >
@@ -355,21 +355,21 @@ export function HumanArchitectureCard({
         </div>
 
         {/* Live Physiological Telemetry */}
-        <div className="space-y-3 md:col-span-7">
-          <div className="grid grid-cols-2 gap-2.5">
+        <div className="min-w-0 space-y-3 sm:space-y-4 lg:col-span-7 xl:col-span-8">
+          <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-4">
             <div
               className={cn(
-                "rounded-xl border p-3 transition-colors",
+                "kcalio-hover-lift min-w-0 rounded-2xl border p-4 transition-colors",
                 focusZone === "proportion"
-                  ? "border-primary/40 bg-primary/8"
-                  : "border-border/70 bg-muted/30"
+                  ? "border-lime-400/70 bg-lime-400/15 dark:bg-lime-400/10"
+                  : "border-border bg-accent/50 dark:bg-card"
               )}
             >
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>Body Mass Index</span>
                 <Scale className="size-3.5 text-emerald-500" aria-hidden="true" />
               </div>
-              <p className="mt-1 text-xl font-bold tracking-tight tabular-nums">
+              <p className="mt-1.5 text-2xl font-extrabold tracking-tight break-words text-foreground tabular-nums">
                 {bmi}
               </p>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -379,17 +379,17 @@ export function HumanArchitectureCard({
 
             <div
               className={cn(
-                "rounded-xl border p-3 transition-colors",
+                "kcalio-hover-lift min-w-0 rounded-2xl border p-4 transition-colors",
                 focusZone === "metabolism"
-                  ? "border-primary/40 bg-primary/8"
-                  : "border-border/70 bg-muted/30"
+                  ? "border-lime-400/70 bg-lime-400/15 dark:bg-lime-400/10"
+                  : "border-border bg-accent/50 dark:bg-card"
               )}
             >
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>Resting BMR</span>
                 <Flame className="size-3.5 text-amber-500" aria-hidden="true" />
               </div>
-              <p className="mt-1 text-xl font-bold tracking-tight tabular-nums">
+              <p className="mt-1.5 text-2xl font-extrabold tracking-tight break-words text-foreground tabular-nums">
                 <AnimatedCounter value={bmr} suffix=" kcal" />
               </p>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -397,12 +397,12 @@ export function HumanArchitectureCard({
               </p>
             </div>
 
-            <div className="rounded-xl border border-border/70 bg-muted/30 p-3">
+            <div className="kcalio-hover-lift min-w-0 rounded-2xl border border-border bg-accent/50 p-4 dark:bg-card">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>Stature &amp; Frame</span>
                 <Ruler className="size-3.5 text-sky-500" aria-hidden="true" />
               </div>
-              <p className="mt-1 text-lg font-bold tracking-tight tabular-nums">
+              <p className="mt-1.5 text-xl font-extrabold tracking-tight break-words text-foreground tabular-nums sm:text-2xl">
                 {resolvedHeight} cm · {resolvedWeight} kg
               </p>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -412,17 +412,17 @@ export function HumanArchitectureCard({
 
             <div
               className={cn(
-                "rounded-xl border p-3 transition-colors",
+                "kcalio-hover-lift min-w-0 rounded-2xl border p-4 transition-colors",
                 focusZone === "energy"
-                  ? "border-primary/40 bg-primary/8"
-                  : "border-border/70 bg-muted/30"
+                  ? "border-lime-400/70 bg-lime-400/15 dark:bg-lime-400/10"
+                  : "border-border bg-accent/50 dark:bg-card"
               )}
             >
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>Active Daily Output</span>
                 <HeartPulse className="size-3.5 text-rose-500" aria-hidden="true" />
               </div>
-              <p className="mt-1 text-lg font-bold tracking-tight tabular-nums">
+              <p className="mt-1.5 text-xl font-extrabold tracking-tight break-words text-foreground tabular-nums sm:text-2xl">
                 {formatKcal(maintenanceTdee)} kcal
               </p>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -432,13 +432,13 @@ export function HumanArchitectureCard({
             </div>
           </div>
 
-          <div className="rounded-xl border border-border/70 bg-muted/25 p-3">
+          <div className="rounded-3xl border border-lime-400/40 bg-lime-400/10 p-4 dark:bg-lime-400/5 sm:p-5">
             <div className="flex items-start gap-2">
               <Activity
-                className="mt-0.5 size-4 shrink-0 text-primary"
+                className="mt-0.5 size-5 shrink-0 text-emerald-600 dark:text-lime-300"
                 aria-hidden="true"
               />
-              <div className="space-y-1 text-xs">
+              <div className="min-w-0 space-y-1 text-sm">
                 <p className="font-semibold text-foreground">
                   {focusZone === "overview" && "Biomechanical Frame Analysis"}
                   {focusZone === "metabolism" && "Metabolic Core Efficiency"}

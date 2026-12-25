@@ -106,7 +106,7 @@ export function StreaksPanel({
   ];
 
   return (
-    <Card className="overflow-hidden rounded-3xl border-border/70 bg-card shadow-xs">
+    <Card className="overflow-hidden rounded-3xl border-border/60 bg-card kcalio-hover-lift">
       {/* Warm Editorial Streak Header (inspired by Reference 1) */}
       <div className="border-b border-border/50 bg-linear-to-b from-[#FFF3E3] via-[#FFF9F2] to-card px-5 py-5 dark:from-amber-950/30 dark:via-card dark:to-card">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">

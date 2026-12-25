@@ -5,11 +5,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  ArrowRight,
+  Check,
   Eye,
   EyeOff,
   Loader2,
   Lock,
   Mail,
+  ShieldCheck,
+  Sprout,
   User,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -43,17 +47,20 @@ export function RegisterView() {
 
   if (!registrationEnabled) {
     return (
-      <Card className="border-border/70 bg-card/95 shadow-lg backdrop-blur-xs">
-        <CardHeader className="space-y-1.5">
-          <CardTitle className="text-2xl font-bold tracking-tight">
+      <Card className="kcalio-card-enter rounded-3xl border-border/70 bg-card/95 shadow-xl shadow-emerald-950/5 backdrop-blur dark:shadow-black/30">
+        <CardHeader className="space-y-1.5 px-6 pt-2 sm:px-8">
+          <div className="mb-2 flex size-12 items-center justify-center rounded-2xl bg-lime-400/15 text-emerald-700 ring-1 ring-lime-500/25 dark:text-lime-300" aria-hidden="true">
+            <ShieldCheck className="size-6" />
+          </div>
+          <CardTitle className="text-2xl font-bold tracking-tight text-foreground sm:text-[1.7rem]">
             Registration Closed
           </CardTitle>
           <CardDescription>
             New account registration is currently disabled by the site administrator.
           </CardDescription>
         </CardHeader>
-        <CardFooter>
-          <Button asChild variant="outline" className="w-full gap-2">
+        <CardFooter className="border-t-0 bg-transparent px-6 pb-2 sm:px-8">
+          <Button asChild variant="outline" className="h-11 w-full gap-2 rounded-xl">
             <Link href="/login">
               <ArrowLeft className="size-4" aria-hidden="true" />
               Back to Sign In
@@ -102,10 +109,21 @@ export function RegisterView() {
     }
   }
 
+  const passwordChecks = [
+    { label: "At least 8 characters", ok: password.length >= 8 },
+    { label: "Uppercase & lowercase", ok: /[A-Z]/.test(password) && /[a-z]/.test(password) },
+    { label: "Contains a number", ok: /\d/.test(password) },
+    { label: "Contains a symbol (!@#)", ok: /[^A-Za-z0-9]/.test(password) },
+  ];
+  const passwordScore = passwordChecks.filter((check) => check.ok).length;
+
   return (
-    <Card className="border-border/70 bg-card/95 shadow-lg backdrop-blur-xs">
-      <CardHeader className="space-y-1.5">
-        <CardTitle className="text-2xl font-bold tracking-tight">
+    <Card className="kcalio-card-enter rounded-3xl border-border/70 bg-card/95 shadow-xl shadow-emerald-950/5 backdrop-blur dark:shadow-black/30">
+      <CardHeader className="space-y-1.5 px-6 pt-2 sm:px-8">
+        <div className="mb-2 flex size-12 items-center justify-center rounded-2xl bg-lime-400/15 text-emerald-700 ring-1 ring-lime-500/25 dark:text-lime-300" aria-hidden="true">
+          <Sprout className="size-6" />
+        </div>
+        <CardTitle className="text-2xl font-bold tracking-tight text-foreground sm:text-[1.7rem]">
           Create your Kcalio account
         </CardTitle>
         <CardDescription>
@@ -114,7 +132,7 @@ export function RegisterView() {
       </CardHeader>
 
       <form onSubmit={handleSubmit} noValidate>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-4 px-6 sm:px-8">
           <div className="space-y-2">
             <Label htmlFor="register-name">Full Name</Label>
             <div className="relative">
@@ -133,7 +151,7 @@ export function RegisterView() {
                 onChange={(e) => {
                   setName(e.target.value);
                 }}
-                className="h-10 pl-9"
+                className="h-11 rounded-xl bg-background/60 pl-9"
               />
             </div>
           </div>
@@ -158,7 +176,7 @@ export function RegisterView() {
                 onChange={(e) => {
                   setEmail(e.target.value);
                 }}
-                className="h-10 pl-9"
+                className="h-11 rounded-xl bg-background/60 pl-9"
               />
             </div>
           </div>
@@ -183,14 +201,14 @@ export function RegisterView() {
                 onChange={(e) => {
                   setPassword(e.target.value);
                 }}
-                className="h-10 pr-10 pl-9"
+                className="h-11 rounded-xl bg-background/60 pr-11 pl-9"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-pressed={showPassword}
                 aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute top-1/2 right-2.5 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground"
+                className="absolute top-1/2 right-1 flex size-10 -translate-y-1/2 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
               >
                 {showPassword ? (
                   <EyeOff className="size-4" aria-hidden="true" />
@@ -206,14 +224,63 @@ export function RegisterView() {
               Minimum 8 characters with 1 uppercase, 1 lowercase, 1 number, and
               1 special character.
             </p>
+            {password.length > 0 && (
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center gap-1.5" aria-hidden="true">
+                  {passwordChecks.map((check, index) => (
+                    <span
+                      key={check.label}
+                      className={
+                        index < passwordScore
+                          ? "h-1.5 flex-1 rounded-full bg-lime-500 transition-colors"
+                          : "h-1.5 flex-1 rounded-full bg-muted transition-colors"
+                      }
+                    />
+                  ))}
+                  <span className="ml-1 text-xs font-semibold text-emerald-700 dark:text-lime-300">
+                    {passwordScore <= 1
+                      ? "Weak"
+                      : passwordScore === 2
+                        ? "Fair"
+                        : passwordScore === 3
+                          ? "Good"
+                          : "Strong"}
+                  </span>
+                </div>
+                <ul className="grid grid-cols-1 gap-1 text-xs min-[420px]:grid-cols-2">
+                  {passwordChecks.map((check) => (
+                    <li
+                      key={check.label}
+                      className={
+                        check.ok
+                          ? "flex items-center gap-1.5 font-medium text-emerald-700 dark:text-lime-300"
+                          : "flex items-center gap-1.5 text-muted-foreground"
+                      }
+                    >
+                      <span
+                        className={
+                          check.ok
+                            ? "flex size-4 shrink-0 items-center justify-center rounded-full bg-lime-400 text-emerald-950"
+                            : "flex size-4 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
+                        }
+                        aria-hidden="true"
+                      >
+                        <Check className="size-3" />
+                      </span>
+                      {check.label}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         </CardContent>
 
-        <CardFooter className="flex flex-col gap-3 pt-2">
+        <CardFooter className="flex flex-col gap-2 border-t-0 bg-transparent px-6 pt-2 pb-2 sm:px-8">
           <Button
             type="submit"
             disabled={isLoading}
-            className="h-10 w-full font-medium"
+            className="h-11 w-full rounded-xl bg-lime-400 font-semibold text-emerald-950 shadow-md shadow-lime-500/25 transition hover:bg-lime-300 focus-visible:ring-2 focus-visible:ring-lime-500 focus-visible:ring-offset-2 dark:shadow-lime-400/10"
           >
             {isLoading ? (
               <>
@@ -221,13 +288,16 @@ export function RegisterView() {
                 Sending Verification OTP...
               </>
             ) : (
-              "Create Account & Send OTP"
+              <>
+                Create Account &amp; Send OTP
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </>
             )}
           </Button>
 
           <Link
             href="/login"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           >
             <ArrowLeft className="size-3.5" aria-hidden="true" />
             Already have an account? Sign in

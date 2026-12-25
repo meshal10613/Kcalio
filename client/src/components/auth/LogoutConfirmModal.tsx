@@ -25,7 +25,7 @@ export function LogoutConfirmModal({
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => !isLoggingOut && onOpenChange(next)}>
-      <DialogContent className="max-w-sm rounded-xl border-border/80 bg-card p-6 shadow-2xl">
+      <DialogContent className="max-w-[calc(100vw-2rem)] rounded-3xl border-border/70 bg-card p-6 shadow-2xl sm:max-w-sm">
         <div className="flex flex-col items-center text-center">
           <div className="relative mb-4 flex size-16 items-center justify-center">
             <motion.span
@@ -66,7 +66,7 @@ export function LogoutConfirmModal({
             variant="outline"
             disabled={isLoggingOut}
             onClick={() => onOpenChange(false)}
-            className="h-10 rounded-md"
+            className="h-11 rounded-xl"
           >
             Cancel
           </Button>
@@ -75,7 +75,7 @@ export function LogoutConfirmModal({
             variant="destructive"
             disabled={isLoggingOut}
             onClick={onConfirm}
-            className="h-10 gap-1.5 rounded-md"
+            className="h-11 gap-1.5 rounded-xl"
           >
             {isLoggingOut ? (
               <>

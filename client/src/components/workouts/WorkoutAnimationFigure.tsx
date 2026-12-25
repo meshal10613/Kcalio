@@ -17,8 +17,8 @@ export function WorkoutAnimationFigure({
   size = "md",
   className,
 }: WorkoutAnimationFigureProps) {
-  const strokeColor = completed ? "#10b981" : "#0ea5e9";
-  const accentColor = completed ? "#34d399" : "#f59e0b";
+  const strokeColor = completed ? "#65a30d" : "#059669";
+  const accentColor = completed ? "#a3e635" : "#84cc16";
 
   const sizeClass =
     size === "sm"
@@ -30,10 +30,10 @@ export function WorkoutAnimationFigure({
   return (
     <div
       className={cn(
-        "relative flex shrink-0 items-center justify-center overflow-hidden rounded-2xl border transition-colors",
+        "relative flex shrink-0 items-center justify-center overflow-hidden rounded-3xl border shadow-sm transition-colors",
         completed
-          ? "border-emerald-500/40 bg-emerald-500/10"
-          : "border-border/70 bg-muted/40",
+          ? "border-lime-400/70 bg-lime-400/20 dark:bg-lime-400/10"
+          : "border-border bg-gradient-to-br from-accent/80 to-lime-400/10 dark:from-card dark:to-lime-400/5",
         sizeClass,
         className
       )}
@@ -218,7 +218,7 @@ export function WorkoutAnimationFigure({
       </svg>
 
       {completed && (
-        <span className="absolute right-1 top-1 rounded-full bg-background/90 p-0.5 text-emerald-500 shadow-xs">
+        <span className="kcalio-lime-glow absolute top-1.5 right-1.5 rounded-full bg-lime-400 p-0.5 text-emerald-950 shadow-sm">
           <CheckCircle2 className="size-3.5" aria-hidden="true" />
         </span>
       )}

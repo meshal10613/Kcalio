@@ -131,7 +131,7 @@ export function DashboardCharts({ stats, isLoading }: DashboardChartsProps) {
       className="grid grid-cols-1 gap-4 lg:grid-cols-12"
     >
       {/* 1. Stacked Horizontal Bar Chart: Meal Periods segmented by Food Item */}
-      <Card className="border-border/70 bg-card shadow-xs lg:col-span-7">
+      <Card className="border-border/60 bg-card kcalio-hover-lift lg:col-span-7">
         <CardHeader className="pb-2">
           <div className="flex items-center gap-2">
             <div className="flex size-8 items-center justify-center rounded-lg bg-sky-500/12 text-sky-600 dark:text-sky-400">
@@ -223,7 +223,7 @@ export function DashboardCharts({ stats, isLoading }: DashboardChartsProps) {
       </Card>
 
       {/* 2. Doughnut Breakdown Chart: Calorie % Share by Food Category */}
-      <Card className="border-border/70 bg-card shadow-xs lg:col-span-5">
+      <Card className="border-border/60 bg-card kcalio-hover-lift lg:col-span-5">
         <CardHeader className="pb-2">
           <div className="flex items-center gap-2">
             <div className="flex size-8 items-center justify-center rounded-lg bg-violet-500/12 text-violet-600 dark:text-violet-400">
@@ -303,7 +303,7 @@ export function DashboardCharts({ stats, isLoading }: DashboardChartsProps) {
       </Card>
 
       {/* 3. 7-Day Calorie Trend Area Chart */}
-      <Card className="border-border/70 bg-card shadow-xs lg:col-span-12">
+      <Card className="border-border/60 bg-card kcalio-hover-lift lg:col-span-12">
         <CardHeader className="pb-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">

@@ -19,7 +19,7 @@ export default function GlobalError({
     <main className="flex min-h-screen items-center justify-center bg-background p-4">
       <div
         role="alert"
-        className="w-full max-w-md space-y-4 rounded-2xl border border-destructive/30 bg-card p-6 text-center shadow-xs"
+        className="w-full max-w-md space-y-4 rounded-2xl border border-destructive/30 bg-card p-6 text-center shadow-sm"
       >
         <div className="mx-auto flex size-11 items-center justify-center rounded-full bg-destructive/10 text-destructive">
           <AlertCircle className="size-5" aria-hidden="true" />

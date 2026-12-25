@@ -2,7 +2,14 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Loader2, Mail } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  KeyRound,
+  Loader2,
+  Mail,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -61,9 +68,12 @@ export function ForgotPasswordView() {
   }
 
   return (
-    <Card className="border-border/70 bg-card/95 shadow-lg backdrop-blur-xs">
-      <CardHeader className="space-y-1.5">
-        <CardTitle className="text-2xl font-bold tracking-tight">
+    <Card className="kcalio-card-enter rounded-3xl border-border/70 bg-card/95 shadow-xl shadow-emerald-950/5 backdrop-blur dark:shadow-black/30">
+      <CardHeader className="items-center space-y-1.5 px-6 pt-2 text-center sm:px-8">
+        <div className="mb-2 flex size-12 items-center justify-center rounded-2xl bg-lime-400/15 text-emerald-700 ring-1 ring-lime-500/25 dark:text-lime-300 mx-auto" aria-hidden="true">
+          <KeyRound className="size-6" />
+        </div>
+        <CardTitle className="text-2xl font-bold tracking-tight text-foreground sm:text-[1.7rem]">
           Forgot password
         </CardTitle>
         <CardDescription>
@@ -72,10 +82,10 @@ export function ForgotPasswordView() {
       </CardHeader>
 
       {sentMessage ? (
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-4 px-6 pb-2 sm:px-8">
           <div
             role="status"
-            className="flex items-start gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-sm text-emerald-700 dark:text-emerald-300"
+            className="flex items-start gap-3 rounded-2xl border border-lime-500/30 bg-lime-400/10 p-4 text-sm text-emerald-800 dark:text-lime-200"
           >
             <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <div className="space-y-1.5">
@@ -90,7 +100,7 @@ export function ForgotPasswordView() {
               )}
             </div>
           </div>
-          <Button asChild variant="outline" className="h-10 w-full">
+          <Button asChild variant="outline" className="h-11 w-full rounded-xl">
             <Link href="/login">
               <ArrowLeft className="size-4" aria-hidden="true" />
               Return to sign in
@@ -99,7 +109,7 @@ export function ForgotPasswordView() {
         </CardContent>
       ) : (
         <form onSubmit={handleSubmit} noValidate>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 px-6 pb-2 sm:px-8">
             <div className="space-y-2">
               <Label htmlFor="forgot-email">Email address</Label>
               <div className="relative">
@@ -122,17 +132,17 @@ export function ForgotPasswordView() {
                   onChange={(e) => {
                     setEmail(e.target.value);
                   }}
-                  className="h-10 pl-9"
+                  className="h-11 rounded-xl bg-background/60 pl-9"
                 />
               </div>
             </div>
           </CardContent>
 
-          <CardFooter className="flex flex-col gap-3 pt-2">
+          <CardFooter className="flex flex-col gap-2 border-t-0 bg-transparent px-6 pt-2 pb-2 sm:px-8">
             <Button
               type="submit"
               disabled={isLoading}
-              className="h-10 w-full font-medium"
+              className="h-11 w-full rounded-xl bg-lime-400 font-semibold text-emerald-950 shadow-md shadow-lime-500/25 transition hover:bg-lime-300 focus-visible:ring-2 focus-visible:ring-lime-500 focus-visible:ring-offset-2 dark:shadow-lime-400/10"
             >
               {isLoading ? (
                 <>
@@ -140,10 +150,13 @@ export function ForgotPasswordView() {
                   Sending link...
                 </>
               ) : (
-                "Send Reset Link"
+                <>
+                  Send Reset Link
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </>
               )}
             </Button>
-            <Button asChild variant="ghost" className="h-9 w-full">
+            <Button asChild variant="ghost" className="h-11 w-full rounded-xl text-muted-foreground hover:text-foreground">
               <Link href="/login">
                 <ArrowLeft className="size-4" aria-hidden="true" />
                 Back to sign in

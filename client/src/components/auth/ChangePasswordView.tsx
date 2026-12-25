@@ -2,7 +2,15 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, Loader2, ShieldAlert } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  Eye,
+  EyeOff,
+  Loader2,
+  ShieldAlert,
+  ShieldCheck,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -58,14 +66,24 @@ export function ChangePasswordView() {
     router.refresh();
   }
 
+  const passwordChecks = [
+    { label: "At least 8 characters", ok: newPassword.length >= 8 },
+    { label: "Uppercase & lowercase", ok: /[A-Z]/.test(newPassword) && /[a-z]/.test(newPassword) },
+    { label: "Contains a number", ok: /\d/.test(newPassword) },
+    { label: "Contains a symbol (!@#)", ok: /[^A-Za-z0-9]/.test(newPassword) },
+  ];
+
   return (
-    <Card className="border-border/70 bg-card/95 shadow-lg backdrop-blur-xs">
-      <CardHeader className="space-y-1.5">
-        <div className="mb-1 inline-flex w-fit items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+    <Card className="kcalio-card-enter rounded-3xl border-border/70 bg-card/95 shadow-xl shadow-emerald-950/5 backdrop-blur dark:shadow-black/30">
+      <CardHeader className="space-y-1.5 px-6 pt-2 sm:px-8">
+        <div className="mb-2 flex size-12 items-center justify-center rounded-2xl bg-lime-400/15 text-emerald-700 ring-1 ring-lime-500/25 dark:text-lime-300" aria-hidden="true">
+          <ShieldCheck className="size-6" />
+        </div>
+        <div className="mb-1 inline-flex w-fit flex-wrap items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
           <ShieldAlert className="size-3.5" aria-hidden="true" />
           Password update required
         </div>
-        <CardTitle className="text-2xl font-bold tracking-tight">
+        <CardTitle className="text-2xl font-bold tracking-tight text-foreground sm:text-[1.7rem]">
           Set a new password
         </CardTitle>
         <CardDescription>
@@ -74,7 +92,7 @@ export function ChangePasswordView() {
       </CardHeader>
 
       <form onSubmit={handleSubmit} noValidate>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-4 px-6 sm:px-8">
           <div className="space-y-2">
             <Label htmlFor="change-new-password">New password</Label>
             <div className="relative">
@@ -91,14 +109,14 @@ export function ChangePasswordView() {
                 onChange={(e) => {
                   setNewPassword(e.target.value);
                 }}
-                className="h-10 pr-10"
+                className="h-11 rounded-xl bg-background/60 pr-11"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-pressed={showPassword}
                 aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute top-1/2 right-2.5 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
+                className="absolute top-1/2 right-1 flex size-10 -translate-y-1/2 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
               >
                 {showPassword ? (
                   <EyeOff className="size-4" aria-hidden="true" />
@@ -111,6 +129,32 @@ export function ChangePasswordView() {
               Minimum 8 characters with 1 uppercase, 1 lowercase, 1 number, and
               1 special character.
             </p>
+            {newPassword.length > 0 && (
+              <ul className="grid grid-cols-1 gap-1 pt-1 text-xs min-[420px]:grid-cols-2">
+                {passwordChecks.map((check) => (
+                  <li
+                    key={check.label}
+                    className={
+                      check.ok
+                        ? "flex items-center gap-1.5 font-medium text-emerald-700 dark:text-lime-300"
+                        : "flex items-center gap-1.5 text-muted-foreground"
+                    }
+                  >
+                    <span
+                      className={
+                        check.ok
+                          ? "flex size-4 shrink-0 items-center justify-center rounded-full bg-lime-400 text-emerald-950"
+                          : "flex size-4 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
+                      }
+                      aria-hidden="true"
+                    >
+                      <Check className="size-3" />
+                    </span>
+                    {check.label}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -127,16 +171,16 @@ export function ChangePasswordView() {
               onChange={(e) => {
                 setConfirmPassword(e.target.value);
               }}
-              className="h-10"
+              className="h-11 rounded-xl bg-background/60"
             />
           </div>
         </CardContent>
 
-        <CardFooter className="flex flex-col gap-2.5 pt-2">
+        <CardFooter className="flex flex-col gap-2 border-t-0 bg-transparent px-6 pt-2 pb-2 sm:px-8">
           <Button
             type="submit"
             disabled={isLoading}
-            className="h-10 w-full font-medium"
+            className="h-11 w-full rounded-xl bg-lime-400 font-semibold text-emerald-950 shadow-md shadow-lime-500/25 transition hover:bg-lime-300 focus-visible:ring-2 focus-visible:ring-lime-500 focus-visible:ring-offset-2 dark:shadow-lime-400/10"
           >
             {isLoading ? (
               <>
@@ -144,7 +188,10 @@ export function ChangePasswordView() {
                 Saving password...
               </>
             ) : (
-              "Save Password & Continue"
+              <>
+                Save Password &amp; Continue
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </>
             )}
           </Button>
           <Button
@@ -152,7 +199,7 @@ export function ChangePasswordView() {
             variant="ghost"
             disabled={isLoggingOut}
             onClick={handleSignOut}
-            className="h-9 w-full text-muted-foreground"
+            className="h-11 w-full rounded-xl text-muted-foreground hover:text-foreground"
           >
             Sign out instead
           </Button>

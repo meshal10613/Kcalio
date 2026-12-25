@@ -83,7 +83,7 @@ export function BadgesPanel({
                   setPopoverAnchor(null);
                 }}
                 className={cn(
-                  "relative flex aspect-square cursor-pointer items-center justify-center rounded-md border border-border/60 bg-card p-2 transition-colors outline-none hover:border-primary/45 hover:bg-muted/20 focus-visible:ring-2 focus-visible:ring-primary/50",
+                  "relative flex aspect-square cursor-pointer items-center justify-center rounded-xl border border-border/60 bg-card p-2 transition-colors outline-none hover:border-primary/45 hover:bg-muted/20 focus-visible:ring-2 focus-visible:ring-primary/50",
                   isHovered && "border-primary/50 shadow-md"
                 )}
               >
@@ -96,7 +96,7 @@ export function BadgesPanel({
                     size="xs"
                   />
                   {!badge.earned && (
-                    <span className="absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-md border border-border bg-card shadow-xs">
+                    <span className="absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-xl border border-border bg-card shadow-sm">
                       <Lock className="size-2.5 text-muted-foreground" aria-hidden="true" />
                     </span>
                   )}
@@ -110,7 +110,7 @@ export function BadgesPanel({
   };
 
   return (
-    <Card className="rounded-md border-border/70 bg-card shadow-xs">
+    <Card className="rounded-xl border-border/60 bg-card kcalio-hover-lift">
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
           <Award className="size-4 text-primary" aria-hidden="true" />
@@ -122,7 +122,7 @@ export function BadgesPanel({
       </CardHeader>
       <CardContent className="space-y-6">
         {allBadges.length === 0 ? (
-          <div className="rounded-md border border-dashed border-border p-8 text-center text-xs text-muted-foreground">
+          <div className="rounded-xl border border-dashed border-border p-8 text-center text-xs text-muted-foreground">
             No milestone badges earned yet.
           </div>
         ) : (

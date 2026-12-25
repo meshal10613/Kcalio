@@ -324,7 +324,7 @@ function UserDashboardContent({
   return (
     <div className="space-y-6">
       {/* Header & Date Controls */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-border/70 bg-card p-5 shadow-xs lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-4 rounded-2xl border border-border/70 bg-card p-5 shadow-sm lg:flex-row lg:items-center lg:justify-between">
         <div>
           <p className="text-xs font-semibold tracking-wider text-primary uppercase">
             {t("dash.eyebrow")}
@@ -379,7 +379,7 @@ function UserDashboardContent({
             type="button"
             variant="outline"
             size="sm"
-            className="rounded-md"
+            className="rounded-xl"
             onClick={() => updateSelectedDate(getTodayDateKey(user?.timezone))}
           >
             {t("common.today")}
@@ -389,7 +389,7 @@ function UserDashboardContent({
             type="button"
             size="sm"
             onClick={() => openAddModal()}
-            className="gap-1.5 rounded-md px-4 font-medium shadow-xs"
+            className="kcalio-lime-glow gap-1.5 rounded-xl bg-lime-400 px-5 font-semibold text-emerald-950 hover:bg-lime-300"
           >
             <Plus className="size-4" aria-hidden="true" />
             {t("dash.logMeal")}
@@ -428,7 +428,7 @@ function UserDashboardContent({
 
       {/* Quick Workout Burn & Body Architecture Links */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Card className="kcalio-card-enter border-border/70 bg-card shadow-xs transition-colors hover:border-emerald-500/40">
+        <Card className="kcalio-card-enter border-border/60 bg-card kcalio-hover-lift hover:border-emerald-500/40">
           <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="flex items-center gap-3">
               <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
@@ -456,7 +456,7 @@ function UserDashboardContent({
           </CardContent>
         </Card>
 
-        <Card className="kcalio-card-enter border-border/70 bg-card shadow-xs transition-colors hover:border-sky-500/40">
+        <Card className="kcalio-card-enter border-border/60 bg-card kcalio-hover-lift hover:border-sky-500/40">
           <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="flex items-center gap-3">
               <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/12 text-sky-600 dark:text-sky-400">
@@ -502,7 +502,7 @@ function UserDashboardContent({
       </Suspense>
 
       {/* 8-Slot Daily Timeline */}
-      <Card className="border-border/70 bg-card shadow-xs">
+      <Card className="border-border/60 bg-card kcalio-hover-lift">
         <CardHeader className="pb-3">
           {quickAddFoods.length > 0 && (
             <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-border/60 pb-3">
@@ -524,7 +524,7 @@ function UserDashboardContent({
                       cookingStyle: food.defaultCookingStyle,
                     })
                   }
-                  className="h-8 rounded-md px-3 text-xs"
+                  className="h-10 rounded-full px-4 text-xs"
                 >
                   + {food.name}
                 </Button>
@@ -661,7 +661,7 @@ function UserDashboardContent({
                                       <span>·</span>
                                       <span
                                         className={cn(
-                                          "inline-flex items-center rounded-md border px-1.5 py-0 text-[10px] font-medium",
+                                          "inline-flex items-center rounded-xl border px-1.5 py-0 text-[10px] font-medium",
                                           styleMeta.badgeClass
                                         )}
                                       >

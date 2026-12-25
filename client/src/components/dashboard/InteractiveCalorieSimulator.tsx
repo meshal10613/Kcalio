@@ -164,7 +164,7 @@ export function InteractiveCalorieSimulator({
   }
 
   return (
-    <Card className="border-border/70 bg-card shadow-xs">
+    <Card className="border-border/60 bg-card kcalio-hover-lift">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex items-center gap-2.5">
@@ -252,7 +252,7 @@ export function InteractiveCalorieSimulator({
                   className={cn(
                     "flex flex-col items-start rounded-xl border p-3 text-left transition-all focus-visible:outline-2 focus-visible:outline-ring",
                     active
-                      ? "border-primary bg-primary/8 shadow-xs ring-1 ring-primary/30"
+                      ? "border-primary bg-primary/8 shadow-sm ring-1 ring-primary/30"
                       : "border-border/70 bg-background/50 hover:border-border hover:bg-muted/40"
                   )}
                 >
@@ -262,7 +262,7 @@ export function InteractiveCalorieSimulator({
                     </span>
                     <span
                       className={cn(
-                        "rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold",
+                        "rounded-xl px-1.5 py-0.5 font-mono text-[10px] font-semibold",
                         active
                           ? "bg-primary text-primary-foreground"
                           : "bg-muted text-muted-foreground"

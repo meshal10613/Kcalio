@@ -138,17 +138,17 @@ export function AdminUsersView() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="kcalio-page-enter w-full min-w-0 space-y-5 sm:space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3 sm:items-center">
         <div>
-          <p className="text-xs font-semibold tracking-wider text-primary uppercase">
+          <p className="inline-flex w-fit items-center rounded-full bg-lime-400/25 px-3 py-1 text-[11px] font-bold tracking-wider text-emerald-800 uppercase dark:bg-lime-400/15 dark:text-lime-300">
             Administrator Controls
           </p>
-          <h1 className="mt-0.5 flex items-center gap-2 text-2xl font-bold tracking-tight text-foreground">
-            <ShieldCheck className="size-6 text-primary" aria-hidden="true" />
+          <h1 className="mt-0.5 flex items-center gap-2 mt-2 flex-wrap text-2xl font-bold tracking-tight text-balance text-foreground sm:text-3xl">
+            <ShieldCheck className="size-8 shrink-0 rounded-2xl bg-lime-400/25 p-1.5 text-emerald-700 dark:text-lime-300" aria-hidden="true" />
             User Access &amp; Session Management
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 max-w-2xl text-sm text-pretty text-muted-foreground">
             Changing any user&apos;s status deletes all of their active sessions
             immediately. Pending users must verify via OTP on next login; blocked
             users cannot log in.
@@ -163,7 +163,7 @@ export function AdminUsersView() {
             resetPagination();
             refetch();
           }}
-          className="gap-1.5"
+          className="min-h-11 gap-1.5 rounded-full border-border bg-card px-4 text-foreground hover:bg-accent hover:text-accent-foreground"
         >
           <RefreshCw
             className={cn("size-4", isFetching && "animate-spin")}
@@ -173,12 +173,12 @@ export function AdminUsersView() {
         </Button>
       </div>
 
-      <Card className="border-border/70 bg-card shadow-xs">
+      <Card className="kcalio-card-enter kcalio-hover-lift min-w-0 rounded-3xl border border-border/70 bg-card text-card-foreground shadow-[0_18px_45px_-24px_rgb(6_78_59/0.28)] dark:shadow-[0_18px_45px_-20px_rgb(163_230_53/0.16)]" style={{ animationDelay: "70ms" }}>
         <CardHeader className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <CardTitle className="flex items-center gap-2 text-base">
-                <Users className="size-4 text-primary" aria-hidden="true" />
+                <Users className="size-5 shrink-0 rounded-lg bg-lime-400/25 p-1 text-emerald-700 dark:text-lime-300" aria-hidden="true" />
                 Registered Users ({users.length})
               </CardTitle>
               <CardDescription>
@@ -196,7 +196,7 @@ export function AdminUsersView() {
                   setStatusFilter("ALL");
                   setRoleFilter("ALL");
                 }}
-                className="h-8 gap-1 text-xs"
+                className="min-h-10 gap-1 rounded-full px-3 text-xs"
               >
                 <X className="size-3.5" aria-hidden="true" />
                 Clear filters
@@ -207,7 +207,7 @@ export function AdminUsersView() {
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="relative w-full lg:max-w-sm">
               <Search
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
               />
               <Input
@@ -216,12 +216,12 @@ export function AdminUsersView() {
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search name, email, username, or phone..."
                 aria-label="Search users"
-                className="pl-9"
+                className="min-h-11 rounded-full border-border bg-background/60 pl-10 focus-visible:ring-lime-400/50"
               />
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border/70 bg-muted/30 p-1">
+              <div className="flex max-w-full flex-wrap items-center gap-1 rounded-3xl border border-border/70 bg-accent/70 p-1 sm:rounded-full">
                 {(
                   [
                     { value: "ALL", label: "All Status" },
@@ -236,14 +236,18 @@ export function AdminUsersView() {
                     size="sm"
                     variant={statusFilter === opt.value ? "default" : "ghost"}
                     onClick={() => setStatusFilter(opt.value)}
-                    className="h-7 rounded-md px-2.5 text-xs"
+                    className={cn(
+                      "min-h-10 rounded-full px-3.5 text-xs font-semibold",
+                      statusFilter === opt.value &&
+                        "bg-lime-400 text-emerald-950 shadow-sm hover:bg-lime-300"
+                    )}
                   >
                     {opt.label}
                   </Button>
                 ))}
               </div>
 
-              <div className="flex items-center gap-1 rounded-lg border border-border/70 bg-muted/30 p-1">
+              <div className="flex max-w-full flex-wrap items-center gap-1 rounded-3xl border border-border/70 bg-accent/70 p-1 sm:rounded-full">
                 {(
                   [
                     { value: "ALL", label: "All Roles" },
@@ -257,7 +261,11 @@ export function AdminUsersView() {
                     size="sm"
                     variant={roleFilter === opt.value ? "default" : "ghost"}
                     onClick={() => setRoleFilter(opt.value)}
-                    className="h-7 rounded-md px-2.5 text-xs"
+                    className={cn(
+                      "min-h-10 rounded-full px-3.5 text-xs font-semibold",
+                      roleFilter === opt.value &&
+                        "bg-lime-400 text-emerald-950 shadow-sm hover:bg-lime-300"
+                    )}
                   >
                     {opt.label}
                   </Button>
@@ -280,7 +288,7 @@ export function AdminUsersView() {
               compact
             />
           ) : users.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border p-8 text-center">
+            <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-border bg-accent/40 p-8 text-center">
               <Users
                 className="mb-2 size-8 text-muted-foreground/60"
                 aria-hidden="true"
@@ -295,14 +303,15 @@ export function AdminUsersView() {
           ) : (
             <>
             <div className="space-y-3 md:hidden">
-              {users.map((u) => {
+              {users.map((u, index) => {
                 const isSelf = currentUser?.id === u.id;
                 const busy = updatingId === u.id;
                 const badgeMeta = STATUS_BADGE_MAP[u.status];
                 return (
                   <div
                     key={u.id}
-                    className="space-y-3 rounded-xl border border-border/70 bg-muted/20 p-3.5"
+                    className="kcalio-card-enter kcalio-hover-lift space-y-3 rounded-3xl border border-border/70 bg-accent/40 p-4"
+                    style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2.5">
@@ -324,7 +333,7 @@ export function AdminUsersView() {
                           </p>
                         </div>
                       </div>
-                      <Badge variant="outline" className={badgeMeta.className}>
+                      <Badge variant="outline" className={cn("shrink-0 rounded-full", badgeMeta.className)}>
                         {badgeMeta.label}
                       </Badge>
                     </div>
@@ -336,7 +345,7 @@ export function AdminUsersView() {
                           variant={u.status === UserStatus.ACTIVE ? "secondary" : "outline"}
                           disabled={busy || u.status === UserStatus.ACTIVE}
                           onClick={() => handleStatusChange(u.id, UserStatus.ACTIVE, u.name)}
-                          className="min-h-11 flex-1 gap-1"
+                          className="min-h-11 flex-1 gap-1 rounded-full px-3"
                         >
                           <CheckCircle2 className="size-3.5" aria-hidden="true" />
                           Activate
@@ -347,7 +356,7 @@ export function AdminUsersView() {
                           variant={u.status === UserStatus.PENDING ? "secondary" : "outline"}
                           disabled={busy || u.status === UserStatus.PENDING}
                           onClick={() => handleStatusChange(u.id, UserStatus.PENDING, u.name)}
-                          className="min-h-11 flex-1 gap-1"
+                          className="min-h-11 flex-1 gap-1 rounded-full px-3"
                         >
                           <Clock className="size-3.5" aria-hidden="true" />
                           Pending
@@ -358,7 +367,7 @@ export function AdminUsersView() {
                           variant={u.status === UserStatus.BLOCKED ? "destructive" : "outline"}
                           disabled={busy || u.status === UserStatus.BLOCKED}
                           onClick={() => handleStatusChange(u.id, UserStatus.BLOCKED, u.name)}
-                          className="min-h-11 flex-1 gap-1"
+                          className="min-h-11 flex-1 gap-1 rounded-full px-3"
                         >
                           <ShieldAlert className="size-3.5" aria-hidden="true" />
                           Block
@@ -369,16 +378,16 @@ export function AdminUsersView() {
                 );
               })}
             </div>
-            <div className="hidden overflow-x-auto md:block">
-              <Table>
+            <div className="hidden min-w-0 overflow-x-auto rounded-2xl border border-border/60 md:block">
+              <Table className="min-w-[840px]">
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>User</TableHead>
-                    <TableHead>Role</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Phone / Metrics</TableHead>
-                    <TableHead className="text-right">Sessions</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                  <TableRow className="bg-accent/60 hover:bg-accent/60">
+                    <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">User</TableHead>
+                    <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Role</TableHead>
+                    <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Status</TableHead>
+                    <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Phone / Metrics</TableHead>
+                    <TableHead className="text-right text-xs font-semibold tracking-wide text-muted-foreground uppercase">Sessions</TableHead>
+                    <TableHead className="text-right text-xs font-semibold tracking-wide text-muted-foreground uppercase">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -388,7 +397,7 @@ export function AdminUsersView() {
                     const badgeMeta = STATUS_BADGE_MAP[u.status];
 
                     return (
-                      <TableRow key={u.id}>
+                      <TableRow key={u.id} className="hover:bg-accent/40">
                         <TableCell>
                           <div className="flex items-center gap-2.5">
                             <UserAvatar
@@ -415,7 +424,11 @@ export function AdminUsersView() {
                             variant={
                               u.role === Role.ADMIN ? "default" : "secondary"
                             }
-                            className="text-[11px]"
+                            className={cn(
+                              "rounded-full text-[11px]",
+                              u.role === Role.ADMIN &&
+                                "bg-lime-400 font-bold text-emerald-950 hover:bg-lime-400"
+                            )}
                           >
                             {u.role}
                           </Badge>
@@ -423,7 +436,7 @@ export function AdminUsersView() {
                         <TableCell>
                           <Badge
                             variant="outline"
-                            className={badgeMeta.className}
+                            className={cn("rounded-full", badgeMeta.className)}
                           >
                             {badgeMeta.label}
                           </Badge>
@@ -459,7 +472,11 @@ export function AdminUsersView() {
                                 onClick={() =>
                                   handleStatusChange(u.id, UserStatus.ACTIVE, u.name)
                                 }
-                                className="gap-1"
+                                className={cn(
+                                  "min-h-10 gap-1 rounded-full px-3",
+                                  u.status === UserStatus.ACTIVE &&
+                                    "bg-lime-400 font-semibold text-emerald-950 hover:bg-lime-300"
+                                )}
                               >
                                 <CheckCircle2
                                   className="size-3"
@@ -479,7 +496,11 @@ export function AdminUsersView() {
                                 onClick={() =>
                                   handleStatusChange(u.id, UserStatus.PENDING, u.name)
                                 }
-                                className="gap-1"
+                                className={cn(
+                                  "min-h-10 gap-1 rounded-full px-3",
+                                  u.status === UserStatus.PENDING &&
+                                    "bg-lime-400 font-semibold text-emerald-950 hover:bg-lime-300"
+                                )}
                               >
                                 <Clock
                                   className="size-3"
@@ -499,7 +520,11 @@ export function AdminUsersView() {
                                 onClick={() =>
                                   handleStatusChange(u.id, UserStatus.BLOCKED, u.name)
                                 }
-                                className="gap-1"
+                                className={cn(
+                                  "min-h-10 gap-1 rounded-full px-3",
+                                  u.status === UserStatus.BLOCKED &&
+                                    "bg-lime-400 font-semibold text-emerald-950 hover:bg-lime-300"
+                                )}
                               >
                                 <ShieldAlert
                                   className="size-3"
@@ -524,7 +549,7 @@ export function AdminUsersView() {
                     size="sm"
                     disabled={isLoadingMore}
                     onClick={handleLoadMore}
-                    className="min-h-11 sm:min-h-9"
+                    className="min-h-11 rounded-full px-5"
                   >
                     {isLoadingMore && (
                       <Loader2

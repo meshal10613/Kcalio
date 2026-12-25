@@ -237,7 +237,7 @@ export function NotificationsBell() {
         </Button>
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent align="end" className="w-80 p-2">
+      <DropdownMenuContent align="end" className="w-[min(20rem,calc(100vw-2rem))] rounded-2xl p-2">
         <div className="flex items-center justify-between px-2 py-1.5">
           <span className="text-sm font-semibold text-foreground">
             Notifications

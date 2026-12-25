@@ -46,21 +46,21 @@ export interface AdminMonitorChartsData {
 export function AdminMonitorCharts({ data }: { data: AdminMonitorChartsData }) {
   return (
     <>
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+      <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-3">
         <motion.div
-          className="lg:col-span-2"
+          className="min-w-0 lg:col-span-2"
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: 0.15 }}
         >
-          <Card className="border-border/70 bg-card shadow-xs">
+          <Card className="kcalio-hover-lift h-full min-w-0 rounded-3xl border border-border/70 bg-card text-card-foreground shadow-[0_18px_45px_-24px_rgb(6_78_59/0.28)] dark:shadow-[0_18px_45px_-20px_rgb(163_230_53/0.16)]">
             <CardHeader>
-              <CardTitle className="text-base">7-Day Platform Activity</CardTitle>
+              <CardTitle className="text-base font-bold tracking-tight text-foreground">7-Day Platform Activity</CardTitle>
               <CardDescription>
                 Daily meals logged and workouts completed across all users
               </CardDescription>
             </CardHeader>
-            <CardContent className="h-72">
+            <CardContent className="h-64 min-w-0 px-2 sm:h-72 sm:px-6">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={data.dailyActivity}>
                   <defs>
@@ -74,9 +74,9 @@ export function AdminMonitorCharts({ data }: { data: AdminMonitorChartsData }) {
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                  <XAxis dataKey="label" tick={{ fontSize: 12 }} />
+                  <XAxis dataKey="label" tick={{ fontSize: 11 }} interval="preserveStartEnd" />
                   <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
-                  <Tooltip />
+                  <Tooltip contentStyle={{ borderRadius: 16, border: "1px solid var(--border)", background: "var(--popover)", color: "var(--popover-foreground)" }} />
                   <Area
                     type="monotone"
                     dataKey="mealsLogged"
@@ -100,16 +100,17 @@ export function AdminMonitorCharts({ data }: { data: AdminMonitorChartsData }) {
         </motion.div>
 
         <motion.div
+          className="min-w-0"
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: 0.2 }}
         >
-          <Card className="border-border/70 bg-card shadow-xs">
+          <Card className="kcalio-hover-lift h-full min-w-0 rounded-3xl border border-border/70 bg-card text-card-foreground shadow-[0_18px_45px_-24px_rgb(6_78_59/0.28)] dark:shadow-[0_18px_45px_-20px_rgb(163_230_53/0.16)]">
             <CardHeader>
-              <CardTitle className="text-base">User Account Statuses</CardTitle>
+              <CardTitle className="text-base font-bold tracking-tight text-foreground">User Account Statuses</CardTitle>
               <CardDescription>Active, Pending, and Blocked distribution</CardDescription>
             </CardHeader>
-            <CardContent className="h-72">
+            <CardContent className="h-64 min-w-0 px-2 sm:h-72 sm:px-6">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
@@ -129,7 +130,7 @@ export function AdminMonitorCharts({ data }: { data: AdminMonitorChartsData }) {
                       />
                     ))}
                   </Pie>
-                  <Tooltip />
+                  <Tooltip contentStyle={{ borderRadius: 16, border: "1px solid var(--border)", background: "var(--popover)", color: "var(--popover-foreground)" }} />
                 </PieChart>
               </ResponsiveContainer>
             </CardContent>
@@ -137,18 +138,19 @@ export function AdminMonitorCharts({ data }: { data: AdminMonitorChartsData }) {
         </motion.div>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
         <motion.div
+          className="min-w-0"
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: 0.25 }}
         >
-          <Card className="border-border/70 bg-card shadow-xs">
+          <Card className="kcalio-hover-lift h-full min-w-0 rounded-3xl border border-border/70 bg-card text-card-foreground shadow-[0_18px_45px_-24px_rgb(6_78_59/0.28)] dark:shadow-[0_18px_45px_-20px_rgb(163_230_53/0.16)]">
             <CardHeader>
-              <CardTitle className="text-base">Food Request Queue</CardTitle>
+              <CardTitle className="text-base font-bold tracking-tight text-foreground">Food Request Queue</CardTitle>
               <CardDescription>Pending vs Approved vs Rejected submissions</CardDescription>
             </CardHeader>
-            <CardContent className="h-64">
+            <CardContent className="h-60 min-w-0 px-2 sm:h-64 sm:px-6">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
@@ -167,7 +169,7 @@ export function AdminMonitorCharts({ data }: { data: AdminMonitorChartsData }) {
                       />
                     ))}
                   </Pie>
-                  <Tooltip />
+                  <Tooltip contentStyle={{ borderRadius: 16, border: "1px solid var(--border)", background: "var(--popover)", color: "var(--popover-foreground)" }} />
                 </PieChart>
               </ResponsiveContainer>
             </CardContent>
@@ -175,23 +177,24 @@ export function AdminMonitorCharts({ data }: { data: AdminMonitorChartsData }) {
         </motion.div>
 
         <motion.div
+          className="min-w-0"
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: 0.3 }}
         >
-          <Card className="border-border/70 bg-card shadow-xs">
+          <Card className="kcalio-hover-lift h-full min-w-0 rounded-3xl border border-border/70 bg-card text-card-foreground shadow-[0_18px_45px_-24px_rgb(6_78_59/0.28)] dark:shadow-[0_18px_45px_-20px_rgb(163_230_53/0.16)]">
             <CardHeader>
-              <CardTitle className="text-base">Top Logged Food Categories</CardTitle>
+              <CardTitle className="text-base font-bold tracking-tight text-foreground">Top Logged Food Categories</CardTitle>
               <CardDescription>Most frequently logged meal categories</CardDescription>
             </CardHeader>
-            <CardContent className="h-64">
+            <CardContent className="h-60 min-w-0 px-2 sm:h-64 sm:px-6">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data.topFoodCategories}>
                   <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                  <XAxis dataKey="category" tick={{ fontSize: 11 }} />
+                  <XAxis dataKey="category" tick={{ fontSize: 11 }} interval={0} angle={-18} textAnchor="end" height={48} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Bar dataKey="count" name="Meals" fill="#10b981" radius={[6, 6, 0, 0]} />
+                  <Tooltip contentStyle={{ borderRadius: 16, border: "1px solid var(--border)", background: "var(--popover)", color: "var(--popover-foreground)" }} />
+                  <Bar dataKey="count" name="Meals" fill="#84cc16" radius={[8, 8, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </CardContent>

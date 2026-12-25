@@ -32,17 +32,17 @@ export function AdminBadgesView() {
   const totalUsers = data?.totalUsers ?? 0;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="kcalio-page-enter w-full min-w-0 space-y-5 sm:space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3 sm:items-center">
         <div>
-          <p className="text-xs font-semibold tracking-wider text-primary uppercase">
+          <p className="inline-flex w-fit items-center rounded-full bg-lime-400/25 px-3 py-1 text-[11px] font-bold tracking-wider text-emerald-800 uppercase dark:bg-lime-400/15 dark:text-lime-300">
             Administrator Controls
           </p>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-foreground">
-            <Award className="size-6 text-primary" aria-hidden="true" />
+          <h1 className="flex items-center gap-2 mt-2 flex-wrap text-2xl font-bold tracking-tight text-balance text-foreground sm:text-3xl">
+            <Award className="size-8 shrink-0 rounded-2xl bg-lime-400/25 p-1.5 text-emerald-700 dark:text-lime-300" aria-hidden="true" />
             Milestone Badges
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="mt-1 max-w-2xl text-sm text-pretty text-muted-foreground">
             Hover any badge to play its crest animation, or click to preview the unlock modal.
           </p>
         </div>
@@ -52,7 +52,7 @@ export function AdminBadgesView() {
           variant="outline"
           disabled={isFetching}
           onClick={() => void refetch()}
-          className="h-10 gap-1.5 rounded-md"
+          className="min-h-11 gap-1.5 rounded-full border-border bg-card px-4 text-foreground hover:bg-accent hover:text-accent-foreground"
         >
           <RefreshCw
             className={cn("size-4", isFetching && "animate-spin")}
@@ -62,10 +62,10 @@ export function AdminBadgesView() {
         </Button>
       </div>
 
-      <Card className="rounded-md border-border/70 bg-card shadow-xs">
+      <Card className="kcalio-card-enter kcalio-hover-lift min-w-0 rounded-3xl border border-border/70 bg-card text-card-foreground shadow-[0_18px_45px_-24px_rgb(6_78_59/0.28)] dark:shadow-[0_18px_45px_-20px_rgb(163_230_53/0.16)]" style={{ animationDelay: "70ms" }}>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <Users className="size-4 text-primary" aria-hidden="true" />
+            <Users className="size-5 shrink-0 rounded-lg bg-lime-400/25 p-1 text-emerald-700 dark:text-lime-300" aria-hidden="true" />
             All Badges ({badges.length}) · {totalUsers} Registered User(s)
           </CardTitle>
           <CardDescription>
@@ -79,7 +79,7 @@ export function AdminBadgesView() {
                 {Array.from({ length: 12 }).map((_, index) => (
                   <div
                     key={index}
-                    className="flex aspect-square items-center justify-center rounded-md border border-border/60 p-2"
+                    className="flex aspect-square min-h-11 items-center justify-center rounded-2xl border border-border/60 bg-accent/40 p-2"
                   >
                     <Skeleton className="size-10 rounded-full sm:size-11" />
                   </div>
@@ -94,7 +94,7 @@ export function AdminBadgesView() {
             />
           ) : (
             <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 sm:gap-2.5 md:grid-cols-8 lg:grid-cols-10 xl:grid-cols-12">
-              {badges.map((badge) => {
+              {badges.map((badge, index) => {
                 const isHovered = activeKey === badge.key;
                 const pct =
                   totalUsers > 0
@@ -121,9 +121,10 @@ export function AdminBadgesView() {
                         totalUsers,
                       });
                     }}
+                    style={{ animationDelay: `${Math.min(index, 11) * 40}ms` }}
                     className={cn(
-                      "group relative flex aspect-square cursor-pointer items-center justify-center rounded-md border border-border/70 bg-card p-2 transition-colors outline-none hover:border-primary/45 hover:bg-muted/25 focus-visible:ring-2 focus-visible:ring-primary/50",
-                      isHovered && "border-primary/50 shadow-md"
+                      "kcalio-card-enter kcalio-hover-lift group relative flex aspect-square min-h-11 cursor-pointer items-center justify-center rounded-2xl border border-border/70 bg-accent/40 p-2 transition-colors outline-none hover:border-lime-400/70 hover:bg-lime-400/15 focus-visible:ring-2 focus-visible:ring-lime-400/60",
+                      isHovered && "border-lime-400/80 bg-lime-400/20 shadow-[0_12px_28px_-14px_rgb(163_230_53/0.9)]"
                     )}
                   >
                     <MilestoneBadgeEmblem

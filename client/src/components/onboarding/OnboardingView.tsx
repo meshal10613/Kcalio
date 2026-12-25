@@ -6,11 +6,13 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   Activity,
+  Armchair,
   ArrowLeft,
   ArrowRight,
   CalendarDays,
   Check,
   Flame,
+  Footprints,
   HeartPulse,
   Loader2,
   Phone,
@@ -18,6 +20,7 @@ import {
   Scale,
   Sparkles,
   Target,
+  User,
 } from "lucide-react";
 import { toast } from "sonner";
 import { isValidPhoneNumber } from "react-phone-number-input";
@@ -29,7 +32,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 const PhoneNumberField = dynamic(
   () =>
     import("@/components/PhoneNumberField").then((m) => m.PhoneNumberField),
-  { ssr: false, loading: () => <Skeleton className="h-10 w-full rounded-md" /> }
+  { ssr: false, loading: () => <Skeleton className="h-11 w-full rounded-xl" /> }
 );
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -42,6 +45,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Slider } from "@/components/ui/slider";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -90,6 +94,16 @@ const ACTIVITY_OPTIONS = [
     multiplier: 1.725,
   },
 ] as const;
+
+const ACTIVITY_DISPLAY: Record<
+  string,
+  { title: string; detail: string; icon: typeof Armchair }
+> = {
+  "1.2": { title: "Sedentary", detail: "Mostly sitting", icon: Armchair },
+  "1.375": { title: "Lightly Active", detail: "1-3 days / week", icon: Footprints },
+  "1.55": { title: "Moderately Active", detail: "3-5 days / week", icon: Activity },
+  "1.725": { title: "Very Active", detail: "6-7 days / week", icon: Flame },
+};
 
 function AnimatedNumber({
   target,
@@ -338,28 +352,29 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
   }
 
   return (
-    <div className="relative flex min-h-screen flex-col justify-between bg-background">
+    <div className="kcalio-page-enter relative flex min-h-dvh flex-col justify-between overflow-x-clip bg-background text-foreground">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
       >
-        <div className="absolute -top-40 left-1/2 h-105 w-180 -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
+        <div className="absolute -top-40 left-1/2 h-105 w-180 -translate-x-1/2 rounded-full bg-lime-400/10 blur-3xl dark:bg-lime-400/5" />
+        <div className="absolute -bottom-48 -left-24 h-96 w-96 rounded-full bg-primary/10 blur-3xl" />
       </div>
 
-      <header className="relative z-10 flex items-center justify-between px-6 py-5 sm:px-8">
+      <header className="relative z-10 flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-8 sm:py-5">
         <div className="flex items-center gap-2.5">
-          <div className="flex size-9 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-white shadow-sm">
+          <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-border/60 bg-white shadow-sm">
             <Image
               src="/logo/l.webp"
               alt={`${APP_NAME} logo`}
-              width={36}
-              height={36}
+              width={40}
+              height={40}
               className="size-full object-contain p-0.5"
               priority
             />
           </div>
           <div>
-            <span className="text-base font-semibold tracking-tight text-foreground">
+            <span className="text-base font-bold tracking-tight text-foreground">
               {APP_NAME}
             </span>
             <p className="text-[11px] leading-none text-muted-foreground">
@@ -374,7 +389,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
             variant="ghost"
             size="sm"
             onClick={handleSkip}
-            className="text-muted-foreground hover:text-foreground"
+            className="h-11 rounded-xl px-3 text-muted-foreground hover:text-foreground"
           >
             Skip for now
           </Button>
@@ -382,10 +397,13 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
         </div>
       </header>
 
-      <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-6">
-        <div className="w-full max-w-xl space-y-4">
+      <main className="relative z-10 flex flex-1 items-start justify-center px-4 py-4 sm:py-6 lg:items-center">
+        <div className="w-full max-w-2xl min-w-0 space-y-4 lg:max-w-3xl">
           {/* Step Progress Bar */}
-          <div className="flex items-center justify-between gap-2 px-1">
+          <ol
+            aria-label="Onboarding progress"
+            className="kcalio-card-enter flex items-start gap-2 px-1 sm:gap-3"
+          >
             {[
               { id: 1, title: "Contact & Identity" },
               { id: 2, title: "Body & Calorie Need" },
@@ -394,35 +412,57 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
               const active = step === item.id;
               const completed = step > item.id;
               return (
-                <div key={item.id} className="flex flex-1 flex-col gap-1.5">
-                  <div
-                    className={cn(
-                      "h-1.5 rounded-full transition-all duration-300",
-                      completed || active ? "bg-primary" : "bg-muted",
-                    )}
-                  />
+                <li
+                  key={item.id}
+                  aria-current={active ? "step" : undefined}
+                  className="flex min-w-0 flex-1 flex-col gap-2"
+                >
+                  <div className="flex items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors",
+                        completed
+                          ? "bg-lime-400 text-emerald-950"
+                          : active
+                            ? "bg-lime-400 text-emerald-950 ring-4 ring-lime-400/25"
+                            : "bg-muted text-muted-foreground",
+                      )}
+                    >
+                      {completed ? <Check className="size-4" /> : item.id}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "h-1.5 min-w-0 flex-1 rounded-full transition-colors duration-300",
+                        completed || active ? "bg-lime-500" : "bg-muted",
+                      )}
+                    />
+                  </div>
                   <span
                     className={cn(
-                      "text-[11px] font-medium",
-                      active ? "text-primary" : "text-muted-foreground",
+                      "text-[11px] leading-tight font-semibold text-balance sm:text-xs",
+                      active
+                        ? "text-emerald-700 dark:text-lime-300"
+                        : "text-muted-foreground",
                     )}
                   >
-                    {item.id}. {item.title}
+                    {item.title}
                   </span>
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ol>
 
-          <Card className="border-border/70 bg-card/95 shadow-lg backdrop-blur-xs">
-            <CardHeader>
-              <div className="flex items-center justify-between gap-2">
-                <CardTitle className="text-xl font-bold tracking-tight">
+          <Card className="kcalio-card-enter rounded-3xl border-border/70 bg-card/95 shadow-xl shadow-emerald-950/5 backdrop-blur dark:shadow-black/30" style={{ animationDelay: "60ms" }}>
+            <CardHeader className="px-5 pt-2 sm:px-7">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="min-w-0 text-xl font-bold tracking-tight text-balance text-foreground sm:text-2xl">
                   {step === 1 && "Tell us a bit about you"}
                   {step === 2 && "Your height, weight & calorie target"}
                   {step === 3 && "Your personalized BMI & BMR summary"}
                 </CardTitle>
-                <Badge variant="outline" className="font-mono text-xs">
+                <Badge variant="outline" className="shrink-0 rounded-full border-lime-500/40 bg-lime-400/15 px-2.5 py-1 font-mono text-xs font-bold text-emerald-800 dark:text-lime-200">
                   Step {step} / 3
                 </Badge>
               </div>
@@ -436,9 +476,9 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
               </CardDescription>
             </CardHeader>
 
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-4 px-5 sm:px-7">
               {step === 1 && (
-                <div className="space-y-4">
+                <div className="kcalio-card-enter space-y-5">
                   <div className="space-y-1.5">
                     <Label
                       htmlFor="onboarding-phone"
@@ -481,10 +521,10 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                           <label
                             key={opt.value}
                             className={cn(
-                              "flex h-11 cursor-pointer items-center justify-center rounded-xl border text-sm font-semibold transition-all focus-within:ring-2 focus-within:ring-ring",
+                              "kcalio-hover-lift relative flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-sm font-semibold transition-all focus-within:ring-2 focus-within:ring-lime-500 focus-within:ring-offset-2",
                               selected
-                                ? "border-primary bg-primary text-primary-foreground shadow-xs"
-                                : "border-input bg-background hover:bg-muted/60",
+                                ? "border-lime-500 bg-lime-400/15 text-foreground shadow-sm ring-1 ring-lime-500/40"
+                                : "border-border bg-background/60 text-muted-foreground hover:border-lime-500/40 hover:bg-accent/60 hover:text-foreground",
                             )}
                           >
                             <input
@@ -500,7 +540,24 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                               }}
                               className="sr-only"
                             />
+                            <User
+                              className={cn(
+                                "size-5 shrink-0",
+                                selected
+                                  ? "text-emerald-700 dark:text-lime-300"
+                                  : "text-muted-foreground",
+                              )}
+                              aria-hidden="true"
+                            />
                             {opt.label}
+                            {selected && (
+                              <span
+                                aria-hidden="true"
+                                className="absolute top-2 right-2 flex size-5 items-center justify-center rounded-full bg-lime-400 text-emerald-950"
+                              >
+                                <Check className="size-3.5" />
+                              </span>
+                            )}
                           </label>
                         );
                       })}
@@ -534,12 +591,12 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                       onChange={(e) => {
                         setDateOfBirth(e.target.value);
                       }}
-                      className="h-10 font-mono"
+                      className="h-11 rounded-xl bg-background/60 font-mono"
                     />
                   </div>
 
                   {gender !== "" && (
-                    <div className="rounded-xl border border-border/70 bg-muted/20 p-3">
+                    <div className="rounded-2xl border border-border/70 bg-accent/50 p-3 sm:p-4">
                       <AvatarPicker
                         gender={gender}
                         selectedAvatar={avatar}
@@ -551,7 +608,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
               )}
 
               {step === 2 && (
-                <div className="space-y-4">
+                <div className="kcalio-card-enter space-y-5">
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label
@@ -582,8 +639,42 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                             activityLevel,
                           );
                         }}
-                        className="h-10 font-mono"
+                        className="h-11 rounded-xl bg-background/60 font-mono"
                       />
+                      <Slider
+                        aria-label="Height in centimetres"
+                        min={120}
+                        max={220}
+                        step={0.5}
+                        value={[
+                          Math.min(
+                            220,
+                            Math.max(
+                              120,
+                              Number.isFinite(heightNum) && heightNum > 0
+                                ? heightNum
+                                : 170,
+                            ),
+                          ),
+                        ]}
+                        onValueChange={([next]) => {
+                          const nextValue = String(next);
+                          setHeightInput(nextValue);
+                          handleHeightOrWeightOrActivityChange(
+                            nextValue,
+                            weightInput,
+                            activityLevel,
+                          );
+                        }}
+                        className="h-10 px-1 [&_[data-slot=slider-range]]:bg-lime-500 [&_[data-slot=slider-thumb]]:size-5 [&_[data-slot=slider-thumb]]:border-2 [&_[data-slot=slider-thumb]]:border-lime-600 [&_[data-slot=slider-thumb]]:bg-white [&_[data-slot=slider-thumb]]:shadow-md"
+                      />
+                      <div
+                        className="flex justify-between text-[11px] text-muted-foreground"
+                        aria-hidden="true"
+                      >
+                        <span>120 cm</span>
+                        <span>220 cm</span>
+                      </div>
                     </div>
 
                     <div className="space-y-1.5">
@@ -615,52 +706,119 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                             activityLevel,
                           );
                         }}
-                        className="h-10 font-mono"
+                        className="h-11 rounded-xl bg-background/60 font-mono"
                       />
+                      <Slider
+                        aria-label="Weight in kilograms"
+                        min={40}
+                        max={120}
+                        step={0.5}
+                        value={[
+                          Math.min(
+                            120,
+                            Math.max(
+                              40,
+                              Number.isFinite(weightNum) && weightNum > 0
+                                ? weightNum
+                                : 70,
+                            ),
+                          ),
+                        ]}
+                        onValueChange={([next]) => {
+                          const nextValue = String(next);
+                          setWeightInput(nextValue);
+                          handleHeightOrWeightOrActivityChange(
+                            heightInput,
+                            nextValue,
+                            activityLevel,
+                          );
+                        }}
+                        className="h-10 px-1 [&_[data-slot=slider-range]]:bg-lime-500 [&_[data-slot=slider-thumb]]:size-5 [&_[data-slot=slider-thumb]]:border-2 [&_[data-slot=slider-thumb]]:border-lime-600 [&_[data-slot=slider-thumb]]:bg-white [&_[data-slot=slider-thumb]]:shadow-md"
+                      />
+                      <div
+                        className="flex justify-between text-[11px] text-muted-foreground"
+                        aria-hidden="true"
+                      >
+                        <span>40 kg</span>
+                        <span>120 kg</span>
+                      </div>
                     </div>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <Label
-                      htmlFor="onboarding-activity"
-                      className="flex items-center gap-1.5"
-                    >
+                  <fieldset className="space-y-1.5">
+                    <legend className="flex items-center gap-1.5 text-sm leading-none font-medium">
                       <Activity
                         className="size-3.5 text-primary"
                         aria-hidden="true"
                       />
                       Daily Activity Level
-                    </Label>
-                    <Select
-                      value={activityLevel}
-                      onValueChange={(next) => {
-                        setActivityLevel(next);
-                        handleHeightOrWeightOrActivityChange(
-                          heightInput,
-                          weightInput,
-                          next,
-                          false,
+                    </legend>
+                    <div className="grid grid-cols-2 gap-2.5 pt-1 lg:grid-cols-4">
+                      {ACTIVITY_OPTIONS.map((opt) => {
+                        const selected = activityLevel === opt.value;
+                        const display = ACTIVITY_DISPLAY[opt.value];
+                        const DisplayIcon = display.icon;
+                        return (
+                          <label
+                            key={opt.value}
+                            className={cn(
+                              "kcalio-hover-lift relative flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border px-2 py-3 text-center transition-all focus-within:ring-2 focus-within:ring-lime-500 focus-within:ring-offset-2",
+                              selected
+                                ? "border-lime-500 bg-lime-400/15 shadow-sm ring-1 ring-lime-500/40"
+                                : "border-border bg-background/60 hover:border-lime-500/40 hover:bg-accent/60",
+                            )}
+                          >
+                            <input
+                              type="radio"
+                              name="onboarding-activity"
+                              value={opt.value}
+                              checked={selected}
+                              onChange={() => {
+                                const next = opt.value;
+                                setActivityLevel(next);
+                                handleHeightOrWeightOrActivityChange(
+                                  heightInput,
+                                  weightInput,
+                                  next,
+                                  false,
+                                );
+                                setGoalEditedManually(false);
+                              }}
+                              className="sr-only"
+                            />
+                            <DisplayIcon
+                              className={cn(
+                                "size-5",
+                                selected
+                                  ? "text-emerald-700 dark:text-lime-300"
+                                  : "text-muted-foreground",
+                              )}
+                              aria-hidden="true"
+                            />
+                            <span className="text-xs leading-tight font-semibold text-balance text-foreground">
+                              {display.title}
+                            </span>
+                            <span className="text-[11px] leading-tight text-muted-foreground">
+                              {display.detail}
+                            </span>
+                            {selected && (
+                              <span
+                                aria-hidden="true"
+                                className="absolute top-2 right-2 flex size-5 items-center justify-center rounded-full bg-lime-400 text-emerald-950"
+                              >
+                                <Check className="size-3.5" />
+                              </span>
+                            )}
+                          </label>
                         );
-                        setGoalEditedManually(false);
-                      }}
-                    >
-                      <SelectTrigger id="onboarding-activity" className="h-10">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {ACTIVITY_OPTIONS.map((opt) => (
-                          <SelectItem key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                      })}
+                    </div>
+                  </fieldset>
 
-                  <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
+                  <div className="space-y-4 rounded-3xl border border-lime-500/30 bg-linear-to-br from-lime-400/10 via-accent/60 to-transparent p-4 sm:p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <p className="text-xs font-semibold text-primary uppercase">
+                        <p className="text-xs font-bold tracking-wide text-emerald-700 uppercase dark:text-lime-300">
                           Needed Calories for Your Body
                         </p>
                         <p className="text-sm font-medium text-foreground">
@@ -673,7 +831,6 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                         <div className="flex flex-wrap gap-1.5">
                           <Button
                             type="button"
-                            size="xs"
                             variant="outline"
                             onClick={() => {
                               setGoalEditedManually(true);
@@ -681,23 +838,23 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                                 Math.max(800, recommendedTdee - 300),
                               );
                             }}
+                            className="h-10 rounded-full px-3.5 text-xs font-semibold" 
                           >
                             Fat Loss ({recommendedTdee - 300})
                           </Button>
                           <Button
                             type="button"
-                            size="xs"
                             variant="secondary"
                             onClick={() => {
                               setGoalEditedManually(false);
                               setDailyCalorieGoal(recommendedTdee);
                             }}
+                            className="h-10 rounded-full bg-lime-400 px-3.5 text-xs font-bold text-emerald-950 shadow-sm shadow-lime-500/25 hover:bg-lime-300" 
                           >
                             Maintain ({recommendedTdee})
                           </Button>
                           <Button
                             type="button"
-                            size="xs"
                             variant="outline"
                             onClick={() => {
                               setGoalEditedManually(true);
@@ -705,6 +862,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                                 Math.min(8000, recommendedTdee + 250),
                               );
                             }}
+                            className="h-10 rounded-full px-3.5 text-xs font-semibold" 
                           >
                             Surplus ({recommendedTdee + 250})
                           </Button>
@@ -719,7 +877,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                           value={fitnessGoal}
                           onValueChange={(val) => setFitnessGoal(val as FitnessGoal)}
                         >
-                          <SelectTrigger id="onboarding-fitness-goal" className="h-10">
+                          <SelectTrigger id="onboarding-fitness-goal" className="h-11 w-full min-w-0 rounded-xl bg-background/60 data-[size=default]:h-11">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -741,7 +899,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                             setDietaryPreference(val as DietaryPreference)
                           }
                         >
-                          <SelectTrigger id="onboarding-dietary" className="h-10">
+                          <SelectTrigger id="onboarding-dietary" className="h-11 w-full min-w-0 rounded-xl bg-background/60 data-[size=default]:h-11">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -767,7 +925,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                           placeholder="e.g. 65"
                           value={targetWeightInput}
                           onChange={(e) => setTargetWeightInput(e.target.value)}
-                          className="h-10 font-mono"
+                          className="h-11 rounded-xl bg-background/60 font-mono"
                         />
                       </div>
                     </div>
@@ -784,7 +942,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                           />
                           Set Your Daily Calorie Goal (kcal)
                         </Label>
-                        <span className="font-mono text-sm font-bold text-primary">
+                        <span className="shrink-0 rounded-full bg-lime-400 px-2.5 py-1 font-mono text-xs font-bold text-emerald-950">
                           {dailyCalorieGoal.toLocaleString("en-US")} kcal
                         </span>
                       </div>
@@ -800,16 +958,40 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                           setGoalEditedManually(true);
                           setDailyCalorieGoal(Number(e.target.value) || 0);
                         }}
-                        className="h-10 font-mono"
+                        className="h-11 rounded-xl bg-background/60 font-mono"
                       />
+                      <Slider
+                        aria-label="Daily calorie goal in kilocalories"
+                        min={800}
+                        max={4000}
+                        step={50}
+                        value={[
+                          Math.min(
+                            4000,
+                            Math.max(800, dailyCalorieGoal || 2000),
+                          ),
+                        ]}
+                        onValueChange={([next]) => {
+                          setGoalEditedManually(true);
+                          setDailyCalorieGoal(next);
+                        }}
+                        className="h-10 px-1 [&_[data-slot=slider-range]]:bg-lime-500 [&_[data-slot=slider-thumb]]:size-5 [&_[data-slot=slider-thumb]]:border-2 [&_[data-slot=slider-thumb]]:border-lime-600 [&_[data-slot=slider-thumb]]:bg-white [&_[data-slot=slider-thumb]]:shadow-md"
+                      />
+                      <div
+                        className="flex justify-between text-[11px] text-muted-foreground"
+                        aria-hidden="true"
+                      >
+                        <span>800 kcal</span>
+                        <span>4,000 kcal</span>
+                      </div>
                     </div>
                   </div>
                 </div>
               )}
 
               {step === 3 && (
-                <div className="space-y-4">
-                  <div className="flex items-center gap-3 rounded-2xl border border-border/70 bg-muted/25 p-3">
+                <div className="kcalio-card-enter space-y-4">
+                  <div className="flex flex-wrap items-center gap-3 rounded-3xl border border-border/70 bg-accent/50 p-4">
                     <UserAvatar
                       id={user.id}
                       name={user.name}
@@ -830,7 +1012,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                   </div>
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     {/* Animated BMI Card */}
-                    <div className="rounded-2xl border border-border/70 bg-muted/30 p-4">
+                    <div className="kcalio-hover-lift rounded-3xl border border-lime-500/25 bg-linear-to-br from-lime-400/10 to-transparent p-4 sm:p-5" style={{ animationDelay: "60ms" }}>
                       <div className="flex items-center justify-between">
                         <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase">
                           <HeartPulse
@@ -846,16 +1028,46 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                           {bmiInsight.category}
                         </Badge>
                       </div>
-                      <p className="mt-2 font-mono text-3xl font-bold text-foreground">
-                        {bmi !== null ? (
-                          <AnimatedNumber target={bmi} decimals={1} />
-                        ) : (
-                          "â€”"
-                        )}
-                      </p>
+                      <div className="relative mx-auto mt-3 flex size-36 items-center justify-center">
+                        <svg
+                          viewBox="0 0 120 120"
+                          className="absolute inset-0 size-full -rotate-90"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <circle
+                            cx="60"
+                            cy="60"
+                            r="52"
+                            fill="none"
+                            strokeWidth="10"
+                            className="stroke-muted"
+                          />
+                          <circle
+                            cx="60"
+                            cy="60"
+                            r="52"
+                            fill="none"
+                            strokeWidth="10"
+                            strokeLinecap="round"
+                            strokeDasharray="327"
+                            strokeDashoffset={
+                              327 - (327 * bmiMeterPercent) / 100
+                            }
+                            className="stroke-lime-500 transition-all duration-700 dark:drop-shadow-[0_0_8px_rgba(163,230,53,0.45)]"
+                          />
+                        </svg>
+                        <p className="px-4 text-center font-mono text-3xl font-bold text-foreground">
+                          {bmi !== null ? (
+                            <AnimatedNumber target={bmi} decimals={1} />
+                          ) : (
+                            "â€”"
+                          )}
+                        </p>
+                      </div>
                       <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted">
                         <div
-                          className="h-full rounded-full bg-linear-to-r from-sky-500 via-emerald-500 to-amber-500 transition-all duration-700"
+                          className="h-full rounded-full bg-linear-to-r from-lime-500 via-emerald-500 to-amber-500 transition-all duration-700"
                           style={{ width: `${bmiMeterPercent}%` }}
                         />
                       </div>
@@ -866,8 +1078,8 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                     </div>
 
                     {/* Animated BMR Card */}
-                    <div className="rounded-2xl border border-border/70 bg-muted/30 p-4">
-                      <div className="flex items-center justify-between">
+                    <div className="kcalio-hover-lift rounded-3xl border border-border/70 bg-card p-4 shadow-sm sm:p-5" style={{ animationDelay: "120ms" }}>
+                      <div className="flex items-center justify-between gap-2">
                         <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase">
                           <Flame
                             className="size-4 text-amber-500 kcalio-float-badge"
@@ -887,7 +1099,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                       </p>
                       <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted">
                         <div
-                          className="h-full rounded-full bg-primary transition-all duration-700"
+                          className="h-full rounded-full bg-lime-500 transition-all duration-700"
                           style={{
                             width: `${recommendedTdee ? Math.min(100, Math.round(((bmr ?? 0) / recommendedTdee) * 100)) : 70}%`,
                           }}
@@ -903,9 +1115,9 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                   </div>
 
                   {/* Motivating Message */}
-                  <div className="rounded-2xl border border-primary/30 bg-primary/10 p-4">
+                  <div className="rounded-3xl border border-lime-500/30 bg-linear-to-br from-lime-400/15 via-accent/60 to-transparent p-4 sm:p-5">
                     <div className="flex items-start gap-3">
-                      <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
+                      <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-lime-400 text-emerald-950 shadow-md shadow-lime-500/25">
                         <Sparkles className="size-4" aria-hidden="true" />
                       </div>
                       <div className="space-y-1">
@@ -926,7 +1138,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
               )}
             </CardContent>
 
-            <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-4">
+            <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-transparent px-5 pt-4 pb-2 sm:px-7">
               <div className="flex items-center gap-2">
                 {step > 1 && (
                   <Button
@@ -936,7 +1148,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                     onClick={() => {
                       setStep((prev) => (prev === 3 ? 2 : 1));
                     }}
-                    className="gap-1.5"
+                    className="h-11 gap-1.5 rounded-xl px-4"
                   >
                     <ArrowLeft className="size-4" aria-hidden="true" />
                     Back
@@ -947,6 +1159,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                   variant="ghost"
                   disabled={isLoading}
                   onClick={handleSkip}
+                  className="h-11 rounded-xl px-3 text-muted-foreground hover:text-foreground"
                 >
                   Skip
                 </Button>
@@ -956,7 +1169,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                 <Button
                   type="button"
                   onClick={handleNextFromStep1}
-                  className="gap-1.5"
+                  className="h-11 flex-1 gap-1.5 rounded-xl bg-lime-400 px-5 font-semibold text-emerald-950 shadow-md shadow-lime-500/25 transition hover:bg-lime-300 focus-visible:ring-2 focus-visible:ring-lime-500 focus-visible:ring-offset-2 sm:flex-none dark:shadow-lime-400/10"
                 >
                   Continue
                   <ArrowRight className="size-4" aria-hidden="true" />
@@ -967,7 +1180,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                 <Button
                   type="button"
                   onClick={handleNextFromStep2}
-                  className="gap-1.5"
+                  className="h-11 flex-1 gap-1.5 rounded-xl bg-lime-400 px-5 font-semibold text-emerald-950 shadow-md shadow-lime-500/25 transition hover:bg-lime-300 focus-visible:ring-2 focus-visible:ring-lime-500 focus-visible:ring-offset-2 sm:flex-none dark:shadow-lime-400/10"
                 >
                   View BMI &amp; BMR Summary
                   <ArrowRight className="size-4" aria-hidden="true" />
@@ -979,7 +1192,7 @@ function OnboardingWizard({ user }: { user: UserProfile }) {
                   type="button"
                   disabled={isLoading}
                   onClick={handleFinishAndSave}
-                  className="gap-1.5"
+                  className="h-11 flex-1 gap-1.5 rounded-xl bg-lime-400 px-5 font-semibold text-emerald-950 shadow-md shadow-lime-500/25 transition hover:bg-lime-300 focus-visible:ring-2 focus-visible:ring-lime-500 focus-visible:ring-offset-2 sm:flex-none dark:shadow-lime-400/10"
                 >
                   {isLoading ? (
                     <>

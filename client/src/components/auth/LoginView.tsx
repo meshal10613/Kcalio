@@ -4,7 +4,16 @@ import { useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Eye, EyeOff, Loader2, Lock, Mail, UserPlus } from "lucide-react";
+import {
+  ArrowRight,
+  Eye,
+  EyeOff,
+  Leaf,
+  Loader2,
+  Lock,
+  Mail,
+  UserPlus,
+} from "lucide-react";
 import { toast } from "sonner";
 
 const SessionLimitModal = dynamic(
@@ -152,9 +161,12 @@ export function LoginView() {
 
   return (
     <>
-      <Card className="rounded-md border-border/70 bg-card shadow-sm">
-        <CardHeader className="space-y-1.5">
-          <CardTitle className="text-2xl font-bold tracking-tight">
+      <Card className="kcalio-card-enter rounded-3xl border-border/70 bg-card/95 shadow-xl shadow-emerald-950/5 backdrop-blur dark:shadow-black/30">
+        <CardHeader className="space-y-1.5 px-6 pt-2 sm:px-8">
+          <div className="mb-2 flex size-12 items-center justify-center rounded-2xl bg-lime-400/15 text-emerald-700 ring-1 ring-lime-500/25 dark:text-lime-300" aria-hidden="true">
+            <Leaf className="size-6" />
+          </div>
+          <CardTitle className="text-2xl font-bold tracking-tight text-foreground sm:text-[1.7rem]">
             {t("auth.login.title")}
           </CardTitle>
           <CardDescription>
@@ -163,9 +175,9 @@ export function LoginView() {
         </CardHeader>
 
         <form onSubmit={handleSubmit} noValidate>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 px-6 sm:px-8">
             {siteSettings?.maintenanceMode && (
-              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+              <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-200">
                 {siteSettings.announcementBanner ||
                   "Maintenance mode is active. Only administrators can sign in."}
               </div>
@@ -193,7 +205,7 @@ export function LoginView() {
                   onChange={(e) => {
                     setEmail(e.target.value);
                   }}
-                  className="h-10 pl-9"
+                  className="h-11 rounded-xl bg-background/60 pl-9"
                 />
               </div>
             </div>
@@ -203,7 +215,7 @@ export function LoginView() {
                 <Label htmlFor="login-password">{t("auth.login.password")}</Label>
                 <Link
                   href="/forgot-password"
-                  className="text-xs font-medium text-primary hover:underline"
+                  className="-my-2 inline-flex min-h-10 items-center rounded-lg px-1 text-xs font-semibold text-emerald-700 hover:underline focus-visible:outline-2 focus-visible:outline-ring dark:text-lime-300"
                 >
                   {t("auth.login.forgot")}
                 </Link>
@@ -225,14 +237,14 @@ export function LoginView() {
                   onChange={(e) => {
                     setPassword(e.target.value);
                   }}
-                  className="h-10 pr-10 pl-9"
+                  className="h-11 rounded-xl bg-background/60 pr-11 pl-9"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-pressed={showPassword}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute top-1/2 right-2.5 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                  className="absolute top-1/2 right-1 flex size-10 -translate-y-1/2 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   {showPassword ? (
                     <EyeOff className="size-4" aria-hidden="true" />
@@ -244,7 +256,7 @@ export function LoginView() {
             </div>
 
             {process.env.NODE_ENV !== "production" && (
-              <div className="space-y-1 rounded-lg border border-border/60 bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+              <div className="space-y-1 rounded-2xl border border-border/60 bg-accent/60 px-3.5 py-2.5 text-xs text-muted-foreground">
                 <p className="font-medium text-foreground">
                   Seeded dev admin account
                 </p>
@@ -255,11 +267,11 @@ export function LoginView() {
             )}
           </CardContent>
 
-          <CardFooter className="flex flex-col gap-3 pt-2">
+          <CardFooter className="flex flex-col gap-2 border-t-0 bg-transparent px-6 pt-2 pb-2 sm:px-8">
             <Button
               type="submit"
               disabled={isLoading}
-              className="h-10 w-full font-medium"
+              className="h-11 w-full rounded-xl bg-lime-400 font-semibold text-emerald-950 shadow-md shadow-lime-500/25 transition hover:bg-lime-300 focus-visible:ring-2 focus-visible:ring-lime-500 focus-visible:ring-offset-2 dark:shadow-lime-400/10"
             >
               {isLoading ? (
                 <>
@@ -267,16 +279,19 @@ export function LoginView() {
                   {t("auth.login.submitting")}
                 </>
               ) : (
-                t("auth.login.submit")
+                <>
+                  {t("auth.login.submit")}
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </>
               )}
             </Button>
 
             {(siteSettings?.registrationEnabled ?? true) && (
-              <p className="text-center text-xs text-muted-foreground">
+              <p className="flex flex-wrap items-center justify-center gap-x-1 text-center text-sm text-muted-foreground">
                 {t("auth.login.new")}{" "}
                 <Link
                   href="/register"
-                  className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                  className="inline-flex min-h-10 items-center gap-1 rounded-lg px-1 font-semibold text-emerald-700 hover:underline focus-visible:outline-2 focus-visible:outline-ring dark:text-lime-300"
                 >
                   <UserPlus className="size-3.5" aria-hidden="true" />
                   {t("auth.login.create")}

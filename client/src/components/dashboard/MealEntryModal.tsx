@@ -741,7 +741,7 @@ function MealEntryModalForm({
                     </p>
                   )}
                   {req.rejectionReason && (
-                    <p className="rounded-md bg-rose-500/10 px-2 py-1 text-xs text-rose-700 dark:text-rose-300">
+                    <p className="rounded-xl bg-rose-500/10 px-2 py-1 text-xs text-rose-700 dark:text-rose-300">
                       Reason: {req.rejectionReason}
                     </p>
                   )}

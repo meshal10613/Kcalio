@@ -72,13 +72,15 @@ export function WorkoutVideoPlayer({
 
   if (!videoPath || hasError) {
     return (
-      <div ref={containerRef} className={cn("space-y-2", className)}>
-        <WorkoutAnimationFigure animationKey={animationKey} size="sm" />
+      <div ref={containerRef} className={cn("min-w-0 space-y-2", className)}>
+        <div className="flex aspect-video w-full items-center justify-center overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-accent/80 via-card to-lime-400/15 dark:from-lime-400/10 dark:via-card dark:to-card">
+          <WorkoutAnimationFigure animationKey={animationKey} size="lg" />
+        </div>
         {cues.length > 0 && (
-          <ul className="space-y-0.5 text-[11px] text-muted-foreground">
+          <ul className="flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
             {cues.slice(0, 2).map((cue) => (
-              <li key={cue} className="truncate">
-                • {cue}
+              <li key={cue} className="max-w-full truncate rounded-full border border-border bg-accent/60 px-2.5 py-1 font-medium dark:bg-card">
+                {cue}
               </li>
             ))}
           </ul>
@@ -90,8 +92,8 @@ export function WorkoutVideoPlayer({
   const showThumbnail = Boolean(posterPath && !posterError && !isPlaying);
 
   return (
-    <div ref={containerRef} className={cn("space-y-2", className)}>
-      <div className="relative aspect-video w-full overflow-hidden rounded-md border border-border/60 bg-black/90">
+    <div ref={containerRef} className={cn("min-w-0 space-y-2", className)}>
+      <div className="group relative aspect-video w-full overflow-hidden rounded-3xl border border-border bg-black/90 shadow-sm">
         <video
           ref={videoRef}
           src={isVisible && userInitiatedPlay ? videoPath : undefined}
@@ -124,21 +126,21 @@ export function WorkoutVideoPlayer({
           variant="secondary"
           onClick={toggleManualPlay}
           aria-label={isPlaying ? `Pause ${name}` : `Play ${name}`}
-          className="absolute right-2 bottom-2 z-10 shadow-sm"
+          className="kcalio-lime-glow absolute right-3 bottom-3 z-10 size-11 rounded-full bg-lime-400 text-emerald-950 shadow-lg hover:bg-lime-300 focus-visible:ring-lime-400"
         >
           {isPlaying ? (
-            <Pause className="size-3.5" aria-hidden="true" />
+            <Pause className="size-5" aria-hidden="true" />
           ) : (
-            <Play className="size-3.5" aria-hidden="true" />
+            <Play className="size-5" aria-hidden="true" />
           )}
         </Button>
       </div>
 
       {cues.length > 0 && (
-        <ul className="space-y-0.5 text-[11px] text-muted-foreground">
+        <ul className="flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
           {cues.slice(0, 2).map((cue) => (
-            <li key={cue} className="truncate">
-              • {cue}
+            <li key={cue} className="max-w-full truncate rounded-full border border-border bg-accent/60 px-2.5 py-1 font-medium dark:bg-card">
+              {cue}
             </li>
           ))}
         </ul>

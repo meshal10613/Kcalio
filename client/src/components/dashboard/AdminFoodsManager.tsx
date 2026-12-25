@@ -208,11 +208,11 @@ export function AdminFoodsPanel() {
   }
 
   return (
-    <Card className="border-border/70 bg-card shadow-xs">
+    <Card className="kcalio-card-enter kcalio-hover-lift min-w-0 rounded-3xl border border-border/70 bg-card text-card-foreground shadow-[0_18px_45px_-24px_rgb(6_78_59/0.28)] dark:shadow-[0_18px_45px_-20px_rgb(163_230_53/0.16)]">
       <CardHeader className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <CardTitle className="flex items-center gap-2 text-base">
-            <UtensilsCrossed className="size-4 text-primary" aria-hidden="true" />
+            <UtensilsCrossed className="size-5 shrink-0 rounded-lg bg-lime-400/25 p-1 text-emerald-700 dark:text-lime-300" aria-hidden="true" />
             Global Food Catalog ({foods.length})
           </CardTitle>
           <CardDescription>
@@ -220,7 +220,7 @@ export function AdminFoodsPanel() {
           </CardDescription>
         </div>
 
-        <Button type="button" size="sm" onClick={openCreate} className="gap-1.5">
+        <Button type="button" size="sm" onClick={openCreate} className="min-h-11 gap-1.5 rounded-full bg-lime-400 px-5 font-semibold text-emerald-950 shadow-[0_10px_24px_-10px_rgb(163_230_53/0.9)] hover:bg-lime-300 focus-visible:ring-lime-400/60">
           <Plus className="size-4" aria-hidden="true" />
           Add Food
         </Button>
@@ -228,16 +228,17 @@ export function AdminFoodsPanel() {
 
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-55 flex-1">
+          <div className="relative w-full min-w-0 flex-1 sm:w-auto sm:min-w-55">
             <Search
-              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
             />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search catalog foods..."
-              className="pl-8"
+              aria-label="Search catalog foods"
+              className="min-h-11 rounded-full border-border bg-background/60 pl-10 focus-visible:ring-lime-400/50"
             />
           </div>
           <Button
@@ -245,6 +246,11 @@ export function AdminFoodsPanel() {
             size="sm"
             variant={needsImage ? "default" : "outline"}
             onClick={() => setNeedsImage((v) => !v)}
+            aria-pressed={needsImage}
+            className={cn(
+              "min-h-10 rounded-full px-4 font-semibold",
+              needsImage && "bg-lime-400 text-emerald-950 hover:bg-lime-300"
+            )}
           >
             Needs image
           </Button>
@@ -253,6 +259,11 @@ export function AdminFoodsPanel() {
             size="sm"
             variant={includeArchived ? "default" : "outline"}
             onClick={() => setIncludeArchived((v) => !v)}
+            aria-pressed={includeArchived}
+            className={cn(
+              "min-h-10 rounded-full px-4 font-semibold",
+              includeArchived && "bg-lime-400 text-emerald-950 hover:bg-lime-300"
+            )}
           >
             Include archived
           </Button>
@@ -273,12 +284,13 @@ export function AdminFoodsPanel() {
         ) : (
           <>
           <div className="space-y-3 md:hidden">
-            {foods.map((food) => (
+            {foods.map((food, index) => (
               <div
                 key={food.id}
-                className="space-y-2.5 rounded-xl border border-border/70 bg-muted/20 p-3.5"
+                className="kcalio-card-enter kcalio-hover-lift space-y-2.5 rounded-3xl border border-border/70 bg-accent/40 p-4"
+                style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
                   <FoodImage
                     src={food.thumbUrl ?? food.imageUrl}
                     alt={food.name}
@@ -296,21 +308,22 @@ export function AdminFoodsPanel() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Badge
                     variant="outline"
-                    className={
+                    className={cn(
+                      "rounded-full",
                       food.isActive
-                        ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        ? "border-lime-500/40 bg-lime-400/20 font-semibold text-emerald-800 dark:text-lime-300"
                         : "border-zinc-500/30 bg-zinc-500/15 text-muted-foreground"
-                    }
+                    )}
                   >
                     {food.isActive ? "Active" : "Archived"}
                   </Badge>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
                       onClick={() => openEdit(food)}
-                      className="min-h-11"
+                      className="min-h-11 rounded-full px-4"
                     >
                       <Pencil className="mr-1 size-3.5" aria-hidden="true" />
                       Edit
@@ -321,7 +334,7 @@ export function AdminFoodsPanel() {
                         size="sm"
                         variant="outline"
                         onClick={() => handleArchive(food)}
-                        className="min-h-11"
+                        className="min-h-11 rounded-full px-4"
                       >
                         <Archive className="mr-1 size-3.5" aria-hidden="true" />
                         Archive
@@ -332,21 +345,21 @@ export function AdminFoodsPanel() {
               </div>
             ))}
           </div>
-          <div className="hidden overflow-x-auto md:block">
-            <Table>
+          <div className="hidden min-w-0 overflow-x-auto rounded-2xl border border-border/60 md:block">
+            <Table className="min-w-[780px]">
               <TableHeader>
-                <TableRow>
-                  <TableHead>Food</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead className="text-right">kcal / 100g</TableHead>
-                  <TableHead className="text-right">Macros (P/C/F)</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                <TableRow className="bg-accent/60 hover:bg-accent/60">
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Food</TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Category</TableHead>
+                  <TableHead className="text-right text-xs font-semibold tracking-wide text-muted-foreground uppercase">kcal / 100g</TableHead>
+                  <TableHead className="text-right text-xs font-semibold tracking-wide text-muted-foreground uppercase">Macros (P/C/F)</TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Status</TableHead>
+                  <TableHead className="text-right text-xs font-semibold tracking-wide text-muted-foreground uppercase">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {foods.map((food) => (
-                  <TableRow key={food.id}>
+                  <TableRow key={food.id} className="hover:bg-accent/40">
                     <TableCell>
                       <div className="flex items-center gap-2.5">
                         <FoodImage
@@ -377,7 +390,14 @@ export function AdminFoodsPanel() {
                       {food.fatPer100g}
                     </TableCell>
                     <TableCell>
-                      <Badge variant={food.isActive ? "secondary" : "outline"}>
+                      <Badge
+                        variant={food.isActive ? "secondary" : "outline"}
+                        className={cn(
+                          "rounded-full",
+                          food.isActive &&
+                            "bg-lime-400/25 font-semibold text-emerald-800 dark:text-lime-300"
+                        )}
+                      >
                         {food.isActive ? "Active" : "Archived"}
                       </Badge>
                     </TableCell>
@@ -388,6 +408,7 @@ export function AdminFoodsPanel() {
                           size="xs"
                           variant="outline"
                           onClick={() => openEdit(food)}
+                          className="min-h-10 rounded-full px-3.5"
                         >
                           <Pencil className="mr-1 size-3" aria-hidden="true" />
                           Edit
@@ -398,6 +419,7 @@ export function AdminFoodsPanel() {
                             size="xs"
                             variant="outline"
                             onClick={() => handleArchive(food)}
+                            className="min-h-10 rounded-full px-3.5"
                           >
                             <Archive className="mr-1 size-3" aria-hidden="true" />
                             Archive
@@ -418,7 +440,7 @@ export function AdminFoodsPanel() {
                   size="sm"
                   disabled={isLoadingMoreFoods}
                   onClick={handleLoadMoreFoods}
-                  className="min-h-11 sm:min-h-9"
+                  className="min-h-11 rounded-full px-5"
                 >
                   {isLoadingMoreFoods && (
                     <Loader2
@@ -435,7 +457,7 @@ export function AdminFoodsPanel() {
       </CardContent>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="mx-auto w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] rounded-3xl border border-border bg-card text-card-foreground sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
               {editingFood ? `Edit ${editingFood.name}` : "Add Global Food"}
@@ -457,12 +479,12 @@ export function AdminFoodsPanel() {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="admin-food-category">Category</Label>
                 {categoryOptions.length > 0 ? (
                   <Select value={category} onValueChange={setCategory}>
-                    <SelectTrigger id="admin-food-category" className="w-full">
+                    <SelectTrigger id="admin-food-category" className="min-h-11 w-full rounded-2xl">
                       <SelectValue placeholder="Select category" />
                     </SelectTrigger>
                     <SelectContent>
@@ -488,7 +510,7 @@ export function AdminFoodsPanel() {
                   value={cookingStyle}
                   onValueChange={(v) => setCookingStyle(v as CookingStyle)}
                 >
-                  <SelectTrigger id="admin-food-style">
+                  <SelectTrigger id="admin-food-style" className="min-h-11 w-full rounded-2xl">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -500,7 +522,7 @@ export function AdminFoodsPanel() {
               </div>
             </div>
 
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <div className="space-y-1">
                 <Label htmlFor="admin-food-kcal">kcal/100g</Label>
                 <Input
@@ -568,10 +590,11 @@ export function AdminFoodsPanel() {
                 type="button"
                 variant="outline"
                 onClick={() => setDialogOpen(false)}
+                className="min-h-11 rounded-full px-5"
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={isCreating || isUpdating}>
+              <Button type="submit" disabled={isCreating || isUpdating} className="min-h-11 gap-1.5 rounded-full bg-lime-400 px-5 font-semibold text-emerald-950 shadow-[0_10px_24px_-10px_rgb(163_230_53/0.9)] hover:bg-lime-300 focus-visible:ring-lime-400/60">
                 {(isCreating || isUpdating) && (
                   <Loader2 className="mr-2 size-4 animate-spin" />
                 )}
@@ -707,7 +730,7 @@ export function AdminFoodRequestsPanel() {
   }
 
   return (
-    <Card className="border-border/70 bg-card shadow-xs">
+    <Card className="kcalio-card-enter kcalio-hover-lift min-w-0 rounded-3xl border border-border/70 bg-card text-card-foreground shadow-[0_18px_45px_-24px_rgb(6_78_59/0.28)] dark:shadow-[0_18px_45px_-20px_rgb(163_230_53/0.16)]" style={{ animationDelay: "80ms" }}>
       <CardHeader className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <CardTitle className="text-base">
@@ -719,7 +742,7 @@ export function AdminFoodRequestsPanel() {
           </CardDescription>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex max-w-full flex-wrap items-center gap-1.5">
           {(
             [
               FoodRequestStatus.PENDING,
@@ -733,6 +756,12 @@ export function AdminFoodRequestsPanel() {
               size="sm"
               variant={statusFilter === status ? "default" : "outline"}
               onClick={() => setStatusFilter(status)}
+              aria-pressed={statusFilter === status}
+              className={cn(
+                "min-h-10 rounded-full px-4 font-semibold",
+                statusFilter === status &&
+                  "bg-lime-400 text-emerald-950 hover:bg-lime-300"
+              )}
             >
               {status}
             </Button>
@@ -754,25 +783,26 @@ export function AdminFoodRequestsPanel() {
             compact
           />
         ) : requests.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+          <div className="rounded-3xl border border-dashed border-border bg-accent/40 p-8 text-center text-sm text-muted-foreground">
             No {statusFilter.toLowerCase()} food requests.
           </div>
         ) : (
           <div className="space-y-3">
-            {requests.map((req) => (
+            {requests.map((req, index) => (
               <div
                 key={req.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3"
+                className="kcalio-card-enter kcalio-hover-lift flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border/70 bg-accent/40 p-4"
+                style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
                   <FoodImage
                     src={req.thumbUrl ?? req.imageUrl}
                     alt={req.name}
                     className="size-11"
                   />
-                  <div>
-                    <p className="font-semibold text-foreground">{req.name}</p>
-                    <p className="text-xs text-muted-foreground">
+                  <div className="min-w-0">
+                    <p className="font-semibold break-words text-foreground">{req.name}</p>
+                    <p className="text-xs break-all text-muted-foreground">
                       By {req.requesterName ?? "User"} (
                       {req.requesterEmail ?? req.requesterId})
                       {req.suggestedKcalPer100g != null
@@ -798,7 +828,7 @@ export function AdminFoodRequestsPanel() {
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="gap-1 border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300"
+                      className="min-h-10 gap-1 rounded-full border-transparent bg-lime-400 px-4 font-semibold text-emerald-950 shadow-[0_10px_24px_-10px_rgb(163_230_53/0.9)] hover:bg-lime-300 hover:text-emerald-950"
                       onClick={() => openApprove(req)}
                     >
                       <CheckCircle2 className="size-3.5" aria-hidden="true" />
@@ -808,7 +838,7 @@ export function AdminFoodRequestsPanel() {
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="gap-1 border-rose-500/40 text-rose-700 hover:bg-rose-500/10 dark:text-rose-300"
+                      className="min-h-10 gap-1 rounded-full border-rose-500/40 px-4 text-rose-700 hover:bg-rose-500/10 dark:text-rose-300"
                       onClick={() => {
                         setRejectingReq(req);
                         setRejectionReason("");
@@ -822,6 +852,7 @@ export function AdminFoodRequestsPanel() {
                   <Badge
                     variant="outline"
                     className={cn(
+                      "rounded-full",
                       req.status === FoodRequestStatus.APPROVED
                         ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                         : "border-rose-500/30 bg-rose-500/15 text-rose-700 dark:text-rose-300"
@@ -840,6 +871,7 @@ export function AdminFoodRequestsPanel() {
                   size="sm"
                   disabled={isLoadingMoreRequests}
                   onClick={handleLoadMoreRequests}
+                  className="min-h-11 rounded-full px-5"
                 >
                   {isLoadingMoreRequests && (
                     <Loader2
@@ -860,7 +892,7 @@ export function AdminFoodRequestsPanel() {
         open={Boolean(approvingReq)}
         onOpenChange={(next) => !next && setApprovingReq(null)}
       >
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="mx-auto w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] rounded-3xl border border-border bg-card text-card-foreground sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Approve &amp; Publish Food</DialogTitle>
             <DialogDescription>
@@ -879,7 +911,7 @@ export function AdminFoodRequestsPanel() {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="approve-category">Category</Label>
                 <Input
@@ -895,7 +927,7 @@ export function AdminFoodRequestsPanel() {
                   value={finalStyle}
                   onValueChange={(v) => setFinalStyle(v as CookingStyle)}
                 >
-                  <SelectTrigger id="approve-style">
+                  <SelectTrigger id="approve-style" className="min-h-11 w-full rounded-2xl">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -907,7 +939,7 @@ export function AdminFoodRequestsPanel() {
               </div>
             </div>
 
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <div className="space-y-1">
                 <Label htmlFor="approve-kcal">kcal/100g</Label>
                 <Input
@@ -978,10 +1010,11 @@ export function AdminFoodRequestsPanel() {
                 type="button"
                 variant="outline"
                 onClick={() => setApprovingReq(null)}
+                className="min-h-11 rounded-full px-5"
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={isApproving}>
+              <Button type="submit" disabled={isApproving} className="min-h-11 gap-1.5 rounded-full bg-lime-400 px-5 font-semibold text-emerald-950 shadow-[0_10px_24px_-10px_rgb(163_230_53/0.9)] hover:bg-lime-300 focus-visible:ring-lime-400/60">
                 {isApproving && (
                   <Loader2 className="mr-2 size-4 animate-spin" />
                 )}
@@ -997,7 +1030,7 @@ export function AdminFoodRequestsPanel() {
         open={Boolean(rejectingReq)}
         onOpenChange={(next) => !next && setRejectingReq(null)}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="mx-auto w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] rounded-3xl border border-border bg-card text-card-foreground sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Reject Food Request</DialogTitle>
             <DialogDescription>
@@ -1014,6 +1047,7 @@ export function AdminFoodRequestsPanel() {
                 onChange={(e) => setRejectionReason(e.target.value)}
                 placeholder="e.g. Duplicate of existing catalog item or missing nutrition info"
                 rows={3}
+                className="min-h-24 rounded-2xl"
                 minLength={3}
                 maxLength={300}
                 required
@@ -1024,10 +1058,11 @@ export function AdminFoodRequestsPanel() {
                 type="button"
                 variant="outline"
                 onClick={() => setRejectingReq(null)}
+                className="min-h-11 rounded-full px-5"
               >
                 Cancel
               </Button>
-              <Button type="submit" variant="destructive" disabled={isRejecting}>
+              <Button type="submit" variant="destructive" disabled={isRejecting} className="min-h-11 rounded-full px-5">
                 {isRejecting && (
                   <Loader2 className="mr-2 size-4 animate-spin" />
                 )}

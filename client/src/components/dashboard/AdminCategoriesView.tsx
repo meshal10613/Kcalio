@@ -124,17 +124,17 @@ export function AdminCategoriesView() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="kcalio-page-enter w-full min-w-0 space-y-5 sm:space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3 sm:items-center">
         <div>
-          <p className="text-xs font-semibold tracking-wider text-primary uppercase">
+          <p className="inline-flex w-fit items-center rounded-full bg-lime-400/25 px-3 py-1 text-[11px] font-bold tracking-wider text-emerald-800 uppercase dark:bg-lime-400/15 dark:text-lime-300">
             Administrator Controls
           </p>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-foreground">
-            <FolderTree className="size-6 text-primary" aria-hidden="true" />
+          <h1 className="flex items-center gap-2 mt-2 flex-wrap text-2xl font-bold tracking-tight text-balance text-foreground sm:text-3xl">
+            <FolderTree className="size-8 shrink-0 rounded-2xl bg-lime-400/25 p-1.5 text-emerald-700 dark:text-lime-300" aria-hidden="true" />
             Food Showcase Categories
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="mt-1 max-w-2xl text-sm text-pretty text-muted-foreground">
             Organize global foods into curated categories for the user showcase and food catalog.
           </p>
         </div>
@@ -144,17 +144,19 @@ export function AdminCategoriesView() {
             type="button"
             variant={includeArchived ? "secondary" : "outline"}
             onClick={() => setIncludeArchived((prev) => !prev)}
+            aria-pressed={includeArchived}
+            className={`min-h-11 rounded-full px-4 ${includeArchived ? "bg-lime-400 font-semibold text-emerald-950 hover:bg-lime-300" : "border-border bg-card hover:bg-accent"}`}
           >
             {includeArchived ? "Showing Archived" : "Show Archived"}
           </Button>
-          <Button type="button" onClick={openCreate} className="gap-1.5">
+          <Button type="button" onClick={openCreate} className="min-h-11 gap-1.5 rounded-full bg-lime-400 px-5 font-semibold text-emerald-950 shadow-[0_10px_24px_-10px_rgb(163_230_53/0.9)] hover:bg-lime-300 focus-visible:ring-lime-400/60">
             <Plus className="size-4" aria-hidden="true" />
             Add Category
           </Button>
         </div>
       </div>
 
-      <Card className="border-border/70 bg-card shadow-xs">
+      <Card className="kcalio-card-enter kcalio-hover-lift min-w-0 rounded-3xl border border-border/70 bg-card text-card-foreground shadow-[0_18px_45px_-24px_rgb(6_78_59/0.28)] dark:shadow-[0_18px_45px_-20px_rgb(163_230_53/0.16)]" style={{ animationDelay: "70ms" }}>
         <CardHeader>
           <CardTitle className="text-base">
             Categories ({categories.length})
@@ -175,25 +177,25 @@ export function AdminCategoriesView() {
               compact
             />
           ) : categories.length === 0 ? (
-            <div className="rounded-md border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+            <div className="rounded-3xl border border-dashed border-border bg-accent/40 p-8 text-center text-sm text-muted-foreground">
               No categories yet. Click &ldquo;Add Category&rdquo; to create one.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
+            <div className="min-w-0 overflow-x-auto rounded-2xl border border-border/60">
+              <Table className="min-w-[720px]">
                 <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-16">Order</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead className="text-right">Foods</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                  <TableRow className="bg-accent/60 hover:bg-accent/60">
+                    <TableHead className="w-16 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Order</TableHead>
+                    <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Category</TableHead>
+                    <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Description</TableHead>
+                    <TableHead className="text-right text-xs font-semibold tracking-wide text-muted-foreground uppercase">Foods</TableHead>
+                    <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Status</TableHead>
+                    <TableHead className="text-right text-xs font-semibold tracking-wide text-muted-foreground uppercase">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {categories.map((cat) => (
-                    <TableRow key={cat.id}>
+                    <TableRow key={cat.id} className="hover:bg-accent/40">
                       <TableCell className="font-mono text-xs text-muted-foreground">
                         #{cat.sortOrder}
                       </TableCell>
@@ -207,7 +209,10 @@ export function AdminCategoriesView() {
                         {cat.foodCount ?? 0}
                       </TableCell>
                       <TableCell>
-                        <Badge variant={cat.isActive ? "secondary" : "outline"}>
+                        <Badge
+                          variant={cat.isActive ? "secondary" : "outline"}
+                          className={`rounded-full ${cat.isActive ? "bg-lime-400/25 font-semibold text-emerald-800 dark:text-lime-300" : ""}`}
+                        >
                           {cat.isActive ? "Active" : "Archived"}
                         </Badge>
                       </TableCell>
@@ -218,7 +223,7 @@ export function AdminCategoriesView() {
                             size="sm"
                             variant="outline"
                             onClick={() => openEdit(cat)}
-                            className="gap-1.5"
+                            className="min-h-10 gap-1.5 rounded-full px-3.5"
                           >
                             <Pencil className="size-3.5" aria-hidden="true" />
                             Edit
@@ -228,7 +233,7 @@ export function AdminCategoriesView() {
                             size="sm"
                             variant="outline"
                             onClick={() => void handleToggleActive(cat)}
-                            className="gap-1.5"
+                            className="min-h-10 gap-1.5 rounded-full px-3.5"
                           >
                             {cat.isActive ? (
                               <>
@@ -254,7 +259,7 @@ export function AdminCategoriesView() {
       </Card>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="mx-auto w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] rounded-3xl border border-border bg-card text-card-foreground sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
               {editing ? "Edit Food Category" : "Create Food Category"}
@@ -282,6 +287,7 @@ export function AdminCategoriesView() {
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Short summary for the showcase..."
                 rows={3}
+                className="min-h-24 rounded-2xl"
               />
             </div>
             <div className="space-y-1.5">
@@ -300,10 +306,11 @@ export function AdminCategoriesView() {
                 type="button"
                 variant="outline"
                 onClick={() => setDialogOpen(false)}
+                className="min-h-11 rounded-full px-5"
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={isCreating || isUpdating}>
+              <Button type="submit" disabled={isCreating || isUpdating} className="min-h-11 gap-1.5 rounded-full bg-lime-400 px-5 font-semibold text-emerald-950 shadow-[0_10px_24px_-10px_rgb(163_230_53/0.9)] hover:bg-lime-300 focus-visible:ring-lime-400/60">
                 {(isCreating || isUpdating) && (
                   <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />
                 )}

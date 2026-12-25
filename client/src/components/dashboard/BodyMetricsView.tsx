@@ -92,7 +92,7 @@ export function BodyMetricsView() {
   const user = useAppSelector((state) => state.user.user);
   if (user?.role === Role.ADMIN) {
     return (
-      <Card className="rounded-3xl border-border/70 bg-card shadow-xs">
+      <Card className="kcalio-page-enter min-w-0 rounded-3xl border border-border bg-card shadow-sm">
         <CardHeader>
           <CardTitle>Admin Monitoring Mode</CardTitle>
           <CardDescription>
@@ -222,20 +222,20 @@ function BodyMetricsContent() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="kcalio-page-enter mx-auto w-full max-w-[1600px] min-w-0 space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="text-3xl font-extrabold tracking-tight text-balance text-foreground sm:text-4xl">
             {t("body.title")}
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground sm:text-base">
             {t("body.subtitle")}
           </p>
         </div>
 
         <div
-          className="inline-flex flex-wrap gap-1 rounded-xl border border-border/70 bg-muted/40 p-1"
+          className="kcalio-no-scrollbar -mx-1 flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-border bg-accent/70 p-1 px-1 dark:bg-card sm:mx-0 sm:inline-flex"
           role="group"
           aria-label="History timeframe filter"
         >
@@ -243,12 +243,13 @@ function BodyMetricsContent() {
             <button
               key={opt.value}
               type="button"
+              aria-pressed={range === opt.value}
               onClick={() => setRange(opt.value)}
               className={cn(
-                "rounded-lg px-3 py-1.5 text-xs font-medium transition-all",
+                "min-h-10 shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-all focus-visible:ring-2 focus-visible:ring-lime-400 focus-visible:outline-none sm:px-4 sm:text-sm",
                 range === opt.value
-                  ? "bg-background text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
+                  ? "kcalio-lime-glow bg-lime-400 text-emerald-950 shadow-sm"
+                  : "text-muted-foreground hover:bg-card hover:text-foreground"
               )}
             >
               {opt.label}
@@ -258,17 +259,17 @@ function BodyMetricsContent() {
       </div>
 
       {/* Summary KPI Strip */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Card className="kcalio-card-enter border-border/70 bg-card shadow-xs">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-muted-foreground">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <Card className="kcalio-card-enter kcalio-hover-lift h-full min-w-0 rounded-3xl border border-border bg-card shadow-sm hover:border-lime-400/60" style={{ animationFillMode: "backwards" }}>
+          <CardContent className="flex h-full flex-col p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-2">
+              <p className="pt-1 text-xs font-semibold text-muted-foreground sm:text-sm">
                 Latest Logged Weight
               </p>
-              <Scale className="size-4 text-emerald-500" aria-hidden="true" />
+              <span className="hidden size-10 shrink-0 items-center justify-center rounded-2xl min-[420px]:flex bg-lime-400/25 text-emerald-700 dark:bg-lime-400/15 dark:text-lime-300 sm:size-11"><Scale className="size-5" aria-hidden="true" /></span>
             </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold tracking-tight tabular-nums">
+            <div className="mt-2 flex flex-wrap items-baseline gap-2">
+              <span className="text-2xl font-extrabold tracking-tight break-words text-foreground tabular-nums sm:text-3xl">
                 {summary?.latestWeight !== null &&
                 summary?.latestWeight !== undefined
                   ? `${summary.latestWeight.toFixed(1)} kg`
@@ -303,15 +304,15 @@ function BodyMetricsContent() {
           </CardContent>
         </Card>
 
-        <Card className="kcalio-card-enter border-border/70 bg-card shadow-xs">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-muted-foreground">
+        <Card className="kcalio-card-enter kcalio-hover-lift h-full min-w-0 rounded-3xl border border-border bg-card shadow-sm hover:border-lime-400/60" style={{ animationDelay: "60ms", animationFillMode: "backwards" }}>
+          <CardContent className="flex h-full flex-col p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-2">
+              <p className="pt-1 text-xs font-semibold text-muted-foreground sm:text-sm">
                 Latest Stature Height
               </p>
-              <Ruler className="size-4 text-sky-500" aria-hidden="true" />
+              <span className="hidden size-10 shrink-0 items-center justify-center rounded-2xl min-[420px]:flex bg-sky-500/15 text-sky-600 dark:text-sky-300 sm:size-11"><Ruler className="size-5" aria-hidden="true" /></span>
             </div>
-            <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums">
+            <p className="mt-2 text-2xl font-extrabold tracking-tight break-words text-foreground tabular-nums sm:text-3xl">
               {summary?.latestHeight !== null &&
               summary?.latestHeight !== undefined
                 ? `${summary.latestHeight.toFixed(1)} cm`
@@ -329,16 +330,16 @@ function BodyMetricsContent() {
           </CardContent>
         </Card>
 
-        <Card className="kcalio-card-enter border-border/70 bg-card shadow-xs">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-muted-foreground">
+        <Card className="kcalio-card-enter kcalio-hover-lift h-full min-w-0 rounded-3xl border border-border bg-card shadow-sm hover:border-lime-400/60" style={{ animationDelay: "120ms", animationFillMode: "backwards" }}>
+          <CardContent className="flex h-full flex-col p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-2">
+              <p className="pt-1 text-xs font-semibold text-muted-foreground sm:text-sm">
                 Live BMI Preview
               </p>
-              <Activity className="size-4 text-violet-500" aria-hidden="true" />
+              <span className="hidden size-10 shrink-0 items-center justify-center rounded-2xl min-[420px]:flex bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 sm:size-11"><Activity className="size-5" aria-hidden="true" /></span>
             </div>
-            <div className="mt-2 flex items-center gap-2">
-              <span className="text-2xl font-bold tracking-tight tabular-nums">
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="text-2xl font-extrabold tracking-tight break-words text-foreground tabular-nums sm:text-3xl">
                 {liveBmi ?? "—"}
               </span>
               <Badge
@@ -354,13 +355,13 @@ function BodyMetricsContent() {
           </CardContent>
         </Card>
 
-        <Card className="kcalio-card-enter border-border/70 bg-card shadow-xs">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-muted-foreground">
+        <Card className="kcalio-card-enter kcalio-hover-lift h-full min-w-0 rounded-3xl border border-border bg-card shadow-sm hover:border-lime-400/60" style={{ animationDelay: "180ms", animationFillMode: "backwards" }}>
+          <CardContent className="flex h-full flex-col p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-2">
+              <p className="pt-1 text-xs font-semibold text-muted-foreground sm:text-sm">
                 {t("body.goalWeight")}
               </p>
-              <CalendarDays className="size-4 text-amber-500" aria-hidden="true" />
+              <span className="hidden size-10 shrink-0 items-center justify-center rounded-2xl min-[420px]:flex bg-amber-500/15 text-amber-600 dark:text-amber-300 sm:size-11"><CalendarDays className="size-5" aria-hidden="true" /></span>
             </div>
             {user?.targetWeight ? (
               (() => {
@@ -374,7 +375,7 @@ function BodyMetricsContent() {
                 return (
                   <>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <span className="text-2xl font-bold tracking-tight tabular-nums">
+                      <span className="text-2xl font-extrabold tracking-tight break-words text-foreground tabular-nums sm:text-3xl">
                         {user.targetWeight.toFixed(1)} kg
                       </span>
                       <StatusBadge
@@ -400,7 +401,7 @@ function BodyMetricsContent() {
               })()
             ) : (
               <>
-                <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums">
+                <p className="mt-2 text-2xl font-extrabold tracking-tight break-words text-foreground tabular-nums sm:text-3xl">
                   {liveBmr ? <AnimatedCounter value={liveBmr} suffix=" kcal" /> : "—"}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -412,12 +413,12 @@ function BodyMetricsContent() {
         </Card>
       </div>
 
-      {/* Main Responsive Split: Daily Check-In + Human Architecture Blueprint */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <Card className="kcalio-card-enter border-border/70 bg-card shadow-xs lg:col-span-4">
+      {/* Bento: trend + log form on xl; architecture + history full width */}
+      <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 xl:grid-cols-12">
+        <Card className="kcalio-card-enter min-w-0 rounded-3xl border border-border bg-card shadow-sm xl:order-2 xl:col-span-4" style={{ animationDelay: "120ms" }}>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base font-semibold">
-              <Scale className="size-4 text-primary" aria-hidden="true" />
+            <CardTitle className="flex items-center gap-2 text-lg font-bold text-foreground">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-lime-400/25 text-emerald-700 dark:bg-lime-400/15 dark:text-lime-300"><Scale className="size-4.5" aria-hidden="true" /></span>
               Log Daily Weight &amp; Height
             </CardTitle>
             <CardDescription>
@@ -437,6 +438,7 @@ function BodyMetricsContent() {
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
                   required
+                  className="h-11 rounded-xl bg-background font-mono"
                 />
               </div>
 
@@ -452,6 +454,7 @@ function BodyMetricsContent() {
                     value={weightInput}
                     onChange={(e) => setWeightInput(e.target.value)}
                     required
+                    className="h-11 rounded-xl bg-background font-mono"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -465,6 +468,7 @@ function BodyMetricsContent() {
                     value={heightInput}
                     onChange={(e) => setHeightInput(e.target.value)}
                     required
+                    className="h-11 rounded-xl bg-background font-mono"
                   />
                 </div>
               </div>
@@ -477,13 +481,14 @@ function BodyMetricsContent() {
                   maxLength={300}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
+                  className="h-11 rounded-xl bg-background"
                 />
               </div>
 
               <Button
                 type="submit"
                 disabled={isSaving}
-                className="w-full gap-2"
+                className="kcalio-lime-glow min-h-12 w-full gap-2 rounded-2xl bg-lime-400 text-base font-bold text-emerald-950 hover:bg-lime-300 focus-visible:ring-lime-400"
               >
                 {isSaving ? (
                   <>
@@ -502,7 +507,7 @@ function BodyMetricsContent() {
         </Card>
 
         <HumanArchitectureCard
-          className="lg:col-span-8"
+          className="min-w-0 xl:order-3 xl:col-span-12"
           weightKg={validWeight}
           heightCm={validHeight}
           age={computedAge}
@@ -510,12 +515,11 @@ function BodyMetricsContent() {
           dailyCalorieGoal={user?.dailyCalorieGoal ?? 2000}
           caloriesBurnedToday={todayStats?.caloriesBurnedToday ?? 0}
         />
-      </div>
 
       {/* Trend Chart */}
-      <Card className="kcalio-card-enter border-border/70 bg-card shadow-xs">
+      <Card className="kcalio-card-enter h-full min-w-0 rounded-3xl border border-border bg-card shadow-sm xl:order-1 xl:col-span-8" style={{ animationDelay: "60ms" }}>
         <CardHeader className="pb-2">
-          <CardTitle className="text-base font-semibold">
+          <CardTitle className="text-lg font-bold text-foreground sm:text-xl">
             Weight &amp; Stature Trajectory
           </CardTitle>
           <CardDescription>
@@ -533,7 +537,7 @@ function BodyMetricsContent() {
           ) : isHistoryLoading && entries.length === 0 ? (
             <BodyMetricsChartSkeleton />
           ) : entries.length === 0 ? (
-            <div className="flex h-55 flex-col items-center justify-center rounded-xl border border-dashed border-border p-4 text-center">
+            <div className="flex h-55 flex-col items-center justify-center rounded-3xl border border-dashed border-border bg-accent/40 p-4 text-center">
               <Scale
                 className="mb-2 size-8 text-muted-foreground/60"
                 aria-hidden="true"
@@ -561,9 +565,9 @@ function BodyMetricsContent() {
       </Card>
 
       {/* History Log Table (Desktop) & Cards (Mobile) */}
-      <Card className="border-border/70 bg-card shadow-xs">
+      <Card className="kcalio-card-enter min-w-0 rounded-3xl border border-border bg-card shadow-sm xl:order-4 xl:col-span-12" style={{ animationDelay: "180ms" }}>
         <CardHeader>
-          <CardTitle className="text-base font-semibold">
+          <CardTitle className="text-lg font-bold text-foreground sm:text-xl">
             Recorded Measurement History ({entries.length})
           </CardTitle>
           <CardDescription>
@@ -583,10 +587,10 @@ function BodyMetricsContent() {
             </p>
           ) : (
             <>
-              <div className="hidden overflow-x-auto rounded-xl border border-border/70 md:block">
-                <Table>
+              <div className="hidden overflow-x-auto rounded-2xl border border-border md:block">
+                <Table className="min-w-[680px]">
                   <TableHeader>
-                    <TableRow className="bg-muted/40">
+                    <TableRow className="bg-accent/60 hover:bg-accent/60">
                       <TableHead scope="col">Date</TableHead>
                       <TableHead scope="col" className="text-right">
                         Weight
@@ -608,7 +612,7 @@ function BodyMetricsContent() {
                   </TableHeader>
                   <TableBody>
                     {[...entries].reverse().map((entry) => (
-                      <TableRow key={entry.id}>
+                      <TableRow key={entry.id} className="hover:bg-accent/40">
                         <TableCell className="font-mono text-xs font-medium">
                           {entry.date}
                         </TableCell>
@@ -634,6 +638,7 @@ function BodyMetricsContent() {
                               variant="ghost"
                               size="sm"
                               onClick={() => loadEntryIntoEditor(entry)}
+                              className="min-h-10 rounded-xl px-3 font-semibold text-emerald-700 hover:bg-lime-400/20 dark:text-lime-300"
                             >
                               Edit
                             </Button>
@@ -643,7 +648,7 @@ function BodyMetricsContent() {
                               size="icon-sm"
                               aria-label={`Delete body measurement on ${entry.date}`}
                               onClick={() => setPendingDelete(entry)}
-                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              className="size-10 rounded-xl text-destructive hover:bg-destructive/10 hover:text-destructive"
                             >
                               <Trash2 className="size-3.5" aria-hidden="true" />
                             </Button>
@@ -659,7 +664,7 @@ function BodyMetricsContent() {
                 {[...entries].reverse().map((entry) => (
                   <div
                     key={entry.id}
-                    className="rounded-xl border border-border/70 bg-muted/20 p-3.5"
+                    className="kcalio-card-enter min-w-0 rounded-2xl border border-border bg-accent/40 p-4"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-xs font-semibold text-foreground">
@@ -671,7 +676,7 @@ function BodyMetricsContent() {
                           variant="outline"
                           size="sm"
                           onClick={() => loadEntryIntoEditor(entry)}
-                          className="h-7 px-2.5 text-xs"
+                          className="min-h-10 rounded-xl px-3 text-xs font-semibold"
                         >
                           Edit
                         </Button>
@@ -681,13 +686,13 @@ function BodyMetricsContent() {
                           size="icon-sm"
                           aria-label={`Delete body measurement on ${entry.date}`}
                           onClick={() => setPendingDelete(entry)}
-                          className="text-destructive hover:bg-destructive/10"
+                          className="size-10 rounded-xl text-destructive hover:bg-destructive/10"
                         >
                           <Trash2 className="size-3.5" aria-hidden="true" />
                         </Button>
                       </div>
                     </div>
-                    <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
+                    <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
                       <div>
                         <p className="text-[11px] text-muted-foreground">Weight</p>
                         <p className="font-mono font-semibold">
@@ -708,7 +713,7 @@ function BodyMetricsContent() {
                       </div>
                     </div>
                     {entry.notes && (
-                      <p className="mt-2 text-xs text-muted-foreground">
+                      <p className="mt-2 text-xs break-words text-muted-foreground">
                         {entry.notes}
                       </p>
                     )}
@@ -719,6 +724,7 @@ function BodyMetricsContent() {
           )}
         </CardContent>
       </Card>
+      </div>
 
       {/* Confirm Delete */}
       <Dialog
@@ -727,7 +733,7 @@ function BodyMetricsContent() {
           if (!open) setPendingDelete(null);
         }}
       >
-        <DialogContent className="sm:max-w-sm">
+        <DialogContent className="max-w-[calc(100vw-2rem)] rounded-3xl border-border bg-card sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>Remove measurement check-in?</DialogTitle>
             <DialogDescription>

@@ -37,10 +37,10 @@ export function SessionLimitModal({
         }
       }}
     >
-      <DialogContent className="sm:max-w-md" showCloseButton={!isSubmitting}>
+      <DialogContent className="max-w-[calc(100vw-2rem)] rounded-3xl border-border/70 bg-card shadow-2xl sm:max-w-md" showCloseButton={!isSubmitting}>
         <DialogHeader>
           <div className="flex items-center gap-2.5 text-amber-600 dark:text-amber-400">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/15">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-amber-500/15">
               <AlertTriangle className="size-5" aria-hidden="true" />
             </div>
             <DialogTitle className="text-lg">
@@ -60,12 +60,13 @@ export function SessionLimitModal({
           </DialogDescription>
         </DialogHeader>
 
-        <DialogFooter className="gap-2 sm:gap-2">
+        <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:gap-2">
           <Button
             type="button"
             variant="outline"
             disabled={isSubmitting}
             onClick={onCancelSkip}
+            className="h-11 flex-1 rounded-xl"
           >
             Skip / No
           </Button>
@@ -73,7 +74,7 @@ export function SessionLimitModal({
             type="button"
             disabled={isSubmitting}
             onClick={onConfirmContinue}
-            className="gap-1.5"
+            className="h-11 flex-1 gap-1.5 rounded-xl bg-lime-400 font-semibold text-emerald-950 shadow-md shadow-lime-500/25 hover:bg-lime-300 focus-visible:ring-2 focus-visible:ring-lime-500 focus-visible:ring-offset-2"
           >
             {isSubmitting ? (
               <>

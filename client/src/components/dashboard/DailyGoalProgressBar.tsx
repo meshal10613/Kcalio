@@ -1,7 +1,7 @@
 "use client";
 
 import { Target } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn, formatKcal } from "@/lib/utils";
 
@@ -26,8 +26,7 @@ export function DailyGoalProgressBar({
 }: DailyGoalProgressBarProps) {
   if (isLoading) {
     return (
-      <Card className="border-border/70 bg-card shadow-xs">
-        <CardContent className="p-5 space-y-3">
+      <Card className="border-border/60"><CardContent className="space-y-3 p-5">
           <Skeleton className="h-5 w-52" />
           <Skeleton className="h-3.5 w-full rounded-full" />
           <Skeleton className="h-4 w-72" />
@@ -61,81 +60,64 @@ export function DailyGoalProgressBar({
           label: `${formatKcal(remaining)} kcal remaining`,
         };
 
+  const ringR = 84;
+  const ringC = 2 * Math.PI * ringR;
+  const ringOffset = ringC - (barWidth / 100) * ringC;
+
   return (
-    <Card className="border-border/70 bg-card shadow-xs">
-      <CardHeader className="pb-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Target className="size-4" aria-hidden="true" />
+    <Card className="kcalio-card-enter kcalio-glass-card overflow-hidden border-border/60">
+      <CardContent className="grid items-center gap-6 p-5 sm:p-6 lg:grid-cols-[auto_1fr]">
+        <div className="relative mx-auto size-52 shrink-0 sm:size-60" role="img" aria-label={`${rawPct}% of daily calorie goal`}>
+          <svg viewBox="0 0 200 200" className="size-full -rotate-90">
+            <circle cx="100" cy="100" r={ringR} fill="none" strokeWidth="15" className="kcalio-ring-track" />
+            <circle cx="100" cy="100" r={ringR} fill="none" strokeWidth="15" strokeLinecap="round" strokeDasharray={ringC} strokeDashoffset={ringOffset} className={cn("transition-[stroke-dashoffset] duration-1000 ease-out", rawPct > 100 ? "stroke-rose-500" : rawPct >= 85 ? "stroke-amber-500" : "stroke-lime-500 dark:stroke-lime-400")} />
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+            <span className="text-4xl font-bold tracking-tight tabular-nums sm:text-5xl">{formatKcal(consumed)}</span>
+            <span className="mt-1 text-sm text-muted-foreground">of {formatKcal(goal)} kcal</span>
+            <span className={cn("mt-2 inline-flex rounded-full border px-3 py-1 text-xs font-semibold", statusTone.pill)}>{statusTone.label}</span>
+            <span className="mt-1.5 text-xs text-muted-foreground">{rawPct}% of daily goal</span>
+          </div>
+        </div>
+
+        <div className="min-w-0 space-y-4">
+          <div className="flex items-center gap-2.5">
+            <div className="flex size-10 items-center justify-center rounded-2xl bg-primary/12 text-primary">
+              <Target className="size-5" aria-hidden="true" />
             </div>
             <div>
-              <CardTitle className="text-base font-semibold">
-                Daily Calorie Budget
-              </CardTitle>
-              <p className="text-xs text-muted-foreground">
-                {formatKcal(consumed)} consumed
-                {burned > 0 ? ` - ${formatKcal(burned)} burned = ${formatKcal(consumed - burned)} net` : ""}{" "}
-                out of {formatKcal(goal)} kcal goal
-              </p>
+              <CardTitle className="text-lg font-semibold">Today&apos;s Energy</CardTitle>
+              <p className="text-xs text-muted-foreground">Daily calorie budget, updated as you log meals and workouts.</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span
-              className={cn(
-                "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium",
-                statusTone.pill
-              )}
-            >
-              {statusTone.label}
-            </span>
-            <span className="text-sm font-semibold tabular-nums text-foreground">
-              {rawPct}%
-            </span>
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+            <div className="rounded-2xl border border-border/60 bg-background/60 p-3 text-center sm:p-4">
+              <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Eaten</p>
+              <p className="mt-1 text-lg font-bold tabular-nums sm:text-xl">{formatKcal(consumed)}</p>
+              <p className="text-[11px] text-muted-foreground">kcal</p>
+            </div>
+            <div className="rounded-2xl border border-border/60 bg-background/60 p-3 text-center sm:p-4">
+              <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Burned</p>
+              <p className="mt-1 text-lg font-bold tabular-nums sm:text-xl">{formatKcal(burned)}</p>
+              <p className="text-[11px] text-muted-foreground">kcal</p>
+            </div>
+            <div className="rounded-2xl border border-border/60 bg-background/60 p-3 text-center sm:p-4">
+              <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Goal</p>
+              <p className="mt-1 text-lg font-bold tabular-nums sm:text-xl">{formatKcal(goal)}</p>
+              <p className="text-[11px] text-muted-foreground">kcal</p>
+            </div>
           </div>
-        </div>
-      </CardHeader>
 
-      <CardContent className="space-y-3 pt-1">
-        <div
-          role="progressbar"
-          aria-label="Daily calorie goal progress"
-          aria-valuemin={0}
-          aria-valuemax={goal}
-          aria-valuenow={Math.round(consumed)}
-          className="h-3.5 w-full overflow-hidden rounded-full bg-muted"
-        >
-          <div
-            className={cn(
-              "h-full rounded-full transition-all duration-500 ease-out",
-              statusTone.bar
-            )}
-            style={{ width: `${barWidth}%` }}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-emerald-500" aria-hidden="true" />
-              On track (&le;85%)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-amber-500" aria-hidden="true" />
-              Near target (85–100%)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-rose-500" aria-hidden="true" />
-              Over limit (&gt;100%)
-            </span>
+          <div role="progressbar" aria-label="Daily calorie goal progress" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.round(consumed)} className="h-3 w-full overflow-hidden rounded-full bg-muted">
+            <div className={cn("kcalio-progress-animated h-full rounded-full", statusTone.bar)} style={{ width: `${barWidth}%` }} />
           </div>
 
           {macros && (
-            <div className="flex flex-wrap items-center gap-3 font-medium text-foreground/85">
-              <span>Protein: {macros.proteinGrams}g</span>
-              <span>Carbs: {macros.carbsGrams}g</span>
-              <span>Fat: {macros.fatGrams}g</span>
+            <div className="flex flex-wrap gap-2 text-xs font-medium">
+              <span className="rounded-full bg-emerald-500/12 px-3 py-1.5 text-emerald-700 dark:text-emerald-300">Protein {macros.proteinGrams}g</span>
+              <span className="rounded-full bg-sky-500/12 px-3 py-1.5 text-sky-700 dark:text-sky-300">Carbs {macros.carbsGrams}g</span>
+              <span className="rounded-full bg-violet-500/12 px-3 py-1.5 text-violet-700 dark:text-violet-300">Fat {macros.fatGrams}g</span>
             </div>
           )}
         </div>

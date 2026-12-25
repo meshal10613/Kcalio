@@ -107,7 +107,7 @@ export function WorkoutsView() {
   const user = useAppSelector((state) => state.user.user);
   if (user?.role === Role.ADMIN) {
     return (
-      <Card className="border-border/70 bg-card shadow-xs">
+      <Card className="kcalio-page-enter min-w-0 rounded-3xl border border-border bg-card shadow-sm">
         <CardHeader>
           <CardTitle>Admin Monitoring Mode</CardTitle>
           <CardDescription>
@@ -485,25 +485,26 @@ function WorkoutsViewContent() {
   const todayScheduledDay = effectiveSchedule.find((d) => d.dayOfWeek === todayDow);
 
   return (
-    <div className="space-y-6">
+    <div className="kcalio-page-enter mx-auto w-full max-w-[1600px] min-w-0 space-y-4 sm:space-y-6">
       {/* Page Header & Date Controls */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="text-3xl font-extrabold tracking-tight text-balance text-foreground sm:text-4xl">
             {t("workouts.title")}
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground sm:text-base">
             {t("workouts.subtitle")}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center rounded-xl border border-border/70 bg-card p-1 shadow-2xs">
+        <div className="flex max-w-full flex-wrap items-center gap-2">
+          <div className="flex max-w-full items-center rounded-2xl border border-border bg-card p-1 shadow-sm">
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
               aria-label="Previous day"
+              className="size-10 shrink-0 rounded-xl"
               onClick={() => updateSelectedDate((d) => shiftDateKey(d, -1))}
             >
               <ChevronLeft className="size-4" aria-hidden="true" />
@@ -520,7 +521,7 @@ function WorkoutsViewContent() {
                 onChange={(e) => {
                   if (e.target.value) updateSelectedDate(e.target.value);
                 }}
-                className="h-7 w-33 border-0 bg-transparent px-1 font-mono text-xs shadow-none focus-visible:ring-0"
+                className="h-10 w-36 min-w-0 border-0 bg-transparent px-1 font-mono text-sm shadow-none focus-visible:ring-0"
               />
             </div>
             <Button
@@ -528,6 +529,7 @@ function WorkoutsViewContent() {
               variant="ghost"
               size="icon-sm"
               aria-label="Next day"
+              className="size-10 shrink-0 rounded-xl"
               onClick={() => updateSelectedDate((d) => shiftDateKey(d, 1))}
             >
               <ChevronRight className="size-4" aria-hidden="true" />
@@ -540,6 +542,7 @@ function WorkoutsViewContent() {
               variant="outline"
               size="sm"
               onClick={() => updateSelectedDate(todayKey)}
+              className="min-h-11 rounded-xl px-4 font-semibold"
             >
               {t("common.today")}
             </Button>
@@ -548,17 +551,17 @@ function WorkoutsViewContent() {
       </div>
 
       {/* Animated Daily Calorie Burn Summary Banner */}
-      <Card className="kcalio-card-enter overflow-hidden border-border/70 bg-linear-to-r from-card via-card to-emerald-500/5 shadow-xs">
-        <CardContent className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-3 sm:items-center">
+      <Card className="kcalio-card-enter overflow-hidden rounded-3xl border border-border bg-linear-to-r from-card via-card to-lime-400/15 shadow-sm dark:to-lime-400/10">
+        <CardContent className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-3 sm:items-center sm:p-6">
           <div className="flex items-center gap-3.5">
-            <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-              <Flame className="size-6" aria-hidden="true" />
+            <div className="kcalio-lime-glow flex size-13 shrink-0 items-center justify-center rounded-3xl bg-lime-400 text-emerald-950">
+              <Flame className="size-7" aria-hidden="true" />
             </div>
             <div>
               <p className="text-xs font-medium text-muted-foreground">
                 Estimated Burned ({selectedDate})
               </p>
-              <p className="text-2xl font-bold tracking-tight text-emerald-600 tabular-nums dark:text-emerald-400">
+              <p className="text-2xl font-extrabold tracking-tight break-words text-foreground tabular-nums sm:text-3xl">
                 <AnimatedCounter value={summary.totalBurnedKcal} suffix=" kcal est." />
               </p>
             </div>
@@ -573,9 +576,9 @@ function WorkoutsViewContent() {
                 {summary.completedCount}/{summary.totalCount} done ({completionPercent}%)
               </span>
             </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-secondary">
+            <div className="h-3 w-full overflow-hidden rounded-full bg-accent dark:bg-muted" role="progressbar" aria-valuenow={completionPercent} aria-valuemin={0} aria-valuemax={100} aria-label="Checklist progress">
               <div
-                className="h-full rounded-full bg-linear-to-r from-emerald-500 to-teal-400 transition-all duration-500"
+                className="kcalio-progress-animated h-full rounded-full bg-linear-to-r from-lime-400 to-emerald-500"
                 style={{ width: `${completionPercent}%` }}
               />
             </div>
@@ -593,12 +596,12 @@ function WorkoutsViewContent() {
       </Card>
 
       {/* Personalized Split Selector & Quick Library */}
-      <Card className="border-border/70 bg-card shadow-xs">
+      <Card className="kcalio-card-enter min-w-0 rounded-3xl border border-border bg-card shadow-sm" style={{ animationDelay: "60ms" }}>
         <CardHeader className="pb-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
             <div>
-              <CardTitle className="flex items-center gap-2 text-base font-semibold">
-                <Dumbbell className="size-4 text-primary" aria-hidden="true" />
+              <CardTitle className="flex items-center gap-2 text-lg font-bold text-foreground sm:text-xl">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-lime-400/25 text-emerald-700 dark:bg-lime-400/15 dark:text-lime-300"><Dumbbell className="size-4.5" aria-hidden="true" /></span>
                 Personalize Your Split &amp; Add Workouts
               </CardTitle>
               <CardDescription>
@@ -613,12 +616,12 @@ function WorkoutsViewContent() {
                 variant="secondary"
                 disabled={isAddingSplit}
                 onClick={handleAddSplitToDay}
-                className="gap-1.5"
+                className="kcalio-lime-glow min-h-11 gap-1.5 rounded-xl bg-lime-400 px-4 font-bold text-emerald-950 hover:bg-lime-300"
               >
                 {isAddingSplit ? (
                   <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
                 ) : (
-                  <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
+                  <Sparkles className="size-4" aria-hidden="true" />
                 )}
                 Add Full {WORKOUT_SPLIT_META[selectedSplit].shortLabel} Split
               </Button>
@@ -626,7 +629,7 @@ function WorkoutsViewContent() {
           </div>
 
           <div
-            className="mt-2 flex flex-wrap gap-1.5"
+            className="kcalio-no-scrollbar -mx-1 mt-3 flex max-w-full gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
             role="tablist"
             aria-label="Workout split selector"
           >
@@ -636,10 +639,10 @@ function WorkoutsViewContent() {
               aria-selected={selectedSplit === "ALL"}
               onClick={() => setSelectedSplit("ALL")}
               className={cn(
-                "rounded-md border px-3 py-1 text-xs font-medium transition-colors",
+                "min-h-10 shrink-0 rounded-full border px-4 py-2 text-xs font-semibold whitespace-nowrap transition-all focus-visible:ring-2 focus-visible:ring-lime-400 focus-visible:outline-none sm:text-sm",
                 selectedSplit === "ALL"
-                  ? "border-primary/40 bg-primary/15 text-primary"
-                  : "border-border/70 bg-muted/30 text-muted-foreground hover:text-foreground"
+                  ? "kcalio-lime-glow border-lime-400 bg-lime-400 text-emerald-950 shadow-sm"
+                  : "border-border bg-accent/60 text-muted-foreground hover:border-lime-400/60 hover:text-foreground dark:bg-card"
               )}
             >
               All Splits
@@ -655,10 +658,10 @@ function WorkoutsViewContent() {
                   aria-selected={active}
                   onClick={() => setSelectedSplit(splitKey)}
                   className={cn(
-                    "rounded-md border px-3 py-1 text-xs font-medium transition-colors",
+                    "min-h-10 shrink-0 rounded-full border px-4 py-2 text-xs font-semibold whitespace-nowrap transition-all focus-visible:ring-2 focus-visible:ring-lime-400 focus-visible:outline-none sm:text-sm",
                     active
-                      ? "border-primary/40 bg-primary/15 text-primary"
-                      : "border-border/70 bg-muted/30 text-muted-foreground hover:text-foreground"
+                      ? "kcalio-lime-glow border-lime-400 bg-lime-400 text-emerald-950 shadow-sm"
+                      : "border-border bg-accent/60 text-muted-foreground hover:border-lime-400/60 hover:text-foreground dark:bg-card"
                   )}
                 >
                   {meta.label}
@@ -673,7 +676,7 @@ function WorkoutsViewContent() {
                 placeholder="Filter by your custom split name..."
                 value={customSplitFilter}
                 onChange={(e) => setCustomSplitFilter(e.target.value)}
-                className="h-8 text-xs"
+                className="h-11 rounded-xl bg-background text-sm"
               />
             </div>
           )}
@@ -685,16 +688,17 @@ function WorkoutsViewContent() {
             onValueChange={(v) => updateEnvironmentTab(v as WorkoutEnvironment)}
             className="mb-5 space-y-4"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <TabsList>
-                <TabsTrigger value={WorkoutEnvironment.HOME}>Home Bodyweight</TabsTrigger>
-                <TabsTrigger value={WorkoutEnvironment.GYM}>Gym Equipment</TabsTrigger>
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+              <TabsList className="min-h-12 max-w-full rounded-2xl border border-border bg-accent/70 p-1 dark:bg-card">
+                <TabsTrigger value={WorkoutEnvironment.HOME} className="min-h-10 rounded-xl px-3 text-xs font-semibold whitespace-nowrap data-active:bg-lime-400 data-active:text-emerald-950 data-active:shadow-sm dark:data-active:bg-lime-400 dark:data-active:text-emerald-950 sm:px-4 sm:text-sm">Home Bodyweight</TabsTrigger>
+                <TabsTrigger value={WorkoutEnvironment.GYM} className="min-h-10 rounded-xl px-3 text-xs font-semibold whitespace-nowrap data-active:bg-lime-400 data-active:text-emerald-950 data-active:shadow-sm dark:data-active:bg-lime-400 dark:data-active:text-emerald-950 sm:px-4 sm:text-sm">Gym Equipment</TabsTrigger>
               </TabsList>
               <Input
                 value={catalogSearch}
                 onChange={(e) => setCatalogSearch(e.target.value)}
+                aria-label="Search exercises or muscles"
                 placeholder="Search exercises or muscles..."
-                className="h-8 w-full text-xs sm:w-64"
+                className="h-11 w-full min-w-0 rounded-xl bg-background text-sm sm:w-72"
               />
             </div>
 
@@ -717,7 +721,7 @@ function WorkoutsViewContent() {
                   </SkeletonRegion>
                 ) : (catalogData?.exercises ?? []).length > 0 ? (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    {(catalogData?.exercises ?? []).map((ex) => {
+                    {(catalogData?.exercises ?? []).map((ex, exIndex) => {
                       const splitMeta = WORKOUT_SPLIT_META[ex.split];
                       const estBurn = calculateWorkoutCalories(
                         ex.defaultSets,
@@ -737,7 +741,8 @@ function WorkoutsViewContent() {
                       return (
                         <div
                           key={ex.id}
-                          className="flex flex-col justify-between gap-3 rounded-2xl border border-border/70 bg-muted/15 p-3 transition-colors hover:border-primary/40"
+                          className="kcalio-card-enter kcalio-hover-lift flex min-w-0 flex-col justify-between gap-3 rounded-3xl border border-border bg-card p-3 shadow-sm hover:border-lime-400/60"
+                          style={{ animationDelay: `${Math.min(exIndex, 8) * 50}ms`, animationFillMode: "backwards" }}
                         >
                           <WorkoutVideoPlayer
                             videoPath={ex.videoPath}
@@ -765,10 +770,10 @@ function WorkoutsViewContent() {
                                   ~{estBurn} kcal est.
                                 </span>
                               </div>
-                              <p className="mt-1 truncate text-sm font-semibold text-foreground">
+                              <p className="mt-1.5 line-clamp-2 text-base font-bold break-words text-foreground">
                                 {ex.name}
                               </p>
-                              <p className="truncate text-[11px] text-muted-foreground">
+                              <p className="line-clamp-2 text-xs break-words text-muted-foreground">
                                 {volumeLabel} · {ex.muscles}
                               </p>
                             </div>
@@ -777,9 +782,10 @@ function WorkoutsViewContent() {
                               size="xs"
                               disabled={isAddingExercise}
                               onClick={() => openCustomizeAddModal(ex)}
-                              className="shrink-0 gap-1"
+                              aria-label={`Add ${ex.name}`}
+                              className="kcalio-lime-glow min-h-10 shrink-0 gap-1 rounded-xl bg-lime-400 px-3.5 text-sm font-bold text-emerald-950 hover:bg-lime-300"
                             >
-                              <Plus className="size-3" aria-hidden="true" />
+                              <Plus className="size-4" aria-hidden="true" />
                               Add
                             </Button>
                           </div>
@@ -788,7 +794,7 @@ function WorkoutsViewContent() {
                     })}
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
+                  <div className="rounded-3xl border border-dashed border-border bg-accent/40 p-6 text-center text-sm text-muted-foreground">
                     No {envKey === WorkoutEnvironment.HOME ? "Home" : "Gym"} exercises match the selected filter.
                   </div>
                 )}
@@ -803,14 +809,14 @@ function WorkoutsViewContent() {
               <Skeleton className="h-24 rounded-xl" />
             </div>
           ) : filteredLibrary.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border px-4 py-6 text-center">
+            <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-border bg-accent/40 px-4 py-6 text-center">
               <p className="text-sm font-medium text-foreground">
                 Select any exercise from the Home or Gym catalog above
               </p>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {filteredLibrary.map((ex) => {
+              {filteredLibrary.map((ex, exIndex) => {
                 const splitMeta = WORKOUT_SPLIT_META[ex.split];
                 const estBurn = calculateWorkoutCalories(
                   ex.defaultSets,
@@ -829,7 +835,8 @@ function WorkoutsViewContent() {
                 return (
                   <div
                     key={ex.id}
-                    className="flex items-center gap-3 rounded-2xl border border-border/70 bg-muted/20 p-3 transition-colors hover:border-primary/40"
+                    className="kcalio-card-enter kcalio-hover-lift flex min-w-0 items-center gap-3 rounded-3xl border border-border bg-accent/40 p-3 hover:border-lime-400/60 dark:bg-card"
+                    style={{ animationDelay: `${Math.min(exIndex, 8) * 50}ms`, animationFillMode: "backwards" }}
                   >
                     <WorkoutAnimationFigure
                       animationKey={ex.animationKey}
@@ -850,7 +857,7 @@ function WorkoutsViewContent() {
                           ~{estBurn} kcal est.
                         </span>
                       </div>
-                      <p className="mt-1 truncate text-sm font-semibold text-foreground">
+                      <p className="mt-1 line-clamp-2 text-sm font-bold break-words text-foreground">
                         {ex.name}
                       </p>
                       <p className="truncate text-[11px] text-muted-foreground">
@@ -865,6 +872,7 @@ function WorkoutsViewContent() {
                         disabled={isAddingExercise}
                         aria-label={`Add ${ex.name} to ${selectedDate}`}
                         onClick={() => handleAddSingleExercise(ex)}
+                        className="kcalio-lime-glow size-10 rounded-xl bg-lime-400 text-emerald-950 hover:bg-lime-300"
                       >
                         <Plus className="size-4" aria-hidden="true" />
                       </Button>
@@ -881,7 +889,7 @@ function WorkoutsViewContent() {
       <section aria-label="Daily workout checklist" className="space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
               Today&apos;s Active Checklist ({logs.length})
             </h2>
             <p className="text-xs text-muted-foreground">
@@ -903,7 +911,7 @@ function WorkoutsViewContent() {
             <Skeleton className="h-36 rounded-2xl" />
           </div>
         ) : logs.length === 0 ? (
-          <Card className="border-dashed border-border bg-card/60">
+          <Card className="kcalio-card-enter rounded-3xl border border-dashed border-border bg-accent/40 shadow-none">
             <CardContent className="flex flex-col items-center justify-center py-10 text-center">
               <Dumbbell
                 className="mb-2 size-8 text-muted-foreground/60"
@@ -919,7 +927,7 @@ function WorkoutsViewContent() {
             </CardContent>
           </Card>
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:gap-4 xl:grid-cols-2">
             {logs.map((log, logIndex) => {
               const splitMeta = WORKOUT_SPLIT_META[log.split];
               const completedIndices = getCompletedSetIndices(log);
@@ -928,14 +936,15 @@ function WorkoutsViewContent() {
               return (
                 <Card
                   key={log.id}
+                  style={{ animationDelay: `${Math.min(logIndex, 8) * 60}ms`, animationFillMode: "backwards" }}
                   className={cn(
-                    "kcalio-card-enter overflow-hidden border transition-all duration-200",
+                    "kcalio-card-enter kcalio-hover-lift min-w-0 overflow-hidden rounded-3xl border shadow-sm transition-all duration-200",
                     log.completed
-                      ? "border-emerald-500/45 bg-emerald-500/4 shadow-xs"
-                      : "border-border/70 bg-card shadow-xs"
+                      ? "border-lime-400/70 bg-lime-400/10 dark:bg-lime-400/5"
+                      : "border-border bg-card hover:border-lime-400/50"
                   )}
                 >
-                  <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
+                  <CardContent className="flex min-w-0 flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
                     <div className="flex items-center gap-3.5">
                       <button
                         type="button"
@@ -947,10 +956,10 @@ function WorkoutsViewContent() {
                         }
                         onClick={() => handleToggleCheckmark(log)}
                         className={cn(
-                          "flex size-10 shrink-0 items-center justify-center rounded-xl border-2 transition-all",
+                          "flex size-11 shrink-0 items-center justify-center rounded-2xl border-2 transition-all focus-visible:ring-2 focus-visible:ring-lime-400 focus-visible:outline-none",
                           log.completed
-                            ? "border-emerald-500 bg-emerald-500 text-white shadow-sm"
-                            : "border-border bg-background text-muted-foreground hover:border-primary hover:text-primary"
+                            ? "kcalio-lime-glow border-lime-400 bg-lime-400 text-emerald-950 shadow-sm"
+                            : "border-border bg-background text-muted-foreground hover:border-lime-400 hover:text-emerald-600 dark:hover:text-lime-300"
                         )}
                       >
                         <Check className="size-5 stroke-[2.5]" aria-hidden="true" />
@@ -987,7 +996,7 @@ function WorkoutsViewContent() {
                           </div>
                           <h3
                             className={cn(
-                              "mt-1 truncate text-sm font-bold",
+                              "mt-1 text-base font-bold break-words",
                               log.completed
                                 ? "text-emerald-700 dark:text-emerald-300"
                                 : "text-foreground"
@@ -995,7 +1004,7 @@ function WorkoutsViewContent() {
                           >
                             {log.exerciseName}
                           </h3>
-                          <p className="truncate text-xs text-muted-foreground">
+                          <p className="text-xs break-words text-muted-foreground">
                             {log.targetMuscle}
                           </p>
                         </div>
@@ -1014,7 +1023,7 @@ function WorkoutsViewContent() {
                             disabled={logIndex === 0}
                             aria-label={`Move ${log.exerciseName} up`}
                             onClick={() => handleMoveLog(logIndex, -1)}
-                            className="size-7 text-muted-foreground hover:text-foreground"
+                            className="size-10 rounded-xl text-muted-foreground hover:text-foreground"
                           >
                             <ArrowUp className="size-3.5" aria-hidden="true" />
                           </Button>
@@ -1025,7 +1034,7 @@ function WorkoutsViewContent() {
                             disabled={logIndex === logs.length - 1}
                             aria-label={`Move ${log.exerciseName} down`}
                             onClick={() => handleMoveLog(logIndex, 1)}
-                            className="size-7 text-muted-foreground hover:text-foreground"
+                            className="size-10 rounded-xl text-muted-foreground hover:text-foreground"
                           >
                             <ArrowDown className="size-3.5" aria-hidden="true" />
                           </Button>
@@ -1037,7 +1046,7 @@ function WorkoutsViewContent() {
                             onClick={() =>
                               handleDeleteLog(log.id, log.exerciseName)
                             }
-                            className="size-7 text-muted-foreground hover:text-destructive"
+                            className="size-10 rounded-xl text-muted-foreground hover:text-destructive"
                           >
                             <Trash2 className="size-3.5" aria-hidden="true" />
                           </Button>
@@ -1059,17 +1068,17 @@ function WorkoutsViewContent() {
                               aria-pressed={checked}
                               onClick={() => handleToggleSet(log, setIdx)}
                               className={cn(
-                                "inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors",
+                                "inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-all focus-visible:ring-2 focus-visible:ring-lime-400 focus-visible:outline-none",
                                 checked
-                                  ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                                  : "border-border/70 bg-muted/25 text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                                  ? "border-lime-400 bg-lime-400 text-emerald-950 shadow-sm"
+                                  : "border-border bg-accent/50 text-muted-foreground hover:border-lime-400/60 hover:text-foreground dark:bg-card"
                               )}
                             >
                               <span
                                 className={cn(
                                   "flex size-3.5 items-center justify-center rounded border",
                                   checked
-                                    ? "border-emerald-500 bg-emerald-500 text-white"
+                                    ? "border-emerald-950/30 bg-emerald-950 text-lime-300"
                                     : "border-muted-foreground/40 bg-background"
                                 )}
                               >
@@ -1087,8 +1096,8 @@ function WorkoutsViewContent() {
 
                       {/* Sets & Reps Stepper Controls */}
                       <div className="flex flex-wrap items-center gap-3 pt-1">
-                        <div className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-muted/30 px-1.5 py-1 text-xs">
-                          <span className="px-1 text-[11px] text-muted-foreground">
+                        <div className="inline-flex items-center gap-1 rounded-2xl border border-border bg-accent/60 p-1 text-sm dark:bg-card">
+                          <span className="px-1.5 text-xs font-semibold text-muted-foreground">
                             Sets
                           </span>
                           <Button
@@ -1097,9 +1106,9 @@ function WorkoutsViewContent() {
                             size="icon-sm"
                             aria-label={`Decrease sets for ${log.exerciseName}`}
                             onClick={() => handleAdjustVolume(log, -1, 0)}
-                            className="size-6"
+                            className="size-10 rounded-xl hover:bg-card dark:hover:bg-accent"
                           >
-                            <Minus className="size-3" aria-hidden="true" />
+                            <Minus className="size-4" aria-hidden="true" />
                           </Button>
                           <span className="min-w-5 text-center font-mono font-semibold">
                             {log.sets}
@@ -1110,14 +1119,14 @@ function WorkoutsViewContent() {
                             size="icon-sm"
                             aria-label={`Increase sets for ${log.exerciseName}`}
                             onClick={() => handleAdjustVolume(log, 1, 0)}
-                            className="size-6"
+                            className="size-10 rounded-xl hover:bg-card dark:hover:bg-accent"
                           >
-                            <Plus className="size-3" aria-hidden="true" />
+                            <Plus className="size-4" aria-hidden="true" />
                           </Button>
                         </div>
 
-                        <div className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-muted/30 px-1.5 py-1 text-xs">
-                          <span className="px-1 text-[11px] text-muted-foreground">
+                        <div className="inline-flex items-center gap-1 rounded-2xl border border-border bg-accent/60 p-1 text-sm dark:bg-card">
+                          <span className="px-1.5 text-xs font-semibold text-muted-foreground">
                             Reps
                           </span>
                           <Button
@@ -1126,9 +1135,9 @@ function WorkoutsViewContent() {
                             size="icon-sm"
                             aria-label={`Decrease reps for ${log.exerciseName}`}
                             onClick={() => handleAdjustVolume(log, 0, -2)}
-                            className="size-6"
+                            className="size-10 rounded-xl hover:bg-card dark:hover:bg-accent"
                           >
-                            <Minus className="size-3" aria-hidden="true" />
+                            <Minus className="size-4" aria-hidden="true" />
                           </Button>
                           <span className="min-w-6.5 text-center font-mono font-semibold">
                             {log.reps}
@@ -1139,9 +1148,9 @@ function WorkoutsViewContent() {
                             size="icon-sm"
                             aria-label={`Increase reps for ${log.exerciseName}`}
                             onClick={() => handleAdjustVolume(log, 0, 2)}
-                            className="size-6"
+                            className="size-10 rounded-xl hover:bg-card dark:hover:bg-accent"
                           >
-                            <Plus className="size-3" aria-hidden="true" />
+                            <Plus className="size-4" aria-hidden="true" />
                           </Button>
                         </div>
                       </div>
@@ -1155,11 +1164,11 @@ function WorkoutsViewContent() {
       </section>
 
       {/* Weekly Workout Schedule Planner */}
-      <Card className="border-border/70 bg-card shadow-xs">
+      <Card className="kcalio-card-enter min-w-0 rounded-3xl border border-border bg-card shadow-sm" style={{ animationDelay: "120ms" }}>
         <CardHeader className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <CalendarDays className="size-4 text-primary" aria-hidden="true" />
+            <CardTitle className="flex items-center gap-2 text-lg font-bold text-foreground sm:text-xl">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-lime-400/25 text-emerald-700 dark:bg-lime-400/15 dark:text-lime-300"><CalendarDays className="size-4.5" aria-hidden="true" /></span>
               Weekly Workout Schedule
             </CardTitle>
             <CardDescription>
@@ -1172,6 +1181,7 @@ function WorkoutsViewContent() {
                 type="button"
                 size="sm"
                 variant="outline"
+                className="min-h-11 rounded-xl px-4 font-semibold"
                 onClick={async () => {
                   try {
                     const res = await addSplitRoutine({
@@ -1194,23 +1204,25 @@ function WorkoutsViewContent() {
               size="sm"
               disabled={isSavingSchedule}
               onClick={() => void handleSaveWeeklySchedule()}
+              className="kcalio-lime-glow min-h-11 rounded-xl bg-lime-400 px-4 font-bold text-emerald-950 hover:bg-lime-300"
             >
               {isSavingSchedule ? "Saving..." : "Save Weekly Schedule"}
             </Button>
           </div>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
-          {effectiveSchedule.map((day) => {
+        <CardContent className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+          {effectiveSchedule.map((day, dayIndex) => {
             const isToday = day.dayOfWeek === todayDow;
             const value = day.isRestDay || !day.split ? "OFF" : day.split;
             return (
               <div
                 key={day.dayOfWeek}
+                style={{ animationDelay: `${dayIndex * 50}ms`, animationFillMode: "backwards" }}
                 className={cn(
-                  "space-y-2 rounded-xl border p-3",
+                  "kcalio-card-enter kcalio-hover-lift min-w-0 space-y-2.5 rounded-2xl border p-3.5",
                   isToday
-                    ? "border-primary/50 bg-primary/5"
-                    : "border-border/70 bg-muted/20"
+                    ? "border-lime-400 bg-lime-400/20 shadow-sm dark:bg-lime-400/10"
+                    : "border-border bg-accent/50 hover:border-lime-400/50 dark:bg-card"
                 )}
               >
                 <div className="flex items-center justify-between">
@@ -1218,7 +1230,7 @@ function WorkoutsViewContent() {
                     {WEEKDAY_NAMES[day.dayOfWeek]}
                   </span>
                   {isToday && (
-                    <Badge className="h-4 px-1.5 text-[10px]">Selected</Badge>
+                    <Badge className="h-5 bg-lime-400 px-2 text-[10px] font-bold text-emerald-950 hover:bg-lime-400">Selected</Badge>
                   )}
                 </div>
                 <Select
@@ -1236,7 +1248,7 @@ function WorkoutsViewContent() {
                     setScheduleDraft(nextDays);
                   }}
                 >
-                  <SelectTrigger className="h-8 text-xs">
+                  <SelectTrigger className="min-h-11 w-full min-w-0 rounded-xl bg-background text-sm" aria-label={`${WEEKDAY_NAMES[day.dayOfWeek]} workout split`}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1259,7 +1271,7 @@ function WorkoutsViewContent() {
         open={Boolean(addingExercise)}
         onOpenChange={(open) => !open && setAddingExercise(null)}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="max-w-[calc(100vw-2rem)] rounded-3xl border-border bg-card sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Customize &amp; Add to Schedule</DialogTitle>
             <DialogDescription>
@@ -1279,6 +1291,7 @@ function WorkoutsViewContent() {
                   value={customSets}
                   onChange={(e) => setCustomSets(e.target.value)}
                   required
+                  className="h-11 rounded-xl bg-background font-mono"
                 />
               </div>
               {addingExercise?.measureType === WorkoutMeasureType.SECONDS ? (
@@ -1292,6 +1305,7 @@ function WorkoutsViewContent() {
                     value={customDuration}
                     onChange={(e) => setCustomDuration(e.target.value)}
                     required
+                    className="h-11 rounded-xl bg-background font-mono"
                   />
                 </div>
               ) : (
@@ -1305,6 +1319,7 @@ function WorkoutsViewContent() {
                     value={customReps}
                     onChange={(e) => setCustomReps(e.target.value)}
                     required
+                    className="h-11 rounded-xl bg-background font-mono"
                   />
                 </div>
               )}
@@ -1314,10 +1329,11 @@ function WorkoutsViewContent() {
                 type="button"
                 variant="outline"
                 onClick={() => setAddingExercise(null)}
+                className="min-h-11 rounded-xl px-4 font-semibold"
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={isAddingExercise}>
+              <Button type="submit" disabled={isAddingExercise} className="kcalio-lime-glow min-h-11 rounded-xl bg-lime-400 px-4 font-bold text-emerald-950 hover:bg-lime-300">
                 {isAddingExercise ? "Adding..." : "Add to Daily Schedule"}
               </Button>
             </DialogFooter>

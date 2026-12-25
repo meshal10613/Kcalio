@@ -14,6 +14,8 @@ import {
   Laptop,
   Loader2,
   LogOut,
+  Monitor,
+  Moon,
   Phone,
   RefreshCw,
   Ruler,
@@ -21,6 +23,7 @@ import {
   Scale,
   Share2,
   Sparkles,
+  Sun,
   Target,
   User as UserIcon,
 } from "lucide-react";
@@ -247,21 +250,23 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
   }
 
   return (
-    <Card className="border-border/70 bg-card shadow-xs">
-      <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <UserAvatar
-              id={user.id}
-              role={user.role}
-              name={name}
-              gender={gender === "" ? null : gender}
-              avatar={avatar}
-              size="lg"
-              rounded="2xl"
-            />
+    <Card className="kcalio-card-enter min-w-0 overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
+      <CardHeader className="bg-gradient-to-r from-accent/70 via-card to-lime-400/15 pb-5 dark:from-lime-400/10 dark:via-card dark:to-card">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-4">
+            <span className="kcalio-lime-glow shrink-0 rounded-[1.4rem] ring-4 ring-lime-400/70 ring-offset-2 ring-offset-card">
+              <UserAvatar
+                id={user.id}
+                role={user.role}
+                name={name}
+                gender={gender === "" ? null : gender}
+                avatar={avatar}
+                size="lg"
+                rounded="2xl"
+              />
+            </span>
             <div>
-              <CardTitle className="flex flex-wrap items-center gap-2 text-lg">
+              <CardTitle className="flex flex-wrap items-center gap-2 text-2xl font-extrabold tracking-tight text-foreground">
                 {t("profile.title")}
                 <StatusBadge
                   tone={user.role === Role.ADMIN ? "special" : "info"}
@@ -285,13 +290,13 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                   </Badge>
                 )}
               </CardTitle>
-              <CardDescription>{user.email}</CardDescription>
+              <CardDescription className="mt-0.5 break-all">{user.email}</CardDescription>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {(bmi !== null || bmr !== null) && (
-              <div className="flex items-center gap-3 rounded-lg border border-border/70 bg-muted/40 px-3 py-1.5 text-right">
+              <div className="flex items-center gap-4 rounded-2xl border border-border bg-card/80 px-4 py-2.5 text-right shadow-sm">
                 {bmi !== null && (
                   <div>
                     <p className="text-[11px] text-muted-foreground">BMI</p>
@@ -311,9 +316,9 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
               </div>
             )}
             {!isAdmin && (
-              <Button asChild type="button" size="sm" variant="outline">
+              <Button asChild type="button" size="sm" variant="outline" className="min-h-11 rounded-xl px-4 font-semibold">
                 <Link href="/onboarding" className="gap-1.5">
-                  <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
+                  <Sparkles className="size-3.5 text-emerald-600 dark:text-lime-300" aria-hidden="true" />
                   Calorie &amp; BMI Wizard
                 </Link>
               </Button>
@@ -324,7 +329,54 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
 
       <form onSubmit={handleSubmit}>
         <CardContent className="space-y-5">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {!isAdmin && (
+            <fieldset className="min-w-0 rounded-3xl border border-lime-400/50 bg-lime-400/10 p-4 dark:bg-lime-400/5 sm:p-5">
+              <legend className="sr-only">Theme (Saved locally)</legend>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-base font-bold text-foreground" aria-hidden="true">
+                    Theme (Saved locally)
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {t("theme.light")} · {t("theme.dark")} · {t("theme.system")}
+                  </p>
+                </div>
+                <div
+                  id="profile-theme"
+                  role="group"
+                  aria-label="Theme (Saved locally)"
+                  className="grid w-full grid-cols-3 gap-1 rounded-2xl border border-border bg-card p-1 shadow-sm sm:w-auto sm:min-w-80"
+                >
+                  {[
+                    { value: ThemePreference.LIGHT, label: t("theme.light"), Icon: Sun },
+                    { value: ThemePreference.DARK, label: t("theme.dark"), Icon: Moon },
+                    { value: ThemePreference.SYSTEM, label: t("theme.system"), Icon: Monitor },
+                  ].map(({ value, label, Icon }) => {
+                    const selected = themePreference === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setTheme(value)}
+                        className={cn(
+                          "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold whitespace-nowrap transition-all focus-visible:ring-2 focus-visible:ring-lime-400 focus-visible:outline-none",
+                          selected
+                            ? "kcalio-lime-glow bg-lime-400 text-emerald-950 shadow-sm"
+                            : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                        )}
+                      >
+                        <Icon className="size-4 shrink-0" aria-hidden="true" />
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </fieldset>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <div className="space-y-1.5">
               <Label htmlFor="profile-name">Display Name</Label>
               <Input
@@ -333,13 +385,13 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                 autoComplete="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="h-10"
+                className="h-11 rounded-xl bg-background"
               />
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="profile-username" className="flex items-center gap-1.5">
-                <AtSign className="size-3.5 text-primary" aria-hidden="true" />
+                <AtSign className="size-3.5 text-emerald-600 dark:text-lime-300" aria-hidden="true" />
                 Username
               </Label>
               <Input
@@ -348,7 +400,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                 disabled={isAdmin}
                 onChange={(e) => setUsername(e.target.value.replace(/\s+/g, ""))}
                 placeholder="e.g. Nadia_Fit99!"
-                className="h-9 font-mono"
+                className="h-11 rounded-xl bg-background font-mono"
               />
               <p className="text-[11px] text-muted-foreground">
                 {isAdmin
@@ -362,7 +414,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                 htmlFor="profile-phone"
                 className="flex items-center gap-1.5"
               >
-                <Phone className="size-3.5 text-primary" aria-hidden="true" />
+                <Phone className="size-3.5 text-emerald-600 dark:text-lime-300" aria-hidden="true" />
                 Phone Number
               </Label>
               <PhoneNumberField
@@ -379,7 +431,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                   className="flex items-center gap-1.5"
                 >
                   <CalendarDays
-                    className="size-3.5 text-primary"
+                    className="size-3.5 text-emerald-600 dark:text-lime-300"
                     aria-hidden="true"
                   />
                   Date of Birth
@@ -397,7 +449,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                 min="1900-01-01"
                 value={dateOfBirth}
                 onChange={(e) => setDateOfBirth(e.target.value)}
-                className="h-9 font-mono"
+                className="h-11 rounded-xl bg-background font-mono"
               />
             </div>
 
@@ -406,7 +458,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                 <div className="space-y-1.5">
                   <Label htmlFor="profile-timezone">Timezone</Label>
                   <Select value={timezone} onValueChange={setTimezone}>
-                    <SelectTrigger id="profile-timezone" className="h-10">
+                    <SelectTrigger id="profile-timezone" className="min-h-11 w-full rounded-xl bg-background">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -434,10 +486,10 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                     <label
                       key={option.label}
                       className={cn(
-                        "flex h-9 cursor-pointer items-center justify-center rounded-md border text-xs font-medium transition-colors focus-within:ring-2 focus-within:ring-ring",
+                        "flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-2 text-sm font-semibold transition-all focus-within:ring-2 focus-within:ring-lime-400",
                         selected
-                          ? "border-primary bg-primary text-primary-foreground shadow-xs"
-                          : "border-input bg-background text-foreground hover:bg-muted/60",
+                          ? "kcalio-lime-glow border-lime-400 bg-lime-400 text-emerald-950 shadow-sm"
+                          : "border-border bg-background text-foreground hover:border-lime-400/60 hover:bg-accent/60",
                       )}
                     >
                       <input
@@ -467,7 +519,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                 htmlFor="profile-height"
                 className="flex items-center gap-1.5"
               >
-                <Ruler className="size-3.5 text-primary" aria-hidden="true" />
+                <Ruler className="size-3.5 text-emerald-600 dark:text-lime-300" aria-hidden="true" />
                 Height (cm)
               </Label>
               <Input
@@ -479,7 +531,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                 placeholder="e.g. 172"
                 value={heightInput}
                 onChange={(e) => setHeightInput(e.target.value)}
-                className="h-9 font-mono"
+                className="h-11 rounded-xl bg-background font-mono"
               />
             </div>
 
@@ -488,7 +540,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                 htmlFor="profile-weight"
                 className="flex items-center gap-1.5"
               >
-                <Scale className="size-3.5 text-primary" aria-hidden="true" />
+                <Scale className="size-3.5 text-emerald-600 dark:text-lime-300" aria-hidden="true" />
                 Weight (kg)
               </Label>
               <Input
@@ -500,7 +552,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                 placeholder="e.g. 68"
                 value={weightInput}
                 onChange={(e) => setWeightInput(e.target.value)}
-                className="h-9 font-mono"
+                className="h-11 rounded-xl bg-background font-mono"
               />
             </div>
 
@@ -513,7 +565,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                   setAutoCalculateCalories(true);
                 }}
               >
-                <SelectTrigger id="profile-fitness-goal" className="h-10">
+                <SelectTrigger id="profile-fitness-goal" className="min-h-11 w-full rounded-xl bg-background">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -538,7 +590,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                 placeholder="e.g. 65"
                 value={targetWeightInput}
                 onChange={(e) => setTargetWeightInput(e.target.value)}
-                className="h-9 font-mono"
+                className="h-11 rounded-xl bg-background font-mono"
               />
             </div>
 
@@ -551,7 +603,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                   setAutoCalculateCalories(true);
                 }}
               >
-                <SelectTrigger id="profile-activity" className="h-10">
+                <SelectTrigger id="profile-activity" className="min-h-11 w-full rounded-xl bg-background">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -570,7 +622,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                 value={dietaryPreference}
                 onValueChange={(val) => setDietaryPreference(val as DietaryPreference)}
               >
-                <SelectTrigger id="profile-dietary" className="h-10">
+                <SelectTrigger id="profile-dietary" className="min-h-11 w-full rounded-xl bg-background">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -583,28 +635,12 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
               </Select>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="profile-theme">Theme (Saved locally)</Label>
-              <Select
-                value={themePreference}
-                onValueChange={(val) => setTheme(val)}
-              >
-                <SelectTrigger id="profile-theme" className="h-10 w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ThemePreference.LIGHT}>{t("theme.light")}</SelectItem>
-                  <SelectItem value={ThemePreference.DARK}>{t("theme.dark")}</SelectItem>
-                  <SelectItem value={ThemePreference.SYSTEM}>{t("theme.system")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
               </>
             )}
           </div>
 
           {!isAdmin && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-accent/40 px-4 py-4 dark:bg-card sm:px-5">
               <div>
                 <p className="text-sm font-medium text-foreground">
                   Public Profile Sharing
@@ -617,8 +653,13 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                 type="button"
                 size="sm"
                 variant={isProfilePublic ? "default" : "outline"}
+                aria-pressed={isProfilePublic}
                 onClick={() => setIsProfilePublic((prev) => !prev)}
-                className="rounded-full"
+                className={cn(
+                  "min-h-11 rounded-full px-5 font-bold",
+                  isProfilePublic &&
+                    "kcalio-lime-glow bg-lime-400 text-emerald-950 hover:bg-lime-300"
+                )}
               >
                 {isProfilePublic ? "Public (Enabled)" : "Private (Hidden)"}
               </Button>
@@ -626,11 +667,11 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
           )}
 
           {isAdmin ? (
-            <div className="rounded-xl border border-border/70 bg-muted/20 p-4 text-xs text-muted-foreground">
+            <div className="rounded-3xl border border-border bg-accent/40 p-4 text-xs break-words text-muted-foreground dark:bg-card sm:p-5">
               Administrator profile avatar is fixed to <code className="font-mono">/l.webp</code> and cannot be shared publicly.
             </div>
           ) : (
-            <div className="rounded-xl border border-border/70 bg-muted/20 p-4">
+            <div className="min-w-0 overflow-x-auto rounded-3xl border border-border bg-accent/40 p-4 dark:bg-card sm:p-5">
               <AvatarPicker
                 gender={gender}
                 selectedAvatar={avatar}
@@ -640,16 +681,16 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
           )}
 
           {!isAdmin && (
-            <div className="space-y-2 rounded-xl border border-border/70 bg-muted/30 p-4">
+            <div className="space-y-3 rounded-3xl border border-lime-400/40 bg-lime-400/10 p-4 dark:bg-lime-400/5 sm:p-5">
               <div className="flex items-center justify-between">
                 <Label
                   htmlFor="profile-goal"
                   className="flex items-center gap-1.5"
                 >
-                  <Target className="size-4 text-primary" aria-hidden="true" />
+                  <Target className="size-4 text-emerald-600 dark:text-lime-300" aria-hidden="true" />
                   Daily Calorie Goal (kcal)
                 </Label>
-                <span className="font-mono text-sm font-bold text-primary">
+                <span className="rounded-full bg-lime-400 px-3 py-1 font-mono text-sm font-bold text-emerald-950">
                   {dailyCalorieGoal.toLocaleString("en-US")} kcal
                 </span>
               </div>
@@ -665,7 +706,7 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                 onChange={(e) =>
                   setDailyCalorieGoal(Math.max(800, Number(e.target.value) || 0))
                 }
-                className="h-9 font-mono"
+                className="h-11 rounded-xl bg-background font-mono"
               />
 
               <div className="flex flex-wrap gap-2 pt-1">
@@ -677,7 +718,13 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
                     variant={
                       dailyCalorieGoal === preset.value ? "default" : "outline"
                     }
+                    aria-pressed={dailyCalorieGoal === preset.value}
                     onClick={() => setDailyCalorieGoal(preset.value)}
+                    className={cn(
+                      "min-h-10 rounded-full px-4 text-xs font-semibold",
+                      dailyCalorieGoal === preset.value &&
+                        "kcalio-lime-glow bg-lime-400 text-emerald-950 hover:bg-lime-300"
+                    )}
                   >
                     {preset.label}
                   </Button>
@@ -687,8 +734,8 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
           )}
         </CardContent>
 
-        <CardFooter className="border-t border-border/60 pt-4">
-          <Button type="submit" disabled={isLoading} className="gap-1.5">
+        <CardFooter className="border-t border-border pt-4">
+          <Button type="submit" disabled={isLoading} className="kcalio-lime-glow min-h-12 w-full gap-2 rounded-2xl bg-lime-400 px-6 text-base font-bold text-emerald-950 hover:bg-lime-300 sm:w-auto">
             {isLoading ? (
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
             ) : (
@@ -753,13 +800,13 @@ export function UserProfileView() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="kcalio-page-enter mx-auto w-full max-w-[1600px] min-w-0 space-y-4 sm:space-y-6">
       <div>
-        <p className="text-xs font-semibold tracking-wider text-primary uppercase">
+        <p className="text-xs font-bold tracking-widest text-emerald-600 uppercase dark:text-lime-300">
           Account &amp; Nutrition Preferences
         </p>
-        <h1 className="mt-0.5 flex items-center gap-2 text-2xl font-bold tracking-tight text-foreground">
-          <UserIcon className="size-6 text-primary" aria-hidden="true" />
+        <h1 className="mt-1 flex flex-wrap items-center gap-2.5 text-3xl font-extrabold tracking-tight text-balance text-foreground sm:text-4xl">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-lime-400/25 text-emerald-700 dark:bg-lime-400/15 dark:text-lime-300"><UserIcon className="size-6" aria-hidden="true" /></span>
           Profile &amp; Settings
         </h1>
       </div>
@@ -769,13 +816,13 @@ export function UserProfileView() {
         onValueChange={handleTabChange}
         className="space-y-6"
       >
-        <TabsList>
-          <TabsTrigger value="info">User Info</TabsTrigger>
-          <TabsTrigger value="password">Password Change</TabsTrigger>
-          <TabsTrigger value="sessions">Sessions</TabsTrigger>
+        <TabsList className="kcalio-no-scrollbar min-h-13 max-w-full justify-start overflow-x-auto rounded-2xl border border-border bg-accent/70 p-1 dark:bg-card">
+          <TabsTrigger value="info" className="min-h-11 flex-none rounded-xl px-4 font-semibold whitespace-nowrap data-active:bg-lime-400 data-active:text-emerald-950 data-active:shadow-sm dark:data-active:bg-lime-400 dark:data-active:text-emerald-950 sm:px-5">User Info</TabsTrigger>
+          <TabsTrigger value="password" className="min-h-11 flex-none rounded-xl px-4 font-semibold whitespace-nowrap data-active:bg-lime-400 data-active:text-emerald-950 data-active:shadow-sm dark:data-active:bg-lime-400 dark:data-active:text-emerald-950 sm:px-5">Password Change</TabsTrigger>
+          <TabsTrigger value="sessions" className="min-h-11 flex-none rounded-xl px-4 font-semibold whitespace-nowrap data-active:bg-lime-400 data-active:text-emerald-950 data-active:shadow-sm dark:data-active:bg-lime-400 dark:data-active:text-emerald-950 sm:px-5">Sessions</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="info" className="mt-0 space-y-6">
+        <TabsContent value="info" className="mt-0 min-w-0 space-y-4 sm:space-y-6">
           {user && (
             <ProfileEditorForm
               key={`${user.id}-${user.updatedAt ?? ""}`}
@@ -785,10 +832,10 @@ export function UserProfileView() {
 
           {user && user.role !== Role.ADMIN && (
             <>
-              <Card className="border-border/70 bg-card shadow-xs">
+              <Card className="kcalio-card-enter min-w-0 rounded-3xl border border-border bg-card shadow-sm" style={{ animationDelay: "60ms" }}>
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-base">
-                    <Share2 className="size-4 text-primary" aria-hidden="true" />
+                  <CardTitle className="flex items-center gap-2 text-lg font-bold text-foreground">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-lime-400/25 text-emerald-700 dark:bg-lime-400/15 dark:text-lime-300"><Share2 className="size-4.5" aria-hidden="true" /></span>
                     Share Public Profile
                   </CardTitle>
                   <CardDescription>
@@ -798,7 +845,7 @@ export function UserProfileView() {
                 <CardContent className="flex flex-wrap items-center justify-between gap-3">
                   {user.username ? (
                     <>
-                      <code className="rounded-md border border-border/70 bg-muted/40 px-3 py-1.5 font-mono text-xs text-foreground">
+                      <code className="max-w-full rounded-xl border border-border bg-accent/60 px-3 py-2 font-mono text-xs break-all text-foreground dark:bg-card">
                         /u/{user.username}
                       </code>
                       <div className="flex items-center gap-2">
@@ -806,7 +853,7 @@ export function UserProfileView() {
                           type="button"
                           size="sm"
                           variant="outline"
-                          className="gap-1.5"
+                          className="min-h-11 gap-1.5 rounded-xl px-4 font-semibold"
                           onClick={() => {
                             const url = `${window.location.origin}/u/${encodeURIComponent(user.username!)}`;
                             void navigator.clipboard?.writeText(url);
@@ -816,7 +863,7 @@ export function UserProfileView() {
                           <Copy className="size-3.5" aria-hidden="true" />
                           Copy Link
                         </Button>
-                        <Button asChild size="sm" className="gap-1.5">
+                        <Button asChild size="sm" className="kcalio-lime-glow min-h-11 gap-1.5 rounded-xl bg-lime-400 px-4 font-bold text-emerald-950 hover:bg-lime-300">
                           <Link href={`/u/${encodeURIComponent(user.username)}`}>
                             <ExternalLink className="size-3.5" aria-hidden="true" />
                             View Public Profile
@@ -834,10 +881,10 @@ export function UserProfileView() {
 
               <BadgesPanel badges={user.badges} />
 
-              <Card className="border-border/70 bg-card shadow-xs">
+              <Card className="kcalio-card-enter min-w-0 rounded-3xl border border-border bg-card shadow-sm" style={{ animationDelay: "120ms" }}>
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-base">
-                    <BookmarkPlus className="size-4 text-primary" aria-hidden="true" />
+                  <CardTitle className="flex items-center gap-2 text-lg font-bold text-foreground">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-lime-400/25 text-emerald-700 dark:bg-lime-400/15 dark:text-lime-300"><BookmarkPlus className="size-4.5" aria-hidden="true" /></span>
                     Verified Global Food Catalog
                   </CardTitle>
                   <CardDescription>
@@ -846,11 +893,11 @@ export function UserProfileView() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="max-h-72 space-y-1.5 overflow-y-auto rounded-md border border-border/60 p-2.5">
+                  <div className="max-h-72 space-y-1.5 overflow-y-auto rounded-2xl border border-border bg-accent/30 p-2.5 dark:bg-card">
                     {(foodsData?.foods ?? []).map((food) => (
                       <div
                         key={food.id}
-                        className="flex items-center justify-between rounded-md px-2 py-1.5 text-xs hover:bg-muted/50"
+                        className="flex min-w-0 items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-xs transition-colors hover:bg-card dark:hover:bg-accent/40"
                       >
                         <div>
                           <p className="font-medium text-foreground">{food.name}</p>
@@ -858,7 +905,7 @@ export function UserProfileView() {
                             {food.category}
                           </p>
                         </div>
-                        <Badge variant="outline" className="font-mono text-[11px]">
+                        <Badge variant="outline" className="shrink-0 border-lime-400/50 bg-lime-400/15 font-mono text-[11px] font-bold text-emerald-700 dark:text-lime-300">
                           {food.kcalPer100g} kcal/100g
                         </Badge>
                       </div>
@@ -871,10 +918,10 @@ export function UserProfileView() {
         </TabsContent>
 
         <TabsContent value="password" className="mt-0">
-          <Card className="border-border/70 bg-card shadow-xs">
+          <Card className="kcalio-card-enter min-w-0 rounded-3xl border border-border bg-card shadow-sm">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <KeyRound className="size-4 text-primary" aria-hidden="true" />
+              <CardTitle className="flex items-center gap-2 text-lg font-bold text-foreground sm:text-xl">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-lime-400/25 text-emerald-700 dark:bg-lime-400/15 dark:text-lime-300"><KeyRound className="size-4.5" aria-hidden="true" /></span>
                 Change Account Password
               </CardTitle>
               <CardDescription>
@@ -883,7 +930,7 @@ export function UserProfileView() {
             </CardHeader>
 
             <form onSubmit={handlePasswordSubmit}>
-              <CardContent className="space-y-3.5">
+              <CardContent className="max-w-2xl space-y-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="vol-current-pw">Current password</Label>
                   <Input
@@ -893,7 +940,7 @@ export function UserProfileView() {
                     required
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
-                    className="h-10"
+                    className="h-11 rounded-xl bg-background"
                   />
                 </div>
 
@@ -908,7 +955,7 @@ export function UserProfileView() {
                     placeholder="Min 8 chars, upper, lower, number, symbol"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    className="h-10"
+                    className="h-11 rounded-xl bg-background"
                   />
                   <p className="text-[11px] text-muted-foreground">
                     Minimum 8 characters with 1 uppercase, 1 lowercase, 1 number,
@@ -926,16 +973,17 @@ export function UserProfileView() {
                     required
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="h-10"
+                    className="h-11 rounded-xl bg-background"
                   />
                 </div>
               </CardContent>
 
-              <CardFooter className="border-t border-border/60 pt-4">
+              <CardFooter className="border-t border-border pt-4">
                 <Button
                   type="submit"
                   variant="secondary"
                   disabled={isChangingPassword}
+                  className="kcalio-lime-glow min-h-12 w-full rounded-2xl bg-lime-400 px-6 text-base font-bold text-emerald-950 hover:bg-lime-300 sm:w-auto"
                 >
                   {isChangingPassword ? "Updating..." : "Update Password"}
                 </Button>
@@ -971,11 +1019,11 @@ function ActiveSessionsCard() {
   }
 
   return (
-    <Card className="border-border/70 bg-card shadow-xs">
+    <Card className="kcalio-card-enter min-w-0 rounded-3xl border border-border bg-card shadow-sm">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
         <div>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Laptop className="size-4 text-primary" aria-hidden="true" />
+          <CardTitle className="flex flex-wrap items-center gap-2 text-lg font-bold text-foreground sm:text-xl">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-lime-400/25 text-emerald-700 dark:bg-lime-400/15 dark:text-lime-300"><Laptop className="size-4.5" aria-hidden="true" /></span>
             Active Sessions ({sessions.length} / {maxSessions})
           </CardTitle>
           <CardDescription>
@@ -987,7 +1035,7 @@ function ActiveSessionsCard() {
           variant="outline"
           disabled={isFetching}
           onClick={() => void refetch()}
-          className="gap-1.5"
+          className="min-h-11 gap-1.5 rounded-xl px-4 font-semibold"
         >
           <RefreshCw
             className={cn("size-4", isFetching && "animate-spin")}
@@ -998,7 +1046,7 @@ function ActiveSessionsCard() {
       </CardHeader>
       <CardContent className="space-y-2.5">
         {isLoading ? (
-          <Skeleton className="h-20 w-full rounded-md" />
+          <Skeleton className="h-20 w-full rounded-2xl" />
         ) : isError ? (
           <p className="text-xs text-muted-foreground">
             Could not load active sessions. Click Refresh to retry.
@@ -1011,15 +1059,15 @@ function ActiveSessionsCard() {
           sessions.map((s) => (
             <div
               key={s.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border/70 bg-muted/20 p-3"
+              className="kcalio-card-enter flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-accent/40 p-4 dark:bg-card"
             >
               <div className="min-w-0 space-y-0.5">
                 <div className="flex items-center gap-2">
-                  <p className="truncate text-sm font-medium text-foreground">
+                  <p className="text-sm font-semibold break-words text-foreground">
                     {s.userAgent || "Browser / API Session"}
                   </p>
                   {s.isCurrent && (
-                    <Badge variant="secondary" className="text-[11px]">
+                    <Badge variant="secondary" className="shrink-0 bg-lime-400 text-[11px] font-bold text-emerald-950 hover:bg-lime-400">
                       Current session
                     </Badge>
                   )}
@@ -1035,7 +1083,7 @@ function ActiveSessionsCard() {
                   variant="outline"
                   disabled={isRevoking}
                   onClick={() => void handleRevoke(s.id)}
-                  className="gap-1.5 text-destructive hover:text-destructive"
+                  className="min-h-11 gap-1.5 rounded-xl px-4 font-semibold text-destructive hover:text-destructive"
                 >
                   <LogOut className="size-4" aria-hidden="true" />
                   Sign Out
